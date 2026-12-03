@@ -200,20 +200,38 @@ const timeColor = frac => {
   return `rgb(${c0.map((c, k) => Math.round(c + (c1[k] - c) * t)).join(' ')})`;
 };
 
+const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 function eggSvg() {
   // eigenes, schlichtes Motiv: Ei bekommt mit der Zeit immer mehr Risse und bricht am Ende auf;
   // heraus schaut jedes Mal ein anderes Tier (js/hatch.js)
   // seit 2.19.2: Schale mit sanftem Verlauf, Schalenrand mit Kante (hell) und Innenseite (dunkler) – Verläufe stehen außerhalb von egg-whole/egg-open, weil diese abwechselnd ausgeblendet sind
+  // seit 2.28.0: Schlüpfen als kleine Szene – in den letzten Sekunden zittert das Ei immer stärker und die Risse glühen; beim
+  // Aufbrechen Lichtblitz, fliegende Schalenstücke, der Deckel fliegt hoch und landet neben dem Ei, das Tier hüpft heraus;
+  // danach Lichtstrahlen und funkelnde Sterne. Bodenschatten unter dem Ei. Nur das Aufbrechen selbst ist einmalig (.fresh).
+  const star = (x, y, r, d) => `<path class="egg-star" style="--d:${d}s" d="M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}z"/>`;
+  const shards = [[40, 66, -26, -30, -220], [50, 62, -12, -40, 160], [70, 62, 14, -42, -150], [80, 66, 28, -28, 240], [34, 72, -34, -12, 120], [86, 72, 34, -14, -200], [56, 68, -6, -48, 300], [64, 68, 8, -50, -280]]
+    .map(([x, y, dx, dy, r], i) => `<g transform="translate(${x} ${y})"><path class="egg-shard" style="--dx:${dx}px;--dy:${dy}px;--r:${r}deg" d="${i % 2 ? 'M-3.5 -2.5L3 -3L1.5 3z' : 'M-3 2L0 -3.5L3.5 2.5z'}" fill="#fbf1d9" stroke="#d9c393" stroke-width=".8" stroke-linejoin="round"/></g>`).join('');
+  const rays = Array.from({ length: 12 }, (_, i) => { const a = i * 30 * Math.PI / 180, b = (i * 30 + 11) * Math.PI / 180, R = 54;
+    return `<path d="M0 0L${(R * Math.sin(a)).toFixed(1)} ${(-R * Math.cos(a)).toFixed(1)}L${(R * Math.sin(b)).toFixed(1)} ${(-R * Math.cos(b)).toFixed(1)}z"/>`; }).join('');
   return `<svg viewBox="0 0 120 120" class="egg-svg">
     <defs><radialGradient id="egg-g" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#fffdf6"/><stop offset=".55" stop-color="#fbf1d9"/><stop offset="1" stop-color="#efdcb2"/></radialGradient>
-      <linearGradient id="egg-b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdf6e4"/><stop offset="1" stop-color="#ecd8ab"/></linearGradient></defs>
+      <linearGradient id="egg-b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdf6e4"/><stop offset="1" stop-color="#ecd8ab"/></linearGradient>
+      <radialGradient id="egg-fl"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#fff4c4" stop-opacity=".95"/><stop offset=".7" stop-color="#ffd66b" stop-opacity=".45"/><stop offset="1" stop-color="#ffc940" stop-opacity="0"/></radialGradient>
+      <radialGradient id="egg-ray"><stop offset=".25" stop-color="#ffd66b" stop-opacity=".9"/><stop offset="1" stop-color="#ffd66b" stop-opacity="0"/></radialGradient></defs>
+    <ellipse class="egg-shadow" cx="60" cy="101.5" rx="31" ry="4.2"/>
+    <circle class="egg-glow" cx="60" cy="62" r="44" fill="url(#egg-fl)"/>
     <g class="egg-whole"><path d="M60 12c20 0 34 32 34 54a34 34 0 0 1-68 0c0-22 14-54 34-54z" fill="url(#egg-g)" stroke="#e2cfa3" stroke-width="2"/>
+      <path d="M44 30c-5 7-8 15-9 22" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="3" stroke-linecap="round"/>
       <g class="cracks" data-live="cracks"><path class="crack" pathLength="1" data-crack="0.02,0.4" d="M61 58l-6 6-5-6-6 6-6-5-6 6-5-2"/><path class="crack" pathLength="1" data-crack="0.12,0.52" d="M61 58l6 6 6-6 6 6 6-5 6 3"/><path class="crack" pathLength="1" data-crack="0.3,0.66" d="M50 58l2-8-4-6 1-7"/><path class="crack" pathLength="1" data-crack="0.42,0.76" d="M73 58l-1-9 5-5-2-8"/><path class="crack" pathLength="1" data-crack="0.52,0.84" d="M38 64l3 8-4 7"/><path class="crack" pathLength="1" data-crack="0.6,0.88" d="M79 64l-2 8 4 7"/><path class="crack" pathLength="1" data-crack="0.72,0.94" d="M49 37l-6-4-1-7"/><path class="crack" pathLength="1" data-crack="0.78,0.97" d="M76 41l6-5 0-7"/></g></g>
-    <g class="egg-open"><g transform="translate(0 -4)"><g class="egg-chick" data-live="pet"></g></g>
-      <path class="egg-bottom" d="M30 76l8-8 8 8 8-8 8 8 8-8 8 8 8-8 4 4a34 34 0 0 1-68 4z" fill="url(#egg-b)" stroke="#e2cfa3" stroke-width="2" stroke-linejoin="round"/>
-      <path class="egg-rim" d="M31.500 78.500l6.500-6.500 8 8 8-8 8 8 8-8 8 8 8-8 3.500 3.500" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/>
+    <g class="egg-open">
+      <g class="egg-rays-in" transform="translate(60 54)"><g class="egg-rays" fill="url(#egg-ray)">${rays}</g></g>
+      <circle class="egg-flash" cx="60" cy="60" r="46" fill="url(#egg-fl)"/>
+      <g class="eh" transform="translate(0 -4)"><g class="egg-chick" data-live="pet"></g></g>
+      <path class="egg-bottom eh" d="M30 76l8-8 8 8 8-8 8 8 8-8 8 8 8-8 4 4a34 34 0 0 1-68 4z" fill="url(#egg-b)" stroke="#e2cfa3" stroke-width="2" stroke-linejoin="round"/>
+      <path class="egg-rim eh" d="M31.500 78.500l6.500-6.500 8 8 8-8 8 8 8-8 8 8 8-8 3.500 3.500" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/>
+      <g class="egg-shards">${shards}</g>
       <path class="egg-cap" d="M28 64c2-24 15-52 32-52s30 28 32 52l-5-4-6 6-6-6-6 6-6-6-6 6-6-6-6 6-6-6-6 6z" fill="url(#egg-g)" stroke="#e2cfa3" stroke-width="2" stroke-linejoin="round"/>
-      <path class="egg-sparks" d="M22 30l4 0M24 28l0 4M96 24l5 0M98.5 21.5l0 5M100 52l4 0M102 50l0 4" stroke="#e0a43c" stroke-width="2.5" stroke-linecap="round"/></g></svg>`;
+      <g class="egg-sparks">${star(20, 30, 5, 0)}${star(99, 22, 6, .5)}${star(104, 54, 4, 1.1)}${star(14, 60, 3.5, .8)}${star(30, 12, 3, 1.5)}</g></g></svg>`;
 }
 
 // Risse: jeder Riss wächst in seinem Abschnitt der Laufzeit (0 = Start, 1 = Ende) von 0 bis zur vollen Länge
@@ -316,7 +334,16 @@ function updateLive(now, withSound) {
       const bar = q('bar'); if (bar) bar.style.width = clamp(frac * 100, 0, 100) + '%';
       const pie = q('pie'); if (pie) pie.setAttribute('d', piePath(frac));
       const cracks = q('cracks'); if (cracks) setCracks(cracks, rem === w.durationMs ? 0 : 1 - frac);
-      const egg = q('egg'); if (egg) { egg.classList.toggle('hatched', done); egg.classList.toggle('wobble', !done && w.endsAt !== null && rem <= 10000); }
+      const egg = q('egg');
+      if (egg) {
+        // Aufbrechen nur einmal kurz nach dem Ende abspielen (--ht: schon vergangene Zeit, falls neu gezeichnet wird)
+        const fresh = done && now - w.endsAt < 2600 && !reduceMotion();
+        if (fresh && !egg.classList.contains('fresh')) egg.style.setProperty('--ht', `-${Math.max(0, now - w.endsAt)}ms`);
+        egg.classList.toggle('fresh', fresh); egg.classList.toggle('hatched', done);
+        const shaking = !done && w.endsAt !== null;
+        egg.classList.toggle('wobble', shaking && rem <= 10000 && rem > 3000); egg.classList.toggle('urgent', shaking && rem <= 3000);
+        el.classList.toggle('hatch-fresh', fresh);
+      }
     } else if (w.type === 'stopwatch') {
       setText(q('sw'), swText(swElapsed(w, now)));
     } else if (isPhased(w)) {
@@ -610,7 +637,7 @@ function helpDialog() {
       <li><b>Timer:</b> Am Zahnrad Titel, Dauer, Darstellung (Digital, Kreis, Ei) und den Endton einstellen: Klangschale (Standard), Glockenspiel, Windspiel, Gong, Wecker oder Pfiff – mit Probehören, Lautstärke, Wiederholungen und leisem Vorwarnton. Beim Ei-Timer schlüpft am Ende jedes Mal ein anderes Tier – echte und erfundene. Laufende Timer behalten ihre Endzeit auch nach dem Neuladen.</li>
       <li><b>Mehrpersonen-Stoppuhr:</b> Uhr starten, optional Vorname oder Startnummer eintragen und „Zeit speichern“ drücken. Die Uhr läuft weiter. Die Zeiten gibt es auch als Tabelle (CSV).</li>
       <li><b>Glücksrad:</b> Ein Klick bzw. Tippen aufs Rad dreht es. Im Zahnrad wählst du, wofür das Rad gilt – Bewegung, Retrospektive, Meckerrunde, Honigdusche, Zahlen 1–8, deine Lerngruppe oder eigene Felder – und kannst die Felder ändern oder einfügen (eine Zeile je Feld). Auf Wunsch werden gezogene Felder herausgenommen, bis alle dran waren.</li>
-      <li><b>Zufallsauswahl:</b> Zieht ein Kind (oder mehrere) aus einer Lerngruppe, aus den Tieren des Kartenquiz oder aus Nummern – ohne Wiederholung, bis alle dran waren. Kinder, die im Bereich Gruppen als „fehlt heute“ markiert sind, werden übersprungen.</li>
+      <li><b>Zufallsauswahl:</b> Oben wählen, was gezogen wird: <b>Person</b> (ein Kind einer Lerngruppe oder ein Tier des Kartenquiz), <b>Gruppe</b> (Gruppen bzw. Teams aus dem Bereich Gruppen, mit den Kindern darunter) oder <b>Zahl</b> (von … bis, am Zahnrad einstellbar). Vor dem Ergebnis wird kurz gemischt. Auf Wunsch ohne Wiederholung, bis alle dran waren. Kinder, die im Bereich Gruppen als „fehlt heute“ markiert sind, werden übersprungen.</li>
       <li><b>Arbeitsform:</b> Zeigt groß Stille, Flüstern, Partnerarbeit, Gruppenarbeit oder „Alle hören zu“. Am Zahnrad lässt sich eine Lautstärke-Ampel mit dem Mikrofon zuschalten – mit eigener Grenze je Arbeitsform, Ton nach Wahl und rotem Aufleuchten, wenn es zu laut ist; es wird nichts aufgenommen.</li>
       <li><b>Lautstärke-Ampel:</b> Große Ampel mit Grün, Gelb und Rot. Grenze, Wartezeit und Ton am Zahnrad. Mit „Handy als Mikrofon“ misst das Handy (gleiches Konto) und der PC zeigt die Ampel und spielt den Ton.</li>
       <li><b>Auftragskarte:</b> Pflicht, Zusatz, Material und Hilfe – bleibt die ganze Arbeitsphase sichtbar.</li>

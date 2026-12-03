@@ -1,10 +1,10 @@
-// Weitere Objekte für den Unterrichtsbildschirm (seit 2.5.0): Zufallsauswahl, Arbeitsform mit Lautstärke-Ampel (seit 2.25.0
+// Weitere Objekte für den Unterrichtsbildschirm (seit 2.5.0): Zufallsauswahl (seit 2.28.0 Person, Gruppe oder Zahl), Arbeitsform mit Lautstärke-Ampel (seit 2.25.0
 // auch als eigenes Objekt „Lautstärke-Ampel“, Mikrofon wahlweise auf dem Handy),
 // Auftragskarte, Stundenablauf, Ruhezeichen, Dienste, Hilfe-Warteliste, Anzeigetafel, Stationen und Tafel.
 // js/screen.js bindet sie ein: Rahmen, Ziehen, Größe und Speichern liegen dort, Inhalt und Bedienung hier.
 import * as store from './store.js';
 import { uid, shuffle } from './engine.js';
-import { esc, icon, dialog, toast } from './ui.js';
+import { esc, icon, dialog, toast, palStyle } from './ui.js';
 import * as groups from './groups.js';
 import * as hall from './hall.js';
 import { ANIMALS, animalSvg } from './animals.js';
@@ -28,7 +28,7 @@ export const ADD = [
   { kind: 'board', label: 'Tafel', ic: 'edit' },
 ];
 export const TYPES = ADD.map(a => a.kind);
-export const MIN = { pick: [240, 220], wheel: [240, 280], mode: [240, 240], noise: [200, 240], task: [300, 220], agenda: [280, 240], signal: [180, 180], duty: [260, 220], queue: [240, 260], score: [380, 240], stations: [320, 330], board: [300, 240] };
+export const MIN = { pick: [260, 260], wheel: [240, 280], mode: [240, 240], noise: [200, 240], task: [300, 220], agenda: [280, 240], signal: [180, 180], duty: [260, 220], queue: [240, 260], score: [380, 240], stations: [320, 330], board: [300, 240] };
 
 const arr = v => (Array.isArray(v) ? v : []);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -41,7 +41,7 @@ export function create(kind) {
   const g = groups.active();
   const src = g ? { src: g.id, count: 16 } : { src: 'animals', count: 16 };
   switch (kind) {
-    case 'pick': return { type: 'pick', ...src, n: 1, drawn: [], current: [], width: 340, height: 300 };
+    case 'pick': return { type: 'pick', what: 'person', ...src, lo: 1, hi: 30, n: 1, noRepeat: true, anim: true, sound: true, drawn: [], current: [], roll: null, width: 360, height: 340 };
     case 'wheel': return { type: 'wheel', preset: 'bewegung', items: WHEEL_PRESETS.bewegung.items.join('\n'), remove: false, sound: true, used: [], spin: null, rot: 0, label: 'Glücksrad – ' + WHEEL_PRESETS.bewegung.name, width: 440, height: 520 };
     case 'mode': return { type: 'mode', mode: 'stille', mic: false, adj: 0, alarm: false, src: 'here', ...ALARM_DEFAULTS, width: 320, height: 330 };
     case 'noise': return { type: 'noise', limit: 60, warn: 10, alarm: true, src: 'here', ...ALARM_DEFAULTS, width: 300, height: 470 };
@@ -136,6 +136,63 @@ function people(w) {
 }
 const srcMissing = w => !['animals', 'numbers'].includes(w.src) && !groups.byId(w.src);
 const personHtml = p => `${p.card ? animalSvg(p.card, { size: '1em', title: false }) + ' ' : ''}${esc(p.name)}`;
+// ---------- Zufallsauswahl (seit 2.28.0): Person, Gruppe oder Zahl ----------
+// Person: Kind einer Lerngruppe (ohne „fehlt heute“) oder Tier des Kartenquiz. Gruppe: Gruppen bzw. Teams der Einteilung
+// im Bereich Gruppen (Gruppe 1 = Team 1); gibt es noch keine Einteilung, nur die Nummern. Zahl: von … bis (höchstens 1000 Zahlen).
+// Beim Ziehen wird kurz gemischt (roll: Start, Dauer, Zufallswert – auf allen Geräten gleich), dann erscheint das Ergebnis.
+const PICK_WHAT = { person: ['Person', 'user'], group: ['Gruppe', 'users'], number: ['Zahl', 'dice'] };
+const pickWhat = w => (PICK_WHAT[w.what] ? w.what : w.src === 'numbers' ? 'number' : 'person');
+const pickGroup = w => groups.byId(w.src) || groups.active();
+function numRange(w) {
+  const def = w.src === 'numbers' && w.what === undefined ? clamp(Math.round(Number(w.count)) || 16, 1, 40) : 30;
+  let lo = w.lo === undefined || w.lo === null || w.lo === '' ? NaN : Math.round(Number(w.lo)), hi = w.hi === undefined || w.hi === null || w.hi === '' ? NaN : Math.round(Number(w.hi));
+  if (!Number.isFinite(lo)) lo = 1; if (!Number.isFinite(hi)) hi = def;
+  lo = clamp(lo, -99999, 99999); hi = clamp(hi, -99999, 99999); if (hi < lo) [lo, hi] = [hi, lo];
+  return [lo, Math.min(hi, lo + 999)];
+}
+const teamWord = g => (groups.isSport(g) ? 'Team' : 'Gruppe');
+function pickItems(w) {
+  const what = pickWhat(w);
+  if (what === 'number') { const [lo, hi] = numRange(w); return Array.from({ length: hi - lo + 1 }, (_, i) => ({ id: 'n' + (lo + i), name: String(lo + i) })); }
+  if (what === 'group') {
+    const g = pickGroup(w); if (!g) return [];
+    const k = groups.sportView(g), off = groups.absent(g.id), names = new Map(g.students.map(p => [p.id, p.name])), word = teamWord(g);
+    if (k.teams.length >= 2) return k.teams.map((t, i) => ({ id: 'g' + t.id, color: i, name: (word === 'Gruppe' ? String(t.name || '').replace(/^Team (\d+)$/, 'Gruppe $1') : t.name) || `${word} ${i + 1}`,
+      members: t.members.filter(id => !off.has(id)).map(id => names.get(id)).filter(Boolean) })).filter(t => t.members.length);
+    return Array.from({ length: clamp(Number(k.teamCount) || 4, 2, 20) }, (_, i) => ({ id: 'g' + (i + 1), color: i, name: `${word} ${i + 1}`, members: [] }));
+  }
+  return w.src === 'numbers' ? people({ ...w, src: 'animals' }) : people(w);
+}
+const pickMissing = w => { const what = pickWhat(w); return what === 'group' ? !pickGroup(w) : what === 'person' && w.src !== 'numbers' && srcMissing(w); };
+const pickRolling = (w, now) => !!(w.roll && now < w.roll.start + w.roll.dur);
+// Ergebnis: Namen groß, Gruppe als farbige Karte mit den Kindern darunter, Zahl als Kugel
+function pickOut(w, cur) {
+  if (!cur.length) return '<span class="pk-wait">?</span>';
+  const what = pickWhat(w);
+  if (what === 'group') return cur.map(t => `<div class="pk-grp" style="${palStyle(t.color)}"><b><span class="gdot"></span>${esc(t.name)}</b>${t.members.length ? `<small>${t.members.map(esc).join(' · ')}</small>` : ''}</div>`).join('');
+  if (what === 'number') return cur.map(t => `<span class="pk-ball ${t.name.length > 3 ? 'long' : ''}">${esc(t.name)}</span>`).join('');
+  return cur.map(p => `<span class="pk-person">${personHtml(p)}</span>`).join('');
+}
+// Mischen: anfangs schnell, dann immer langsamer (etwa 26 Wechsel); jeder Schritt zeigt ein anderes Feld
+const ROLL_STEPS = 26;
+const rollStep = (w, now) => Math.min(ROLL_STEPS, Math.floor(ROLL_STEPS * (1 - Math.pow(1 - clamp((now - w.roll.start) / w.roll.dur, 0, 1), 2.4))));
+function pickRollHtml(w, items, k) {
+  if (!items.length) return '';
+  let i = ((Number(w.roll?.seed) || 0) + k * 7919) % items.length;
+  if (items.length > 1 && k > 0 && ((Number(w.roll?.seed) || 0) + (k - 1) * 7919) % items.length === i) i = (i + 1) % items.length;
+  const t = items[i], what = pickWhat(w);
+  if (what === 'group') return `<div class="pk-grp roll" style="${palStyle(t.color)}"><b><span class="gdot"></span>${esc(t.name)}</b></div>`;
+  if (what === 'number') return `<span class="pk-ball roll ${t.name.length > 3 ? 'long' : ''}">${esc(t.name)}</span>`;
+  return `<span class="pk-person roll">${personHtml(t)}</span>`;
+}
+function pickBurst(box) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cols = ['#ff6b6b', '#ffa94d', '#ffd43b', '#69db7c', '#4dabf7', '#da77f2', '#f783ac'];
+  const b = document.createElement('div'); b.className = 'pk-burst'; b.setAttribute('aria-hidden', 'true');
+  b.innerHTML = Array.from({ length: 18 }, (_, i) => { const a = (i / 18) * Math.PI * 2 + Math.random() * 0.3, d = 70 + Math.random() * 70;
+    return `<i style="--dx:${(Math.cos(a) * d).toFixed(0)}px;--dy:${(Math.sin(a) * d * 0.8 - 20).toFixed(0)}px;--r:${Math.round(Math.random() * 540 - 270)}deg;background:${cols[i % cols.length]};${i % 3 ? '' : 'border-radius:50%;'}"></i>`; }).join('');
+  box.appendChild(b); setTimeout(() => b.remove(), 1400);
+}
 function srcField(w) {
   const list = groups.list();
   return `<div class="two"><label class="field">Wer macht mit?<select name="src" class="select">${list.map(g => `<option value="${esc(g.id)}" ${w.src === g.id ? 'selected' : ''}>${esc(g.name)} (${g.students.length})</option>`).join('')}
@@ -391,11 +448,18 @@ export function html(w, { ctrl }) {
         ${w.remove && arr(w.used).length ? `<p class="w-state no-present">${left === wheelAll(w).length ? 'Alle waren dran – es geht von vorn los.' : `noch ${left} von ${wheelAll(w).length} Feldern`} · <button class="link" data-act="x-wheel-reset">alle zurück</button></p>` : ''}`, `wheel ${w.spin && !done ? 'spinning' : ''} ${won >= 0 ? 'won' : ''}`];
     }
     case 'pick': {
-      const ps = people(w), by = new Map(ps.map(p => [p.id, p])), cur = arr(w.current).map(id => by.get(id)).filter(Boolean), left = ps.filter(p => !arr(w.drawn).includes(p.id)).length;
-      if (srcMissing(w)) return [emptyBtn('Diese Lerngruppe gibt es nicht mehr.', 'Auswahl ändern'), 'pick'];
-      return [`<div class="pk-name ${cur.length > 1 ? 'many' : ''}" aria-live="polite">${cur.length ? cur.map(p => `<span>${personHtml(p)}</span>`).join('') : '<span class="pk-wait">?</span>'}</div>
-        <div class="w-ctrl"><button class="btn primary" data-act="x-draw">${icon('dice', 17)} Ziehen</button><button class="round-btn" data-act="x-pick-reset" aria-label="Neu beginnen" title="Neu beginnen: alle sind wieder im Topf">${icon('reset', 18)}</button></div>
-        <p class="w-state">${ps.length ? `noch ${left} von ${ps.length} im Topf` : 'Niemand zum Ziehen da'}</p>`, 'pick'];
+      const what = pickWhat(w), now = Date.now(), rolling = pickRolling(w, now);
+      const tabs = `<div class="pk-modes" role="group" aria-label="Was wird gezogen?">${Object.entries(PICK_WHAT).map(([k, [l, ic]]) => `<button class="${k === what ? 'on' : ''}" data-act="x-pick-what" data-what="${k}" aria-pressed="${k === what}">${icon(ic, 15)}<span>${l}</span></button>`).join('')}</div>`;
+      if (pickMissing(w)) return [tabs + emptyBtn('Diese Lerngruppe gibt es nicht mehr.', 'Auswahl ändern'), 'pick'];
+      const items = pickItems(w), by = new Map(items.map(p => [p.id, p])), cur = arr(w.current).map(id => by.get(id)).filter(Boolean);
+      const left = items.filter(p => !arr(w.drawn).includes(p.id)).length, norep = w.noRepeat !== false;
+      const [lo, hi] = numRange(w), g = what === 'group' ? pickGroup(w) : null;
+      const pool = what === 'number' ? `Zahlen ${lo} bis ${hi}` : what === 'group' ? `${items.length} ${teamWord(g) === 'Team' ? 'Teams' : 'Gruppen'}` : `${items.length} im Topf`;
+      const state = !items.length ? (what === 'group' ? 'Heute ist niemand da.' : 'Niemand zum Ziehen da') : norep ? `${what === 'person' ? '' : pool + ' · '}noch ${left} von ${items.length} im Topf` : pool;
+      const btn = what === 'group' ? (g && teamWord(g) === 'Team' ? 'Team losen' : 'Gruppe losen') : what === 'number' ? 'Zahl ziehen' : 'Ziehen';
+      return [`${tabs}<div class="pk-out pk-${what} ${cur.length > 1 ? 'many' : ''} ${rolling ? 'rolling' : ''}" data-live="pkout" aria-live="polite">${rolling ? pickRollHtml(w, items, rollStep(w, now)) : pickOut(w, cur)}</div>
+        <div class="w-ctrl"><button class="btn primary pk-go" data-act="x-draw" ${rolling ? 'disabled' : ''}>${icon('dice', 17)} ${btn}</button><button class="round-btn" data-act="x-pick-reset" aria-label="Neu beginnen" title="Neu beginnen: alle sind wieder im Topf">${icon('reset', 18)}</button></div>
+        <p class="w-state">${state}</p>`, `pick pick-${what} ${rolling ? 'rolling' : ''}`];
     }
     case 'mode': {
       const id = modeOf(w), m = MODES[id];
@@ -476,6 +540,21 @@ export function html(w, { ctrl }) {
 // ======================================================================
 const lastAgenda = new Map();
 export function live(w, el, q, now, { withSound, muted, st }) {
+  if (w.type === 'pick') {
+    const o = q('pkout'); if (!o || !w.roll || !o.classList.contains('rolling')) return;
+    const snd = withSound && !muted && w.sound !== false;
+    if (pickRolling(w, now)) {
+      const k = rollStep(w, now); if (o.dataset.k === String(k)) return;
+      const first = o.dataset.k === undefined; o.dataset.k = k; o.innerHTML = pickRollHtml(w, pickItems(w), k);
+      if (snd && !first) play('tick', 0.3);
+      return;
+    }
+    const items = pickItems(w), by = new Map(items.map(p => [p.id, p])), cur = arr(w.current).map(id => by.get(id)).filter(Boolean);
+    o.classList.remove('rolling'); el.classList.remove('rolling'); o.innerHTML = pickOut(w, cur);
+    o.classList.add('pop'); el.querySelector('.pk-go')?.removeAttribute('disabled');
+    if (now - (w.roll.start + w.roll.dur) < 1500) { pickBurst(o); if (snd) play('success', 0.55); }
+    return;
+  }
   if (w.type === 'wheel') {
     const g = q('wheel'); if (!g || !w.spin) return;
     const ang = wheelAngle(w, now), done = wheelDone(w, now);
@@ -523,7 +602,7 @@ export function live(w, el, q, now, { withSound, muted, st }) {
     });
   }
 }
-export const wantsFrame = w => (((w.type === 'mode' && w.mic) || w.type === 'noise') && (mic.state === 'on' || usesPhone(w))) || (w.type === 'wheel' && !wheelDone(w, Date.now()));
+export const wantsFrame = w => (w.type === 'pick' && pickRolling(w, Date.now())) || (((w.type === 'mode' && w.mic) || w.type === 'noise') && (mic.state === 'on' || usesPhone(w))) || (w.type === 'wheel' && !wheelDone(w, Date.now()));
 
 // ======================================================================
 // Bedienung
@@ -548,15 +627,30 @@ export function click(act, w, b) {
   const id = w.id;
   switch (act) {
     case 'x-draw': {
-      const ps = people(w); if (!ps.length) return toast('Niemand zum Ziehen da.'), true;
-      let drawn = arr(w.drawn).filter(d => ps.some(p => p.id === d)), pool = ps.filter(p => !drawn.includes(p.id));
-      if (!pool.length) { drawn = []; pool = ps; toast('Alle waren dran – der Topf ist wieder voll.'); }
+      const now = Date.now(); if (pickRolling(w, now)) return true;
+      // Gruppe: Einteilung wie im Bereich Gruppen anlegen bzw. an die Anwesenheit anpassen, damit die Kinder auf der Karte stehen
+      if (pickWhat(w) === 'group') { const g = pickGroup(w); if (g) groups.ensureTeams(g); }
+      const items = pickItems(w); if (!items.length) return toast(pickWhat(w) === 'group' ? 'Keine Gruppe zum Losen da.' : 'Niemand zum Ziehen da.'), true;
+      const norep = w.noRepeat !== false;
+      let drawn = norep ? arr(w.drawn).filter(d => items.some(p => p.id === d)) : [], pool = items.filter(p => !drawn.includes(p.id));
+      if (!pool.length) { drawn = []; pool = items; toast('Alle waren dran – der Topf ist wieder voll.'); }
       const got = shuffle(pool).slice(0, clamp(Number(w.n) || 1, 1, 6)).map(p => p.id);
-      patch(id, x => { x.drawn = [...drawn, ...got]; x.current = got; });
-      play('tick', 0.5);
+      const anim = w.anim !== false && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      patch(id, x => { x.drawn = norep ? [...drawn, ...got] : []; x.current = got; x.roll = anim ? { start: now, dur: 1700 + Math.round(Math.random() * 500), seed: Math.floor(Math.random() * 1e6) } : null; });
+      if (!anim && w.sound !== false) play('tick', 0.5);
       return true;
     }
-    case 'x-pick-reset': patch(id, x => { x.drawn = []; x.current = []; }); return true;
+    case 'x-pick-reset': patch(id, x => { x.drawn = []; x.current = []; x.roll = null; }); return true;
+    case 'x-pick-what': {
+      const what = PICK_WHAT[b.dataset.what] ? b.dataset.what : 'person'; if (what === pickWhat(w) && w.what) return true;
+      const [lo, hi] = numRange(w);
+      patch(id, x => {
+        if (x.src === 'numbers') { x.src = groups.active()?.id || 'animals'; x.lo = lo; x.hi = hi; }
+        if (what === 'group' && !groups.byId(x.src)) x.src = groups.active()?.id || x.src;
+        x.what = what; x.drawn = []; x.current = []; x.roll = null;
+      });
+      return true;
+    }
     case 'x-wheel-spin': {
       const now = Date.now(); if (!wheelDone(w, now)) return true;           // dreht schon
       const items = wheelPool(w); if (!items.length) return toast('Das Glücksrad hat noch keine Felder.'), true;
@@ -681,9 +775,40 @@ export function settings(w, { durField, readDur, toneFields, readTone }) {
           if (changed || !x.remove) { x.used = []; x.spin = null; }
         } };
     }
-    case 'pick': return { body: `${srcField(w)}<label class="field">Wie viele auf einmal?<select name="n" class="select">${[1, 2, 3, 4, 5, 6].map(n => `<option ${Number(w.n) === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-      <p class="muted small-text">Wer gezogen wurde, kommt erst wieder dran, wenn alle an der Reihe waren.</p>`,
-      apply: (fd, x) => { readSrc(fd, x); x.n = clamp(Number(fd.get('n')) || 1, 1, 6); } };
+    case 'pick': {
+      const what = pickWhat(w), [lo, hi] = numRange(w), list = groups.list(), gsel = pickGroup(w)?.id;
+      const opt = (v, l, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(l)}</option>`;
+      return { body: `<label class="field">Was wird gezogen?<select name="what" class="select">${Object.entries(PICK_WHAT).map(([k, [l]]) => opt(k, { person: 'Person (ein Kind)', group: 'Gruppe bzw. Team', number: 'Zahl' }[k] || l, k === what)).join('')}</select></label>
+        <div data-pk="person" ${what === 'person' ? '' : 'hidden'}><div class="two"><label class="field">Aus welcher Liste?<select name="psrc" class="select">${list.map(g => opt(g.id, `${g.name} (${g.students.length})`, w.src === g.id)).join('')}${opt('animals', 'Tiere des Kartenquiz', w.src === 'animals' || w.src === 'numbers')}</select></label>
+          <label class="field">Anzahl Tiere<input class="input" type="number" name="count" min="1" max="40" value="${clamp(Number(w.count) || 16, 1, 40)}"></label></div>
+          <p class="muted small-text">Es zählen nur Kinder, die im Bereich Gruppen nicht als „fehlt heute“ markiert sind. Mit Tieren steht kein Name am Beamer.</p></div>
+        <div data-pk="group" ${what === 'group' ? '' : 'hidden'}><label class="field">Lerngruppe<select name="gsrc" class="select">${list.map(g => opt(g.id, `${g.name} (${g.students.length})`, gsel === g.id)).join('')}</select></label>
+          <p class="muted small-text">Gelost wird unter den Gruppen bzw. Teams aus dem Bereich Gruppen – mit den anwesenden Kindern darunter. Gibt es noch keine Einteilung, stehen nur die Nummern zur Wahl.</p></div>
+        <div data-pk="number" ${what === 'number' ? '' : 'hidden'}><div class="two"><label class="field">von<input class="input" type="number" name="lo" step="1" value="${lo}"></label><label class="field">bis<input class="input" type="number" name="hi" step="1" value="${hi}"></label></div>
+          <p class="muted small-text">Höchstens 1000 Zahlen, z. B. 1 bis 1000.</p></div>
+        <label class="field">Wie viele auf einmal?<select name="n" class="select">${[1, 2, 3, 4, 5, 6].map(n => `<option ${Number(w.n) === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        <label class="check"><input type="checkbox" name="norep" ${w.noRepeat !== false ? 'checked' : ''}> Ohne Wiederholung – wer gezogen wurde, kommt erst wieder dran, wenn alle an der Reihe waren</label>
+        <label class="check"><input type="checkbox" name="anim" ${w.anim !== false ? 'checked' : ''}> Vor dem Ergebnis kurz mischen</label>
+        <label class="check"><input type="checkbox" name="sound" ${w.sound !== false ? 'checked' : ''}> Klicken beim Mischen und Ton am Ende</label>`,
+        onOpen: el => { const sel = el.querySelector('[name=what]'); sel.onchange = () => el.querySelectorAll('[data-pk]').forEach(d => { d.hidden = d.dataset.pk !== sel.value; }); },
+        apply: (fd, x) => {
+          const nw = PICK_WHAT[fd.get('what')] ? String(fd.get('what')) : 'person', old = pickWhat(x), [olo, ohi] = numRange(x);
+          let src = x.src === 'numbers' ? groups.active()?.id || 'animals' : x.src, lo = olo, hi = ohi;
+          if (nw === 'person') src = String(fd.get('psrc') || 'animals');
+          if (nw === 'group') src = String(fd.get('gsrc') || src);
+          if (nw === 'number') {
+            lo = Math.round(Number(fd.get('lo'))); hi = Math.round(Number(fd.get('hi')));
+            if (String(fd.get('lo')).trim() === '' || String(fd.get('hi')).trim() === '' || !Number.isFinite(lo) || !Number.isFinite(hi)) throw new Error('Bitte bei „von“ und „bis“ ganze Zahlen eintragen.');
+            if (hi < lo) [lo, hi] = [hi, lo];
+            if (hi === lo) throw new Error('Bitte mindestens zwei Zahlen zur Wahl stellen, z. B. 1 bis 6.');
+            if (hi - lo > 999) throw new Error('Höchstens 1000 Zahlen auf einmal, z. B. 1 bis 1000.');
+          }
+          const count = clamp(Math.round(Number(fd.get('count'))) || 16, 1, 40);
+          const changed = nw !== old || src !== x.src || lo !== olo || hi !== ohi || (src === 'animals' && count !== x.count);
+          Object.assign(x, { what: nw, src, lo, hi, count, n: clamp(Number(fd.get('n')) || 1, 1, 6), noRepeat: fd.get('norep') === 'on', anim: fd.get('anim') === 'on', sound: fd.get('sound') === 'on' });
+          if (changed || !x.noRepeat) { x.drawn = []; if (changed) x.current = []; x.roll = null; }
+        } };
+    }
     case 'mode': return { wide: true, body: `<label class="check"><input type="checkbox" name="mic" ${w.mic ? 'checked' : ''}> Lautstärke-Ampel unter der Arbeitsform zeigen</label>
       <div data-noise-opts ${w.mic ? '' : 'hidden'}>${srcSelect(w)}
       <fieldset class="nz-set"><legend>Ab wann ist es zu laut? <small class="muted">(je Arbeitsform; links strenger, rechts großzügiger)</small></legend>
