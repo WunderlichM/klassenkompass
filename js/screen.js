@@ -200,6 +200,63 @@ const timeColor = frac => {
   return `rgb(${c0.map((c, k) => Math.round(c + (c1[k] - c) * t)).join(' ')})`;
 };
 
+// Ei-Timer, Risse (seit 2.29.0): feine, unregelmäßige Risse, die zur Spitze hin dünner werden und Stück für Stück
+// weiterlaufen. Sie beginnen an der Pickstelle: erst springt sie sternförmig, dann läuft ein Riss als Ring um das Ei (leicht
+// gewölbt, wie um ein rundes Ei herum) nach links und rechts, von ihm zweigen Haarrisse ab; zum Schluss heben sich kleine
+// Schalenstücke an der Pickstelle, sie bricht auf, und am Ring platzen Splitter ab. Jeder Riss hat darunter eine helle
+// Bruchkante. Alles wird einmal mit festem Startwert erzeugt (auf allen Geräten gleich). Beim Schlüpfen bricht die Schale
+// genau entlang des Rings: Unterschale und Deckel haben denselben Rand.
+const EGG = (() => {
+  let seed = 20261203;
+  const r = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const f = v => +v.toFixed(2);
+  const ring = x => { const u = Math.min(1, Math.abs(x - 60) / 34); return 66 + 6.5 * Math.sqrt(1 - u * u); };
+  const inside = (x, y) => { const hw = y >= 66 ? Math.sqrt(Math.max(0, 34 * 34 - (y - 66) ** 2)) : 34 * Math.sqrt(Math.max(0, 1 - ((66 - y) / 54) ** 2)); return Math.abs(x - 60) < hw - 2.5; };
+  const PX = 61, pip = [PX, f(ring(PX) - 1)];
+  // Ring vom Pickpunkt zu einer Seite: kleine, unregelmäßige Schritte, Ausschlag zum Rand hin kleiner
+  const half = dir => { const pts = [pip]; let x = PX, n = -1;
+    for (;;) { x += dir * (1.1 + r() * 2.1); const u = Math.min(1, Math.abs(x - 60) / 34);
+      if (u >= 0.985) { pts.push([dir > 0 ? 94 : 26, 66]); break; }
+      n = Math.max(-2.4, Math.min(2.4, n * 0.55 + (r() - 0.5) * 3.4)); pts.push([f(x), f(ring(x) + n * Math.sqrt(1 - u * u))]); }
+    return pts; };
+  const right = half(1), left = half(-1);
+  // Haarriss: Zufallsweg von einem Punkt aus, bricht am Rand des Eis ab
+  const walk = (x, y, ang, len) => { const pts = [[f(x), f(y)]]; let d = 0;
+    while (d < len) { ang += (r() - 0.5) * 0.9; const st = 0.9 + r() * 1.3; x += Math.cos(ang) * st; y += Math.sin(ang) * st; d += st; if (!inside(x, y)) break; pts.push([f(x), f(y)]); }
+    return pts; };
+  const cracks = [];   // { pts, w0, w1, a, b }
+  const add = (pts, w0, w1, a, b) => { if (pts.length > 1) cracks.push({ pts, w0, w1, a, b }); };
+  // Pickstelle: sternförmig
+  for (let i = 0; i < 7; i++) { const ang = (i / 7) * Math.PI * 2 + r() * 0.5; add(walk(pip[0], pip[1], ang, 3 + r() * 4), 0.85, 0.12, 0.02 + i * 0.025, 0.2 + i * 0.03); }
+  add(right, 1.45, 0.55, 0.12, 0.72); add(left, 1.45, 0.55, 0.17, 0.78);
+  // Haarrisse vom Ring (nach oben und unten), manche mit kleinem Seitenast
+  const fromRing = (pts, t0, t1) => { for (let i = 2; i < pts.length - 2; i += 2 + Math.floor(r() * 3)) {
+    const [x, y] = pts[i], at = t0 + (t1 - t0) * i / pts.length, up = r() < 0.62, ang = (up ? -1 : 1) * Math.PI / 2 + (r() - 0.5) * 1.1;
+    const br = walk(x, y, ang, 5 + r() * 13), a = at + 0.04, b = Math.min(0.96, a + 0.08 + br.length * 0.012); add(br, 0.8, 0.1, a, b);
+    if (br.length > 5 && r() < 0.55) { const k = 2 + Math.floor(r() * (br.length - 4)); add(walk(br[k][0], br[k][1], ang + (r() < 0.5 ? -1 : 1) * (0.7 + r() * 0.5), 2 + r() * 4), 0.5, 0.08, b - 0.03, Math.min(0.98, b + 0.08)); }
+  } };
+  fromRing(right, 0.12, 0.72); fromRing(left, 0.17, 0.78);
+  // Riss als Folge kurzer, sich verjüngender Stücke (je mit heller Kante); jedes Stück erscheint in seinem Zeitabschnitt
+  const quad = (p, q, wa, wb, dx = 0, dy = 0) => { const vx = q[0] - p[0], vy = q[1] - p[1], L = Math.hypot(vx, vy) || 1, nx = -vy / L, ny = vx / L, ex = vx / L * 0.25, ey = vy / L * 0.25;
+    const P = [p[0] - ex + dx, p[1] - ey + dy], Q = [q[0] + ex + dx, q[1] + ey + dy];
+    return `M${f(P[0] + nx * wa / 2)} ${f(P[1] + ny * wa / 2)}L${f(Q[0] + nx * wb / 2)} ${f(Q[1] + ny * wb / 2)}L${f(Q[0] - nx * wb / 2)} ${f(Q[1] - ny * wb / 2)}L${f(P[0] - nx * wa / 2)} ${f(P[1] - ny * wa / 2)}z`; };
+  let hi = '', dk = '';
+  for (const c of cracks) { const n = c.pts.length - 1;
+    for (let i = 0; i < n; i++) { const wa = c.w0 + (c.w1 - c.w0) * i / n, wb = c.w0 + (c.w1 - c.w0) * (i + 1) / n, fa = f(c.a + (c.b - c.a) * i / n), fb = f(c.a + (c.b - c.a) * (i + 1) / n);
+      hi += `<path class="crack-hi" data-fade="${fa},${fb},.8" d="${quad(c.pts[i], c.pts[i + 1], wa * 0.85, wb * 0.85, 0.35, 0.65)}"/>`;
+      dk += `<path class="crack" data-fade="${fa},${fb},1" d="${quad(c.pts[i], c.pts[i + 1], wa, wb)}"/>`; } }
+  // Schalenstücke an der Pickstelle heben sich (Schatten an einer Seite), dann das Loch; Splitter am Ring
+  const [px, py] = pip;
+  const frags = [[[-3.6, -1.2], [-1.2, -3.8], [0.4, -1]], [[1, -3.6], [3.8, -1.4], [1.2, 0.2]], [[-2.6, 1.6], [0.2, 0.9], [1.6, 3.4]]]
+    .map((t, i) => `<path class="egg-frag" data-fade="${0.5 + i * 0.06},${0.62 + i * 0.06},.32" d="M${t.map(([x, y]) => `${f(px + x)} ${f(py + y)}`).join('L')}z"/>`).join('');
+  const hole = `<path class="egg-hole" data-fade=".74,.86,1" d="M${[[-2.2, 0.3], [-1.4, -1.8], [0.4, -2.4], [2, -1.2], [2.3, 0.6], [0.8, 1.9], [-1, 1.6]].map(([x, y]) => `${f(px + x)} ${f(py + y)}`).join('L')}z"/>`;
+  const chip = (pts, i, a) => { const [x, y] = pts[i]; return `<path class="egg-chip" data-fade="${a},${a + 0.05},1" d="M${f(x - 1)} ${f(y)}L${f(x + 0.2)} ${f(y - 1.3)}L${f(x + 1.3)} ${f(y + 0.2)}L${f(x)} ${f(y + 1)}z"/>`; };
+  const chips = chip(right, Math.floor(right.length * 0.45), 0.88) + chip(left, Math.floor(left.length * 0.55), 0.91) + chip(right, Math.floor(right.length * 0.75), 0.94);
+  const dent = `<ellipse class="egg-dent" data-fade="0,.55,.35" cx="${px}" cy="${py}" rx="7.5" ry="5.5" fill="url(#egg-dent)"/>`;
+  const line = [...left].reverse().concat(right.slice(1));
+  return { svg: dent + hi + dk + frags + hole + chips, line: line.map(([x, y]) => `${x} ${y}`).join('L'), lineRev: [...line].reverse().map(([x, y]) => `${x} ${y}`).join('L') };
+})();
+
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 function eggSvg() {
   // eigenes, schlichtes Motiv: Ei bekommt mit der Zeit immer mehr Risse und bricht am Ende auf;
@@ -217,28 +274,31 @@ function eggSvg() {
     <defs><radialGradient id="egg-g" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#fffdf6"/><stop offset=".55" stop-color="#fbf1d9"/><stop offset="1" stop-color="#efdcb2"/></radialGradient>
       <linearGradient id="egg-b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdf6e4"/><stop offset="1" stop-color="#ecd8ab"/></linearGradient>
       <radialGradient id="egg-fl"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#fff4c4" stop-opacity=".95"/><stop offset=".7" stop-color="#ffd66b" stop-opacity=".45"/><stop offset="1" stop-color="#ffc940" stop-opacity="0"/></radialGradient>
+      <radialGradient id="egg-dent" cx=".45" cy=".4"><stop offset="0" stop-color="#7a5524" stop-opacity=".55"/><stop offset="1" stop-color="#7a5524" stop-opacity="0"/></radialGradient>
       <radialGradient id="egg-ray"><stop offset=".25" stop-color="#ffd66b" stop-opacity=".9"/><stop offset="1" stop-color="#ffd66b" stop-opacity="0"/></radialGradient></defs>
     <ellipse class="egg-shadow" cx="60" cy="101.5" rx="31" ry="4.2"/>
     <circle class="egg-glow" cx="60" cy="62" r="44" fill="url(#egg-fl)"/>
     <g class="egg-whole"><path d="M60 12c20 0 34 32 34 54a34 34 0 0 1-68 0c0-22 14-54 34-54z" fill="url(#egg-g)" stroke="#e2cfa3" stroke-width="2"/>
       <path d="M44 30c-5 7-8 15-9 22" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="3" stroke-linecap="round"/>
-      <g class="cracks" data-live="cracks"><path class="crack" pathLength="1" data-crack="0.02,0.4" d="M61 58l-6 6-5-6-6 6-6-5-6 6-5-2"/><path class="crack" pathLength="1" data-crack="0.12,0.52" d="M61 58l6 6 6-6 6 6 6-5 6 3"/><path class="crack" pathLength="1" data-crack="0.3,0.66" d="M50 58l2-8-4-6 1-7"/><path class="crack" pathLength="1" data-crack="0.42,0.76" d="M73 58l-1-9 5-5-2-8"/><path class="crack" pathLength="1" data-crack="0.52,0.84" d="M38 64l3 8-4 7"/><path class="crack" pathLength="1" data-crack="0.6,0.88" d="M79 64l-2 8 4 7"/><path class="crack" pathLength="1" data-crack="0.72,0.94" d="M49 37l-6-4-1-7"/><path class="crack" pathLength="1" data-crack="0.78,0.97" d="M76 41l6-5 0-7"/></g></g>
+      <g class="cracks" data-live="cracks">${EGG.svg}</g></g>
     <g class="egg-open">
       <g class="egg-rays-in" transform="translate(60 54)"><g class="egg-rays" fill="url(#egg-ray)">${rays}</g></g>
       <circle class="egg-flash" cx="60" cy="60" r="46" fill="url(#egg-fl)"/>
       <g class="eh" transform="translate(0 -4)"><g class="egg-chick" data-live="pet"></g></g>
-      <path class="egg-bottom eh" d="M30 76l8-8 8 8 8-8 8 8 8-8 8 8 8-8 4 4a34 34 0 0 1-68 4z" fill="url(#egg-b)" stroke="#e2cfa3" stroke-width="2" stroke-linejoin="round"/>
-      <path class="egg-rim eh" d="M31.500 78.500l6.500-6.500 8 8 8-8 8 8 8-8 8 8 8-8 3.500 3.500" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/>
+      <path class="egg-bottom eh" d="M${EGG.line}A34 34 0 0 1 26 66z" fill="url(#egg-b)" stroke="#e2cfa3" stroke-width="2" stroke-linejoin="round"/>
+      <path class="egg-rim eh" d="M${EGG.line}" transform="translate(0 1.5)" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"/>
       <g class="egg-shards">${shards}</g>
-      <path class="egg-cap" d="M28 64c2-24 15-52 32-52s30 28 32 52l-5-4-6 6-6-6-6 6-6-6-6 6-6-6-6 6-6-6-6 6z" fill="url(#egg-g)" stroke="#e2cfa3" stroke-width="2" stroke-linejoin="round"/>
+      <path class="egg-cap" d="M26 66C26 44 40 12 60 12S94 44 94 66L${EGG.lineRev}z" fill="url(#egg-g)" stroke="#e2cfa3" stroke-width="2" stroke-linejoin="round"/>
       <g class="egg-sparks">${star(20, 30, 5, 0)}${star(99, 22, 6, .5)}${star(104, 54, 4, 1.1)}${star(14, 60, 3.5, .8)}${star(30, 12, 3, 1.5)}</g></g></svg>`;
 }
 
 // Risse: jeder Riss wächst in seinem Abschnitt der Laufzeit (0 = Start, 1 = Ende) von 0 bis zur vollen Länge
 function setCracks(g, p) {
-  for (const c of g.children) {
-    const [a, b] = c.dataset.crack.split(',').map(Number), v = clamp((p - a) / (b - a), 0, 1);
-    c.style.strokeDashoffset = 1 - v; c.style.opacity = v > 0 ? 1 : 0;
+  // Risse, Delle, Schalenstücke, Loch und Splitter blenden in ihrem Zeitabschnitt ein (dritte Zahl: höchste Deckkraft)
+  p = Math.round(p * 500) / 500; if (g._p === p) return; g._p = p;
+  for (const c of g.querySelectorAll('[data-fade]')) {
+    const [a, b, m] = c.dataset.fade.split(',').map(Number), v = String(+(clamp((p - a) / (b - a), 0, 1) * m).toFixed(3));
+    if (c._v !== v) { c._v = v; c.style.opacity = v; }
   }
 }
 
