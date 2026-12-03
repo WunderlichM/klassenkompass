@@ -283,12 +283,10 @@ textarea.input { resize: vertical; min-height: 80px; }
 .egg-svg { overflow: visible; }
 .egg-open { display: none; } .egg-timer.hatched .egg-open { display: inline; } .egg-timer.hatched .egg-whole { display: none; }
 /* seit 2.29.0: Risse als feine, sich verjüngende Flächen; darunter die helle Bruchkante */
-.egg-svg .crack, .egg-svg .crack-hi, .egg-dent, .egg-frag, .egg-hole, .egg-chip { opacity: 0; transition: opacity .2s linear; }
+.egg-svg .crack, .egg-svg .crack-hi, .egg-chip { opacity: 0; transition: opacity .2s linear; }
 .egg-svg .crack { fill: #5e3f1d; }
 .egg-svg .crack-hi { fill: #fffaf0; }
-.egg-frag { fill: #6b4a22; }
-.egg-hole { fill: #2f2112; stroke: #fff6e0; stroke-width: .5; stroke-linejoin: round; }
-.egg-chip { fill: #3f2c16; stroke: #fff6e0; stroke-width: .35; stroke-linejoin: round; }
+.egg-chip { fill: #e3cc98; stroke: #7a5528; stroke-width: .3; stroke-linejoin: round; }
 /* seit 2.28.0: Schlüpfen als Szene. Alle Teile drehen und verschieben sich in Einheiten der Zeichnung (viewBox 0–120). */
 .egg-svg * { transform-box: view-box; }
 .egg-shadow { fill: rgba(60,40,10,.14); transform-origin: 60px 101px; }

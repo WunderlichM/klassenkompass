@@ -202,8 +202,8 @@ const timeColor = frac => {
 
 // Ei-Timer, Risse (seit 2.29.0): feine, unregelmäßige Risse, die zur Spitze hin dünner werden und Stück für Stück
 // weiterlaufen. Sie beginnen an der Pickstelle: erst springt sie sternförmig, dann läuft ein Riss als Ring um das Ei (leicht
-// gewölbt, wie um ein rundes Ei herum) nach links und rechts, von ihm zweigen Haarrisse ab; zum Schluss heben sich kleine
-// Schalenstücke an der Pickstelle, sie bricht auf, und am Ring platzen Splitter ab. Jeder Riss hat darunter eine helle
+// gewölbt, wie um ein rundes Ei herum) nach links und rechts, von ihm zweigen Haarrisse ab; zum Schluss platzen am Ring
+// kleine Schalensplitter ab. Jeder Riss hat darunter eine helle
 // Bruchkante. Alles wird einmal mit festem Startwert erzeugt (auf allen Geräten gleich). Beim Schlüpfen bricht die Schale
 // genau entlang des Rings: Unterschale und Deckel haben denselben Rand.
 const EGG = (() => {
@@ -227,8 +227,8 @@ const EGG = (() => {
   const cracks = [];   // { pts, w0, w1, a, b }
   const add = (pts, w0, w1, a, b) => { if (pts.length > 1) cracks.push({ pts, w0, w1, a, b }); };
   // Pickstelle: sternförmig
-  for (let i = 0; i < 7; i++) { const ang = (i / 7) * Math.PI * 2 + r() * 0.5; add(walk(pip[0], pip[1], ang, 3 + r() * 4), 0.85, 0.12, 0.02 + i * 0.025, 0.2 + i * 0.03); }
-  add(right, 1.45, 0.55, 0.12, 0.72); add(left, 1.45, 0.55, 0.17, 0.78);
+  for (let i = 0; i < 5; i++) { const ang = (i / 5) * Math.PI * 2 + 0.6 + r() * 0.4; add(walk(pip[0], pip[1], ang, 5 + r() * 4), 0.6, 0.08, 0.02 + i * 0.03, 0.22 + i * 0.03); }
+  add(right, 1.15, 0.5, 0.12, 0.72); add(left, 1.15, 0.5, 0.17, 0.78);
   // Haarrisse vom Ring (nach oben und unten), manche mit kleinem Seitenast
   const fromRing = (pts, t0, t1) => { for (let i = 2; i < pts.length - 2; i += 2 + Math.floor(r() * 3)) {
     const [x, y] = pts[i], at = t0 + (t1 - t0) * i / pts.length, up = r() < 0.62, ang = (up ? -1 : 1) * Math.PI / 2 + (r() - 0.5) * 1.1;
@@ -245,16 +245,11 @@ const EGG = (() => {
     for (let i = 0; i < n; i++) { const wa = c.w0 + (c.w1 - c.w0) * i / n, wb = c.w0 + (c.w1 - c.w0) * (i + 1) / n, fa = f(c.a + (c.b - c.a) * i / n), fb = f(c.a + (c.b - c.a) * (i + 1) / n);
       hi += `<path class="crack-hi" data-fade="${fa},${fb},.8" d="${quad(c.pts[i], c.pts[i + 1], wa * 0.85, wb * 0.85, 0.35, 0.65)}"/>`;
       dk += `<path class="crack" data-fade="${fa},${fb},1" d="${quad(c.pts[i], c.pts[i + 1], wa, wb)}"/>`; } }
-  // Schalenstücke an der Pickstelle heben sich (Schatten an einer Seite), dann das Loch; Splitter am Ring
-  const [px, py] = pip;
-  const frags = [[[-3.6, -1.2], [-1.2, -3.8], [0.4, -1]], [[1, -3.6], [3.8, -1.4], [1.2, 0.2]], [[-2.6, 1.6], [0.2, 0.9], [1.6, 3.4]]]
-    .map((t, i) => `<path class="egg-frag" data-fade="${0.5 + i * 0.06},${0.62 + i * 0.06},.32" d="M${t.map(([x, y]) => `${f(px + x)} ${f(py + y)}`).join('L')}z"/>`).join('');
-  const hole = `<path class="egg-hole" data-fade=".74,.86,1" d="M${[[-2.2, 0.3], [-1.4, -1.8], [0.4, -2.4], [2, -1.2], [2.3, 0.6], [0.8, 1.9], [-1, 1.6]].map(([x, y]) => `${f(px + x)} ${f(py + y)}`).join('L')}z"/>`;
+  // kleine Schalensplitter am Ring, kurz vor dem Schlüpfen
   const chip = (pts, i, a) => { const [x, y] = pts[i]; return `<path class="egg-chip" data-fade="${a},${a + 0.05},1" d="M${f(x - 1)} ${f(y)}L${f(x + 0.2)} ${f(y - 1.3)}L${f(x + 1.3)} ${f(y + 0.2)}L${f(x)} ${f(y + 1)}z"/>`; };
   const chips = chip(right, Math.floor(right.length * 0.45), 0.88) + chip(left, Math.floor(left.length * 0.55), 0.91) + chip(right, Math.floor(right.length * 0.75), 0.94);
-  const dent = `<ellipse class="egg-dent" data-fade="0,.55,.35" cx="${px}" cy="${py}" rx="7.5" ry="5.5" fill="url(#egg-dent)"/>`;
   const line = [...left].reverse().concat(right.slice(1));
-  return { svg: dent + hi + dk + frags + hole + chips, line: line.map(([x, y]) => `${x} ${y}`).join('L'), lineRev: [...line].reverse().map(([x, y]) => `${x} ${y}`).join('L') };
+  return { svg: hi + dk + chips, line: line.map(([x, y]) => `${x} ${y}`).join('L'), lineRev: [...line].reverse().map(([x, y]) => `${x} ${y}`).join('L') };
 })();
 
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -274,7 +269,6 @@ function eggSvg() {
     <defs><radialGradient id="egg-g" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#fffdf6"/><stop offset=".55" stop-color="#fbf1d9"/><stop offset="1" stop-color="#efdcb2"/></radialGradient>
       <linearGradient id="egg-b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdf6e4"/><stop offset="1" stop-color="#ecd8ab"/></linearGradient>
       <radialGradient id="egg-fl"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#fff4c4" stop-opacity=".95"/><stop offset=".7" stop-color="#ffd66b" stop-opacity=".45"/><stop offset="1" stop-color="#ffc940" stop-opacity="0"/></radialGradient>
-      <radialGradient id="egg-dent" cx=".45" cy=".4"><stop offset="0" stop-color="#7a5524" stop-opacity=".55"/><stop offset="1" stop-color="#7a5524" stop-opacity="0"/></radialGradient>
       <radialGradient id="egg-ray"><stop offset=".25" stop-color="#ffd66b" stop-opacity=".9"/><stop offset="1" stop-color="#ffd66b" stop-opacity="0"/></radialGradient></defs>
     <ellipse class="egg-shadow" cx="60" cy="101.5" rx="31" ry="4.2"/>
     <circle class="egg-glow" cx="60" cy="62" r="44" fill="url(#egg-fl)"/>
