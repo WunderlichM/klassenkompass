@@ -223,7 +223,7 @@ function widgetHtml(w) {
     const ep = endPickHtml(w);
     if (w.style === 'egg') return frame(w, `<div class="egg-timer" data-live="egg">${eggSvg()}</div><div class="time" data-live="time"></div>${ctrl(w, running, sound)}<p class="w-state" data-live="state"></p>${albumBtn()}${ep}`, 'timer egg');
     // seit 2.31.0: Mochi wird Biss für Biss gegessen, die Maus frisst ihren Käse
-    if (w.style === 'mochi') return frame(w, `<div class="art-timer" data-live="mochi">${mochiSvg(w.id)}</div><div class="time" data-live="time"></div>${ctrl(w, running, sound)}<p class="w-state" data-live="state"></p>${ep}`, 'timer mochi');
+    if (w.style === 'mochi') return frame(w, `<div class="art-timer" data-live="mochi">${mochiSvg(w.id, w.vseed ?? w.id.length)}</div><div class="time" data-live="time"></div>${ctrl(w, running, sound)}<p class="w-state" data-live="state"></p>${ep}`, 'timer mochi');
     if (w.style === 'mouse') return frame(w, `<div class="art-timer" data-live="mouse">${mouseSvg(w.id)}</div><div class="time" data-live="time"></div>${ctrl(w, running, sound)}<p class="w-state" data-live="state"></p>${ep}`, 'timer mouse');
     return frame(w, `<div class="time big" data-live="time"></div><div class="bar"><span data-live="bar"></span></div>${ctrl(w, running, sound)}<p class="w-state" data-live="state"></p>${ep}`, 'timer digital');
   }
@@ -621,7 +621,7 @@ async function onClick(e) {
       break;
     }
     case 'start':
-      if (isTimer(w)) patch(id, x => { const rem = x.remainingMs > 0 ? x.remainingMs : x.durationMs; x.remainingMs = rem; x.endsAt = now + rem; });
+      if (isTimer(w)) patch(id, x => { const rem = x.remainingMs > 0 ? x.remainingMs : x.durationMs; if (rem >= x.durationMs && x.style === 'mochi') x.vseed = Math.floor(Math.random() * 1e9); x.remainingMs = rem; x.endsAt = now + rem; });   // Mochi: jeder neue Durchlauf eine neue Variante
       else if (isPhased(w)) patch(id, x => { if (swElapsed(x, now) >= ivTotal(x)) x.elapsedMs = 0; x.startedAt = now; lastPhase.delete(id); if (!muted) play({ ...DEFAULT_INTERVAL_TONES, ...(x.tones || {}) }.start, (x.volume ?? 70) / 100); });
       else patch(id, x => { if (x.startedAt === null) x.startedAt = now; });
       break;
@@ -630,7 +630,7 @@ async function onClick(e) {
       else patch(id, x => { x.elapsedMs = swElapsed(x, now); x.startedAt = null; });
       break;
     case 'reset':
-      if (isTimer(w)) patch(id, x => { x.remainingMs = x.durationMs; x.endsAt = null; });
+      if (isTimer(w)) patch(id, x => { x.remainingMs = x.durationMs; x.endsAt = null; if (x.style === 'mochi') x.vseed = Math.floor(Math.random() * 1e9); });
       else patch(id, x => { x.elapsedMs = 0; x.startedAt = null; });
       break;
     case 'sound': patch(id, x => { x.sound = !x.sound; }); break;
