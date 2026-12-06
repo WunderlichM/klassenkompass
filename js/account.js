@@ -223,12 +223,13 @@ export function watchRemote(on) {
   // Rückfall: Versionsnummer abfragen – alle 2 s ohne Funkkanal, alle 15 s mit (falls einmal eine Meldung verloren geht)
   const loop = async () => {
     if (!watching) return;
+    if (!rt) rtOpen();   // Anmeldung beim Öffnen evtl. noch nicht fertig: Funkkanal hier nachholen
     if (document.visibilityState === 'visible' && loggedIn() && !busy && state !== 'conflict' && state !== 'login' && navigator.onLine) {
       try { const rows = await call(`/rest/v1/vaults?select=version&user_id=eq.${session.user.id}`); const v = rows?.[0]?.version; if (v != null && v !== meta.version) syncNow(); } catch {}
     }
     if (watching) watchTimer = setTimeout(loop, rt?.joined ? 15000 : 2000);
   };
-  watchTimer = setTimeout(loop, 2000);
+  watchTimer = setTimeout(loop, 1000);
 }
 
 // ---------- Sofort-Benachrichtigung (seit 2.32.0) ----------

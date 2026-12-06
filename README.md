@@ -2,6 +2,10 @@
 
 Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung und Teams), **Turniere** (mit Einzelranglisten), **Hallenpläne**, ein **Kartenquiz** und ein **Unterrichtsbildschirm** mit Timern, Stoppuhren, Intervalltimer, QR-Codes, Hallenplänen und – seit 2.5.0 – Zufallsauswahl (seit 2.28.0 Person, Gruppe oder Zahl), Arbeitsform, Auftragskarte, Stundenablauf, Ruhezeichen, Diensten, Hilfe-Warteliste, Anzeigetafel, Stationen und Tafel – sowie seit 2.13.0 eine **Delay-Cam** (Kamerabild mit Verzögerung).
 
+## Neu in 2.32.1
+
+- **Sofort-Abgleich startet zuverlässig (`js/account.js`):** War die Anmeldung beim Öffnen des Bildschirms noch nicht fertig geladen, wurde der Funkkanal nie aufgebaut (es blieb bei der Abfrage alle 2 s). Jetzt holt jede Abfrage den Verbindungsaufbau nach; die erste Abfrage kommt nach 1 s.
+
 ## Neu in 2.32.0
 
 - **Sofort-Abgleich zwischen Geräten (`js/account.js`):** Bisher fragte der geöffnete Bildschirm alle 2 s die Versionsnummer im Konto ab – Änderungen vom Handy kamen nach etwa 1–3 s an. Jetzt meldet jedes Gerät nach dem Speichern über den Funkkanal von Supabase (Realtime „Broadcast“ per WebSocket, Kanal `kk-<Kontokennung>`) nur die neue Versionsnummer; die anderen Geräte holen den Stand sofort. Gemessen: Meldung in etwa 20 ms; insgesamt meist unter 1 s (Speichern, Meldung, Laden, Entschlüsseln). Im Kanal stehen keine Inhalte, die Daten laufen weiter verschlüsselt über das Konto. Am Bildschirm wird außerdem nach 80 ms statt 300 ms gespeichert. Rückfall ohne Funkkanal: Abfrage alle 2 s (mit Funkkanal zur Sicherheit alle 15 s); bei Abbruch neuer Verbindungsversuch mit wachsendem Abstand. Kommt während eines Abgleichs eine Meldung oder Änderung, läuft danach gleich noch einer. Keine Änderung an der Datenbank nötig.
