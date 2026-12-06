@@ -6,7 +6,7 @@ import { animalName } from './animals.js';
 import { FORM_IDS, bandOf, normRules } from './hallplan.js';
 
 const KEY = 'klassenkompass.v1', ENC_KEY = 'klassenkompass.v1.enc';
-export const SCHEMA = 16;   // 16 = Tier-Sammelalbum des Ei-Timers je Lerngruppe (screen.album, 2.30.0); 2 = Lerngruppen, Fach, Themen und Phasen der Hallenpläne (2.0.0); 3 = eigene Themenliste der Hallenpläne (2.1.0); 4 = Spielregeln je Hallenplan (2.2.0); 5 = weitere Bildschirm-Objekte, Vorlagen und Quiz-Differenzierung (2.5.0); 6 = Standardsitzplan (2.6.0); 7 = Raumplaner (2.7.0); 8 = Räume oben wählbar, Organisationsformen je Raum, Standardraum je Klasse (2.8.0); 9 = weitere Raumteile: Bildschirm, Tafel mit Beamer, Glastür, Tisch ohne Plätze (2.9.0); 10 = Tischart je Raum (room.tables, 2.9.2); 11 = Seite der Stühle je Tisch (side, 2.9.3); 12 = eigene Sporthallen (sport.gyms), Halle je Hallenplan und Standardhalle je Lerngruppe (2.10.0); 13 = gemeinsame Einteilung für Sitzordnung „Gemischt“ und Teams im Sportteil (2.12.0); 14 = Jeopardy: Spielbretter und laufendes Spiel im Quiz (2.20.0); 15 = Jeopardy-Ergebnisse (quiz.jresults) und Objekt Lautstärke-Ampel (2.25.0)
+export const SCHEMA = 17;   // 17 = Ordnungsdienste je Lerngruppe mit Wechsel (duties, 2.31.0); 16 = Tier-Sammelalbum des Ei-Timers je Lerngruppe (screen.album, 2.30.0); 2 = Lerngruppen, Fach, Themen und Phasen der Hallenpläne (2.0.0); 3 = eigene Themenliste der Hallenpläne (2.1.0); 4 = Spielregeln je Hallenplan (2.2.0); 5 = weitere Bildschirm-Objekte, Vorlagen und Quiz-Differenzierung (2.5.0); 6 = Standardsitzplan (2.6.0); 7 = Raumplaner (2.7.0); 8 = Räume oben wählbar, Organisationsformen je Raum, Standardraum je Klasse (2.8.0); 9 = weitere Raumteile: Bildschirm, Tafel mit Beamer, Glastür, Tisch ohne Plätze (2.9.0); 10 = Tischart je Raum (room.tables, 2.9.2); 11 = Seite der Stühle je Tisch (side, 2.9.3); 12 = eigene Sporthallen (sport.gyms), Halle je Hallenplan und Standardhalle je Lerngruppe (2.10.0); 13 = gemeinsame Einteilung für Sitzordnung „Gemischt“ und Teams im Sportteil (2.12.0); 14 = Jeopardy: Spielbretter und laufendes Spiel im Quiz (2.20.0); 15 = Jeopardy-Ergebnisse (quiz.jresults) und Objekt Lautstärke-Ampel (2.25.0)
 export const SCREEN_W = 1280, SCREEN_H = 720, SCREEN_W_WIDE = 1680;
 // Bühnenbreite je Format: 16:9 (1280 × 720) oder 21:9 für Ultrawide-Bildschirme (1680 × 720)
 export const stageW = s => (s?.format === 'wide' ? SCREEN_W_WIDE : SCREEN_W);
@@ -268,6 +268,22 @@ const BACKGROUNDS = ['mint', 'paper', 'night'];
 // Tier-Sammelalbum (seit 2.30.0): je Lerngruppe die Nummern der schon geschlüpften Tiere des Ei-Timers (0–29)
 const normAlbum = a => Object.fromEntries(Object.entries(a && typeof a === 'object' ? a : {}).slice(0, 80)
   .map(([k, v]) => [str(k, 60), [...new Set((Array.isArray(v) ? v : []).map(Number).filter(n => Number.isInteger(n) && n >= 0 && n < 60))]]).filter(([k, v]) => k && v.length));
+// Ordnungsdienste je Lerngruppe (seit 2.31.0): Liste der Dienste und wie sie wechseln. Gehört zur Lerngruppe, nicht zu
+// einem Objekt auf dem Bildschirm – bleibt also erhalten und gilt in jedem Dienste-Objekt dieser Lerngruppe.
+// rot: manual (nur „Weiter“) | daily (jeden Schultag Mo–Fr) | weekly | biweekly; day: Wochentag des Wechsels (1 = Mo … 5 = Fr);
+// order: list (reihum nach der Liste) | mixed (jede Runde neu gemischt, trotzdem jeder einmal); base: Verschiebung durch „Weiter“;
+// anchor: Datum, ab dem gezählt wird; skip: Fehlende überspringen, die Nächsten springen ein
+const ROTS = ['manual', 'daily', 'weekly', 'biweekly'];
+function normDuties(d, ids) {
+  const out = {};
+  for (const [gid, v] of Object.entries(d && typeof d === 'object' ? d : {})) {
+    if (!ids.has(gid) || !v || typeof v !== 'object') continue;
+    const list = (Array.isArray(v.list) ? v.list : []).slice(0, 12).map(x => ({ name: str(x?.name, 50), n: Math.min(6, Math.max(1, Math.round(Number(x?.n)) || 1)) })).filter(x => x.name);
+    out[gid] = { list, rot: ROTS.includes(v.rot) ? v.rot : 'weekly', day: Math.min(5, Math.max(1, Math.round(Number(v.day)) || 1)), order: v.order === 'mixed' ? 'mixed' : 'list',
+      base: Math.round(Number(v.base)) || 0, anchor: /^\d{4}-\d{2}-\d{2}$/.test(v.anchor) ? v.anchor : '2026-01-05', skip: v.skip !== false };
+  }
+  return out;
+}
 function normScreen(s) {
   if (!s || !Array.isArray(s.widgets)) return defaultScreen();
   // Vorlagen (seit 2.5.0): gespeicherte Anordnungen, z. B. Ankommen, Arbeitsphase, Aufräumen
@@ -477,7 +493,7 @@ export function normalize(raw) {
   return { schema: SCHEMA, active,
     technik: { classes, activeId: classes.some(c => c.id === raw.technik?.activeId) ? raw.technik.activeId : classes[0]?.id ?? null, rooms },
     sport: { groups, activeId: groups.some(g => g.id === raw.sport?.activeId) ? raw.sport.activeId : groups[0]?.id ?? null, ...hallPart(raw.sport, gyms) },
-    quiz: normQuiz(raw.quiz), screen: normScreen(raw.screen), welcomed: !!raw.welcomed };
+    quiz: normQuiz(raw.quiz), screen: normScreen(raw.screen), duties: normDuties(raw.duties, new Set([...classes, ...groups].map(x => x.id))), welcomed: !!raw.welcomed };
 }
 
 // ---------- Export / Import ----------

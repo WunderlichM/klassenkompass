@@ -2226,3 +2226,110 @@ body.presenting .jeo-run .run-head { margin-bottom: 10px; }
 [data-theme="dark"] .album-tile .pet-card { filter: brightness(0) invert(1) opacity(.12); }
 [data-theme="dark"] .album-tile.got .pet-card { filter: none; }
 .danger-link { color: #b23b3b; }
+/* Ruhe-Welt (seit 2.31.0): Ozean oder Weltall; Bewohner schwimmen bzw. treiben quer durchs Bild */
+.widget.calm .w-body { padding: 0; overflow: hidden; border-radius: 0 0 inherit inherit; }
+.cw { position: relative; width: 100%; height: 100%; overflow: hidden; container-type: size; }
+.cw-bg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cw-life { position: absolute; inset: 0; pointer-events: none; }
+.cw-c { position: absolute; top: var(--y); left: 0; width: calc(var(--s) * min(15cqw, 26cqh)); animation: cw-swim var(--dur) linear var(--off) infinite; will-change: transform; }
+.cw-c.d-r { animation-name: cw-swim-r; }
+.cw-c.d-r .cw-in { transform: scaleX(-1); }
+.cw-in svg { display: block; width: 100%; height: auto; overflow: visible; animation: cw-bob var(--bob) ease-in-out infinite alternate; filter: drop-shadow(0 2px 3px rgba(0,0,0,.18)); }
+@keyframes cw-swim { from { transform: translateX(110cqw); } to { transform: translateX(-30cqw); } }
+@keyframes cw-swim-r { from { transform: translateX(-30cqw); } to { transform: translateX(110cqw); } }
+@keyframes cw-bob { from { translate: 0 -3%; rotate: -2deg; } to { translate: 0 6%; rotate: 2deg; } }
+/* treiben: langsam hin und her statt quer durch */
+.cw-c.m-float { animation-name: cw-drift; animation-timing-function: ease-in-out; animation-direction: alternate; left: var(--x); }
+@keyframes cw-drift { from { transform: translate(-6cqw, 4cqh); } to { transform: translate(14cqw, -6cqh); } }
+.cw-c.k-jelly .cw-in svg { animation: cw-pulse 1.8s ease-in-out infinite; }
+@keyframes cw-pulse { 0%, 100% { scale: 1 1; translate: 0 0; } 50% { scale: 1.06 .9; translate: 0 -8%; } }
+/* am Boden: Krabbe läuft, Seestern bleibt */
+.cw-c.m-bottom { top: auto; bottom: 4%; animation-name: cw-walk; animation-direction: alternate; animation-timing-function: ease-in-out; }
+@keyframes cw-walk { from { transform: translateX(6cqw); } to { transform: translateX(80cqw); } }
+.cw-c.k-star { animation: none; left: var(--x); }
+/* ankommen und fliehen */
+.cw-c.arrive .cw-in { animation: cw-arrive 1.2s cubic-bezier(.2,1.3,.4,1) both; }
+.cw-c.d-r.arrive .cw-in { animation-name: cw-arrive-r; }
+@keyframes cw-arrive { from { opacity: 0; scale: .3; } }
+@keyframes cw-arrive-r { from { opacity: 0; transform: scaleX(-1) scale(.3); } to { transform: scaleX(-1); } }
+.cw-c.flee { animation-play-state: paused; }
+.cw-c.flee .cw-in { animation: cw-flee 1s cubic-bezier(.5,0,.9,.4) forwards; }
+.cw-c.d-r.flee .cw-in { animation-name: cw-flee-r; }
+@keyframes cw-flee { to { transform: translate(-70cqw, -10cqh) scale(.7); opacity: 0; } }
+@keyframes cw-flee-r { from { transform: scaleX(-1); } to { transform: scaleX(-1) translate(-70cqw, -10cqh) scale(.7); opacity: 0; } }
+.calm-space .cw-c.flee .cw-in { animation-name: cw-warp; }
+@keyframes cw-warp { 30% { transform: scale(1.1, .9); } to { transform: translate(-20cqw, -60cqh) scale(.2); opacity: 0; } }
+/* Kleinigkeiten in den Zeichnungen */
+.cw-blink { animation: cw-blink 1.2s steps(2) infinite; }
+@keyframes cw-blink { 50% { opacity: .3; } }
+.cw-flame { transform-box: fill-box; transform-origin: left center; animation: cw-flame .25s ease-in-out infinite alternate; }
+@keyframes cw-flame { to { transform: scaleX(1.35); } }
+.cw-spout { animation: cw-spout 3s ease-out infinite; }
+@keyframes cw-spout { 0%, 60% { opacity: 0; translate: 0 6px; } 75% { opacity: 1; } 100% { opacity: 0; translate: 0 -6px; } }
+.cw-weed { transform-box: fill-box; transform-origin: bottom center; animation: cw-weed 4s ease-in-out var(--d, 0s) infinite alternate; }
+@keyframes cw-weed { from { transform: skewX(-6deg); } to { transform: skewX(6deg); } }
+.cw-bubbles circle { animation: cw-bubble 7s linear var(--d) infinite; }
+@keyframes cw-bubble { from { transform: translate(0, 0); opacity: 0; } 10% { opacity: 1; } to { transform: translate(var(--x), -250px); opacity: 0; } }
+.cw-rays { animation: cw-rays 9s ease-in-out infinite alternate; opacity: .8; }
+@keyframes cw-rays { to { opacity: .35; transform: translateX(12px); } }
+.cw-tw { animation: cw-tw 2.6s ease-in-out var(--d) infinite alternate; }
+@keyframes cw-tw { from { opacity: .25; } to { opacity: 1; } }
+/* Anzeige unten: Botschaft, Pegel, Mikrofon */
+.cw-hud { position: absolute; left: 10px; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 10px; padding: 6px 10px 6px 14px; border-radius: 999px; background: rgba(255,255,255,.82); backdrop-filter: blur(4px); box-shadow: 0 2px 10px rgba(0,0,0,.12); }
+.calm-space .cw-hud { background: rgba(20,24,56,.72); color: #e7e9ff; }
+.cw-msg { margin: 0; flex: 1; min-width: 0; font-weight: 700; font-size: clamp(12px, 4.2cqw, 22px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cw-meter { position: relative; width: clamp(50px, 18cqw, 140px); height: 8px; border-radius: 99px; background: rgba(0,0,0,.12); overflow: hidden; flex: none; }
+.cw-meter i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: #40c057; transition: width .15s; }
+.cw-meter[data-zone="yellow"] i { background: #fab005; } .cw-meter[data-zone="red"] i { background: #e03131; }
+.cw-meter b { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #e03131; }
+.cw-remote { position: absolute; top: 8px; left: 10px; right: 10px; margin: 0; font-size: 12px; background: rgba(255,255,255,.8); border-radius: 8px; padding: 3px 8px; }
+.widget.calm.too-loud .cw::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 0 4px rgba(224,49,49,.7); border-radius: inherit; pointer-events: none; animation: cw-alarm .6s ease-in-out infinite alternate; }
+@keyframes cw-alarm { to { box-shadow: inset 0 0 0 10px rgba(224,49,49,.25); } }
+body.presenting .cw-hud .w-ctrl { display: none; }
+@media (prefers-reduced-motion: reduce) { .cw-c, .cw-in svg, .cw-bubbles circle, .cw-weed, .cw-rays, .cw-tw, .cw-flame, .cw-spout, .cw-blink { animation: none !important; } .cw-c { transform: translateX(calc(var(--y) * 1.2)); } }
+.screen.remote .cw-bg, .screen.remote .cw-life { display: none; }
+.screen.remote .cw { height: auto; min-height: 60px; }
+.screen.remote .cw-hud { position: static; }
+/* Mochi- und Mäuse-Timer (seit 2.31.0) */
+.art-timer { width: min(78cqw, 58cqh); flex: none; }
+.timer.mouse .art-timer { width: min(92cqw, 60cqh * 1.4); }
+.art-timer svg { display: block; width: 100%; height: auto; overflow: visible; }
+.timer.mochi .time, .timer.mouse .time { font-size: min(15cqw, 11cqh); font-weight: 800; color: var(--tcol, var(--ink)); font-variant-numeric: tabular-nums; }
+.mochi-svg .mo-body { transform-box: view-box; transform-origin: 60px 100px; }
+.art-timer.run .mo-body { animation: mo-breathe 2.4s ease-in-out infinite; }
+@keyframes mo-breathe { 50% { transform: scale(1.02, .975); } }
+.mochi-svg.chomp .mo-body { animation: mo-chomp .35s ease-out; }
+@keyframes mo-chomp { 30% { transform: scale(.94, 1.05) rotate(-2deg); } 70% { transform: scale(1.03, .97); } }
+.mo-crumbs { opacity: 0; transition: opacity .4s; }
+.mochi-svg.chomp .mo-crumbs, .art-timer.run .mo-crumbs { opacity: 1; }
+.mochi-svg .mo-done { transition: opacity .5s .2s; }
+.mouse-svg .ms-head { transform-box: view-box; transform-origin: 14px 74px; }
+.art-timer.run .ms-head { animation: ms-chew .32s ease-in-out infinite alternate; }
+@keyframes ms-chew { to { transform: rotate(-7deg) translateX(-1px); } }
+.art-timer.run .ms-tail { animation: ms-tail 1.4s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: left center; }
+@keyframes ms-tail { to { transform: rotate(10deg); } }
+.ms-crumbs { opacity: 0; } .art-timer.run .ms-crumbs { opacity: 1; animation: ms-crumb .6s ease-in infinite; }
+@keyframes ms-crumb { from { transform: translateY(-6px); opacity: 1; } to { transform: translateY(2px); opacity: .4; } }
+.mouse-svg [data-live="mouse"] { transition: transform .9s linear; }
+.mouse-svg.full .ms-belly { transform-box: fill-box; transform-origin: center bottom; transform: scale(1.25, 1.18); transition: transform .8s; }
+.mouse-svg.full .ms-eye-open { opacity: 0; } .mouse-svg.full .ms-eye-shut { opacity: 1; }
+.mouse-svg.full .ms-zzz { animation: ms-zzz 2.4s ease-in-out infinite; }
+@keyframes ms-zzz { 0% { opacity: 0; transform: translate(0, 4px); } 30%, 70% { opacity: 1; } 100% { opacity: 0; transform: translate(6px, -8px); } }
+/* Am Ende ziehen */
+.t-endpick { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 14px 8px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 10%, var(--card)); border: 2px solid color-mix(in srgb, var(--accent) 40%, transparent); flex: none; max-width: 96%; }
+.t-endpick small { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+.t-endpick b { font-size: clamp(20px, 9cqw, 54px); line-height: 1.1; font-weight: 800; text-align: center; }
+.t-endpick b.grp { background: var(--g-bg); border: 2px solid var(--g-border); color: var(--g-ink); border-radius: 10px; padding: 0 .3em; }
+.t-endpick span { font-size: 12px; color: var(--muted); text-align: center; }
+.t-endpick.pop { animation: pk-in .6s cubic-bezier(.2,1.5,.4,1) both; }
+.screen.remote .art-timer { display: none; }
+/* Ordnungsdienste (seit 2.31.0): Hinweis auf den nächsten Wechsel, Vertretung kursiv */
+.dt-when { margin: 0; font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 5px; flex: none; }
+.dt .dt-sub { font-style: italic; }
+.dt .dt-sub::after { content: ' ↺'; font-style: normal; color: var(--muted); font-size: .8em; }
+
+/* Mit „Am Ende ziehen“: Bild und Zeit kleiner, damit das Ergebnis Platz hat */
+.timer:has(.t-endpick:not([hidden])) .art-timer, .timer:has(.t-endpick:not([hidden])) .egg-timer { width: min(62cqw, 42cqh); }
+.timer:has(.t-endpick:not([hidden])) .time { font-size: min(10cqw, 7cqh) !important; }
+.timer:has(.t-endpick:not([hidden])) .circle-timer { width: min(55cqw, 34cqh); }
+.timer:has(.t-endpick:not([hidden])) .w-ctrl { display: none; }

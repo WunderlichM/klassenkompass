@@ -13,12 +13,14 @@ import { play, TONES, DEFAULT_INTERVAL_TONES } from './sound.js';
 import * as account from './account.js';
 import { scene as modeScene, glyph as modeGlyph } from './modeart.js';
 import * as micsync from './micsync.js';
+import * as calmart from './calmart.js';
 
 export const ADD = [
   { kind: 'pick', label: 'Zufallsauswahl', ic: 'dice' },
   { kind: 'wheel', label: 'Glücksrad', ic: 'wheel' },
   { kind: 'mode', label: 'Arbeitsform', ic: 'mic' },
   { kind: 'noise', label: 'Lautstärke-Ampel', ic: 'light' },
+  { kind: 'calm', label: 'Ruhe-Welt', ic: 'fish' },
   { kind: 'task', label: 'Auftragskarte', ic: 'clipboard' },
   { kind: 'agenda', label: 'Stundenablauf', ic: 'list' },
   { kind: 'signal', label: 'Ruhezeichen', ic: 'bell' },
@@ -29,7 +31,7 @@ export const ADD = [
   { kind: 'board', label: 'Tafel', ic: 'edit' },
 ];
 export const TYPES = ADD.map(a => a.kind);
-export const MIN = { pick: [260, 260], wheel: [240, 280], mode: [240, 240], noise: [200, 240], task: [300, 220], agenda: [280, 240], signal: [180, 180], duty: [260, 220], queue: [240, 260], score: [380, 240], stations: [320, 330], board: [300, 240] };
+export const MIN = { calm: [260, 200], pick: [260, 260], wheel: [240, 280], mode: [240, 240], noise: [200, 240], task: [300, 220], agenda: [280, 240], signal: [180, 180], duty: [260, 220], queue: [240, 260], score: [380, 240], stations: [320, 330], board: [300, 240] };
 
 const arr = v => (Array.isArray(v) ? v : []);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -46,6 +48,7 @@ export function create(kind) {
     case 'wheel': return { type: 'wheel', preset: 'bewegung', items: WHEEL_PRESETS.bewegung.items.join('\n'), remove: false, sound: true, used: [], spin: null, rot: 0, label: 'Glücksrad – ' + WHEEL_PRESETS.bewegung.name, width: 440, height: 520 };
     case 'mode': return { type: 'mode', mode: 'stille', mic: false, adj: 0, alarm: false, src: 'here', ...ALARM_DEFAULTS, width: 320, height: 330 };
     case 'noise': return { type: 'noise', limit: 60, warn: 10, alarm: true, src: 'here', ...ALARM_DEFAULTS, width: 300, height: 470 };
+    case 'calm': return { type: 'calm', scene: 'ocean', src: 'here', limit: 55, every: 8, max: 14, flee: 'all', delay: 1, width: 560, height: 340 };
     case 'task': return { type: 'task', must: '', extra: '', material: '', help: '', width: 620, height: 380 };
     case 'agenda': return { type: 'agenda', start: '', items: [{ min: 10, text: 'Einstieg' }, { min: 25, text: 'Arbeitsphase' }, { min: 10, text: 'Aufräumen und Abschluss' }], tone: 'none', width: 380, height: 330 };
     case 'signal': return { type: 'signal', tone: 'bowl', volume: 90, width: 240, height: 250 };
@@ -401,6 +404,52 @@ function micCtrl(w, small) {
     : `<button class="btn ${small ? 'ghost' : 'primary'} sm" data-act="x-mic">${icon('mic', 14)} ${small ? 'Start' : 'Mikrofon starten'}</button>`;
 }
 
+// ---------- Ruhe-Welt (seit 2.31.0): Ozean oder Weltall, das sich bei Ruhe nach und nach füllt ----------
+// Ist es leiser als die Grenze, kommt alle `every` Sekunden ein neuer Bewohner (bis `max`). Ist es länger als `delay`
+// Sekunden zu laut, schwimmen bzw. fliegen alle davon (`flee: 'all'`) oder die Hälfte (`'some'`). Der Stand gilt nur
+// für dieses Gerät (Gerät mit dem Bildschirm); das Mikrofon kann auch das Handy sein.
+const calmLimit = w => clamp(Number(w.limit) || 55, 10, 95);
+const calmState = new Map();
+const rnd01 = (i, k) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
+function calmCreature(w, i, arrive) {
+  const sc = w.scene === 'space' ? 'space' : 'ocean', list = calmart.KINDS[sc], [kind, move, size] = list[i % list.length];
+  const dir = rnd01(i, 1) < 0.5 ? 'l' : 'r', y = move === 'bottom' ? 78 + rnd01(i, 2) * 6 : 10 + rnd01(i, 2) * 58, dur = (move === 'swim' ? 14 : move === 'float' ? 26 : 30) * (0.75 + rnd01(i, 3) * 0.6) * (kind === 'whale' ? 1.6 : 1);
+  const d = document.createElement('div');
+  d.className = `cw-c m-${move} k-${kind} d-${dir}${arrive ? ' arrive' : ''}`;
+  d.style.cssText = `--y:${y.toFixed(1)}%;--x:${(4 + rnd01(i, 6) * 66).toFixed(1)}%;--s:${size};--dur:${dur.toFixed(1)}s;--off:${(-rnd01(i, 4) * dur).toFixed(1)}s;--bob:${(2 + rnd01(i, 5) * 2).toFixed(1)}s`;
+  d.innerHTML = `<div class="cw-in">${calmart.art(sc, kind, i)}</div>`;
+  return d;
+}
+function calmTick(w, el, q, now) {
+  const life = q('life'); if (!life) return;
+  const st = calmState.get(w.id) || { n: 0, seq: 0, last: now, loudSince: 0, fled: 0, scene: w.scene }; calmState.set(w.id, st);
+  if (st.scene !== w.scene) { st.n = 0; st.seq = 0; st.scene = w.scene; life.innerHTML = ''; }
+  const lv = levelOf(w, now), lim = calmLimit(w), every = clamp(Number(w.every) || 8, 3, 120) * 1000, max = clamp(Number(w.max) || 14, 3, 20);
+  let fledNow = 0;
+  if (lv === null) st.last = now;
+  else if (lv >= lim) {
+    st.loudSince ||= now; st.last = now;
+    if (st.n > 0 && now - st.loudSince >= clamp(Number(w.delay) || 1, 0.5, 10) * 1000) { fledNow = w.flee === 'some' ? Math.ceil(st.n / 2) : st.n; st.n -= fledNow; st.fled = now; st.loudSince = now; }
+  } else { st.loudSince = 0; if (st.n < max && now - st.last >= every) { st.n++; st.last = now; } }
+  // Figuren an den Stand anpassen: neue kommen herein, beim Lärm fliehen sie
+  const alive = [...life.querySelectorAll('.cw-c:not(.flee)')];
+  if (fledNow) alive.slice(-fledNow).forEach(c => { c.classList.add('flee'); setTimeout(() => c.remove(), 1100); });
+  else if (alive.length < st.n) for (let i = alive.length; i < st.n; i++) life.appendChild(calmCreature(w, i, life.dataset.ready === '1'));
+  else if (alive.length > st.n) alive.slice(st.n).forEach(c => c.remove());
+  life.dataset.ready = '1';
+  const bar = q('level'); if (bar) bar.style.width = (lv ?? 0).toFixed(0) + '%';
+  const m = q('cwmeter'); if (m) m.dataset.zone = lv === null ? 'off' : lv >= lim ? 'red' : lv >= lim - 10 ? 'yellow' : 'green';
+  const who = w.scene === 'space' ? 'Besucher' : 'Meeresbewohner';
+  const msg = lv === null ? (usesPhone(w) && !remote.sending ? 'Wartet auf das Handy-Mikrofon …' : 'Mikrofon starten – dann geht es los.')
+    : now - st.fled < 2500 ? (w.scene === 'space' ? 'Zu laut – alle sind davongeflogen!' : 'Zu laut – alle sind weggeschwommen!')
+    : lv >= lim ? 'Psst … zu laut!' : st.n >= max ? (w.scene === 'space' ? 'Alle sind gelandet – so ruhig!' : 'Alle sind da – so ruhig!')
+    : st.n ? `${st.n} ${who} · leise bleiben, dann kommen mehr` : (w.scene === 'space' ? 'Leise sein – dann kommen Besucher aus dem All' : 'Leise sein – dann kommen die Fische');
+  const me = q('cwmsg'); if (me && me.textContent !== msg) me.textContent = msg;
+  el.classList.toggle('too-loud', lv !== null && lv >= lim);
+  const rt = q('remote');
+  if (rt) { const t = remote.sending ? (remote.sendErr || 'Dieses Gerät misst und sendet die Lautstärke. Bildschirm anlassen.') : remoteText(); if (rt.textContent !== t) rt.textContent = t; }
+}
+
 // ---------- Zu laut: Ton und rotes Aufleuchten (Arbeitsform und Lautstärke-Ampel) ----------
 const loud = new Map();   // je Objekt: seit wann zu laut, letzter Ton, Alarm sichtbar
 const ALARM_DEFAULTS = { delay: 3, pause: 20, tone: 'bowl', volume: 90, flash: true };
@@ -442,10 +491,46 @@ function agendaParse(text) {
 // ---------- Dienste ----------
 const dutyText = d => arr(d).map(x => `${x.name}${x.n > 1 ? ' ' + x.n : ''}`).join('\n');
 const dutyParse = text => lines(text, 12, 50).map(l => { const m = /^(.*?)\s+(\d)$/.exec(l); return m ? { name: m[1].trim(), n: clamp(Number(m[2]), 1, 6) } : { name: l, n: 1 }; }).filter(d => d.name);
-function dutyPlan(w) {
-  const ps = people(w), duties = arr(w.duties); let k = ps.length ? ((Number(w.offset) || 0) % ps.length + ps.length) % ps.length : 0, used = 0;
-  const rows = duties.map(d => { const who = []; for (let i = 0; i < d.n && used < ps.length; i++, used++) { who.push(ps[k]); k = (k + 1) % ps.length; } return { name: d.name, who }; });
-  return { rows, slots: duties.reduce((a, d) => a + d.n, 0), total: ps.length };
+// Ordnungsdienste (seit 2.31.0): Bei einer Lerngruppe gehören die Dienste zur Lerngruppe (store.duties[Kennung]) und
+// wechseln auf Wunsch von selbst – täglich, wöchentlich oder alle zwei Wochen an einem Wochentag. Wer an der Reihe ist,
+// wird aus dem Datum berechnet (Anzahl Wechsel seit `anchor` + Verschiebung `base` durch „Weiter“/„Zurück“), also auf
+// allen Geräten gleich und ohne zu speichern. Fehlende („fehlt heute“) werden übersprungen, die Nächsten springen ein.
+// „Gemischt“: jede Runde (alle einmal dran) wird neu gemischt. Bei Tieren und Nummern bleibt alles im Objekt (wie bisher).
+export const DUTY_ROT = { manual: 'nur mit „Weiter“', daily: 'jeden Schultag (Mo–Fr)', weekly: 'jede Woche', biweekly: 'alle zwei Wochen' };
+const WDAYS = ['', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag'];
+const dayStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d; };
+const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function dutyCfg(w) {
+  const g = groups.byId(w.src);
+  if (g) { const c = store.get().duties?.[g.id]; if (c) return { ...c, gid: g.id, own: false }; }
+  return { list: arr(w.duties), rot: 'manual', day: 1, order: 'list', base: Number(w.offset) || 0, anchor: '2026-01-05', skip: false, gid: g?.id || null, own: true };
+}
+// Anzahl der Wechsel zwischen anchor und heute
+function dutyPeriods(c, now) {
+  if (c.rot === 'manual') return 0;
+  const a = dayStart(new Date(c.anchor + 'T00:00:00')), t = dayStart(now);
+  if (c.rot === 'daily') { let n = 0; const step = t >= a ? 1 : -1; for (let d = new Date(a); step > 0 ? d < t : d > t; d.setDate(d.getDate() + step)) { const wd = d.getDay(); if (wd >= 1 && wd <= 5) n += step; } return n; }
+  const wk = d => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() - c.day + 7) % 7)); return x; };   // letzter Wechseltag
+  const weeks = Math.round((wk(t) - wk(a)) / (7 * 864e5));
+  return c.rot === 'biweekly' ? Math.floor(weeks / 2) : weeks;
+}
+function dutyNext(c, now) {
+  if (c.rot === 'manual') return null;
+  const d = dayStart(now);
+  for (let i = 1; i <= 21; i++) { d.setDate(d.getDate() + 1); if (dutyPeriods(c, d) !== dutyPeriods(c, now)) return d; }
+  return null;
+}
+function dutyPlan(w, now = clockNow()) {
+  const c = dutyCfg(w), g = groups.byId(w.src), duties = arr(c.list);
+  const all = g ? g.students.map(p => ({ id: p.id, name: p.name })) : people(w), off = g && c.skip ? groups.absent(g.id) : new Set();
+  const slots = duties.reduce((a, d) => a + d.n, 0), total = all.length, step = Math.max(1, Math.min(slots, total));
+  const pos = (Number(c.base) || 0) * step + dutyPeriods(c, now) * step;
+  const order = i => { if (c.order !== 'mixed') return all[((i % total) + total) % total];
+    const round = Math.floor(i / total), r = (() => { let h = 0; const sd = (c.gid || '') + ':' + round; for (let k = 0; k < sd.length; k++) h = Math.imul(h ^ sd.charCodeAt(k), 16777619) >>> 0; return () => { h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; return h / 4294967296; }; })();
+    const p = all.map((x, k) => [r(), k]).sort((a, b) => a[0] - b[0]).map(x => all[x[1]]); return p[((i % total) + total) % total]; };
+  let k = pos, used = 0;
+  const rows = duties.map(d => { const who = []; for (let i = 0; i < d.n && used < total; i++) { let guard = 0, p = order(k++); while (off.has(p.id) && guard++ < total) { p = { ...order(k++), sub: true }; } if (!off.has(p.id)) { who.push(p); used++; } } return { name: d.name, who }; });
+  return { rows, slots, total, cfg: c, next: dutyNext(c, now) };
 }
 
 // ---------- Stationen ----------
@@ -557,6 +642,12 @@ export function html(w, { ctrl }) {
           <div class="na-bar" data-live="meter" data-zone="off"><i data-live="level"></i><b class="na-y" style="left:${lim - wb}%"></b><b style="left:${lim}%"></b></div>
           <div class="w-ctrl no-present">${micCtrl(w, false)}</div>${usesPhone(w) ? '<p class="w-state no-present" data-live="remote"></p>' : ''}</div></div>`, 'noise'];
     }
+    case 'calm': {
+      const sc = w.scene === 'space' ? 'space' : 'ocean';
+      return [`<div class="cw cw-${sc}" data-live="cw">${calmart.sceneSvg(sc)}<div class="cw-life" data-live="life" aria-hidden="true"></div>
+        <div class="cw-hud"><p class="cw-msg" data-live="cwmsg" aria-live="polite"></p><span class="cw-meter" data-live="cwmeter"><i data-live="level"></i><b style="left:${calmLimit(w)}%"></b></span>
+          <span class="w-ctrl no-present">${micCtrl(w, true)}</span></div>${usesPhone(w) ? '<p class="w-state no-present cw-remote" data-live="remote"></p>' : ''}</div>`, `calm calm-${sc}`];
+    }
     case 'task': {
       const must = lines(w.must), extra = lines(w.extra), mat = lines(w.material), help = lines(w.help);
       if (!must.length && !extra.length && !mat.length && !help.length) return [emptyBtn('Pflicht, Zusatz, Material und Hilfe – dauerhaft sichtbar für die ganze Arbeitsphase.', 'Auftrag eintragen'), 'task'];
@@ -576,10 +667,13 @@ export function html(w, { ctrl }) {
     case 'signal': return [`<button class="sig-btn" data-act="x-signal" aria-label="Ruhezeichen spielen">${icon('bell', 44)}</button><p class="w-state">${esc(TONES[w.tone]?.name || 'Klangschale')}</p>`, 'signal'];
     case 'duty': {
       if (srcMissing(w)) return [emptyBtn('Diese Lerngruppe gibt es nicht mehr.', 'Auswahl ändern'), 'duty'];
-      const p = dutyPlan(w);
+      const p = dutyPlan(w), c = p.cfg;
       if (!p.rows.length) return [emptyBtn('Dienste eintragen, z. B. „Kehren 2“ für zwei Kinder.', 'Dienste eintragen'), 'duty'];
-      return [`<table class="dt"><tbody>${p.rows.map(r => `<tr><th>${esc(r.name)}</th><td>${r.who.length ? r.who.map(x => `<span>${personHtml(x)}</span>`).join('') : '<span class="muted">–</span>'}</td></tr>`).join('')}</tbody></table>
-        <div class="w-ctrl no-present"><button class="round-btn" data-act="x-duty" data-d="-1" aria-label="Vorherige Einteilung">${icon('back', 18)}</button><button class="btn primary" data-act="x-duty" data-d="1">Weiter ${icon('forward', 16)}</button></div>`, 'duty'];
+      const fmt = d => d.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' });
+      const when = c.rot === 'manual' ? 'Wechsel mit „Weiter“' : `${c.rot === 'daily' ? 'Heute' : 'Diese Woche'}${p.next ? ` · nächster Wechsel ${fmt(p.next)}` : ''}`;
+      return [`<table class="dt"><tbody>${p.rows.map(r => `<tr><th>${esc(r.name)}</th><td>${r.who.length ? r.who.map(x => `<span class="${x.sub ? 'dt-sub' : ''}" ${x.sub ? 'title="springt für ein fehlendes Kind ein"' : ''}>${personHtml(x)}</span>`).join('') : '<span class="muted">–</span>'}</td></tr>`).join('')}</tbody></table>
+        <p class="dt-when">${icon(c.rot === 'manual' ? 'hand' : 'repeat', 13)} ${esc(when)}</p>
+        <div class="w-ctrl no-present"><button class="round-btn" data-act="x-duty" data-d="-1" aria-label="Vorherige Einteilung" title="Eine Einteilung zurück">${icon('back', 18)}</button><button class="btn primary" data-act="x-duty" data-d="1" title="Dienste an die Nächsten weitergeben">Weiter ${icon('forward', 16)}</button></div>`, 'duty'];
     }
     case 'queue': {
       const items = arr(w.items);
@@ -673,6 +767,7 @@ export function live(w, el, q, now, { withSound, muted, st }) {
     }
     return;
   }
+  if (w.type === 'calm') { calmTick(w, el, q, now); return; }
   if ((w.type === 'mode' && w.mic) || w.type === 'noise') {
     const lv = levelOf(w, now), zone = noiseTick(w, el, lv, now, { withSound, muted });
     const bar = q('level'); if (bar) bar.style.width = (lv ?? 0).toFixed(0) + '%';
@@ -704,7 +799,7 @@ export function live(w, el, q, now, { withSound, muted, st }) {
     });
   }
 }
-export const wantsFrame = w => (w.type === 'pick' && pickRolling(w, clockNow())) || (((w.type === 'mode' && w.mic) || w.type === 'noise') && (mic.state === 'on' || usesPhone(w))) || (w.type === 'wheel' && !wheelDone(w, clockNow()));
+export const wantsFrame = w => (w.type === 'pick' && pickRolling(w, clockNow())) || (((w.type === 'mode' && w.mic) || w.type === 'noise' || w.type === 'calm') && (mic.state === 'on' || usesPhone(w))) || (w.type === 'wheel' && !wheelDone(w, clockNow()));
 
 // ======================================================================
 // Bedienung
@@ -796,7 +891,12 @@ export function click(act, w, b) {
     case 'x-send-off': micStop(); patch(id, () => {}); return true;
     case 'x-agenda-now': patch(id, x => { x.start = hhmm(new Date(clockNow())); }); return true;
     case 'x-signal': play(TONES[w.tone] ? w.tone : 'bowl', (w.volume ?? 90) / 100); return true;
-    case 'x-duty': { const p = dutyPlan(w); if (p.total) patch(id, x => { x.offset = (((Number(x.offset) || 0) + Number(b.dataset.d) * Math.max(1, Math.min(p.slots, p.total))) % p.total + p.total) % p.total; }); return true; }
+    case 'x-duty': {
+      const p = dutyPlan(w), d = Number(b.dataset.d) || 1; if (!p.total) return true;
+      if (p.cfg.own) patch(id, x => { x.offset = (Number(x.offset) || 0) + d; });
+      else store.update(s => { const c = s.duties?.[p.cfg.gid]; if (c) c.base = (Number(c.base) || 0) + d; });
+      return true;
+    }
     case 'x-queue-done': patch(id, x => { x.items = arr(x.items).filter(i => i.id !== b.dataset.qid); }); return true;
     case 'x-queue-pick': {
       const ps = people(w), has = new Set(arr(w.items).map(i => i.name));
@@ -954,6 +1054,16 @@ export function settings(w, { durField, readDur, toneFields, readTone }) {
       ${alarmFields(w)}`,
       onOpen: noiseDialog,
       apply: (fd, x) => { x.limit = clamp(Number(fd.get('limit')) || 60, 10, 95); x.warn = clamp(Number(fd.get('warn')) || 10, 3, 30); readAlarm(fd, x); } };
+    case 'calm': return { wide: true, body: `<label class="field">Welt<select name="scene" class="select"><option value="ocean" ${w.scene !== 'space' ? 'selected' : ''}>Ozean – Fische und andere Meeresbewohner</option><option value="space" ${w.scene === 'space' ? 'selected' : ''}>Weltall – Aliens, Raumschiffe und mehr</option></select></label>
+      ${srcSelect(w)}<fieldset class="nz-set"><legend>Ab wann ist es zu laut?</legend>${levelPreview()}${limitSlider('limit', 'Grenze', calmLimit(w), '#d0453a')}</fieldset>
+      <div class="two"><label class="field">Ein neuer Bewohner alle<select name="every" class="select">${[4, 6, 8, 10, 15, 20, 30, 45, 60].map(v => `<option value="${v}" ${Number(w.every || 8) === v ? 'selected' : ''}>${v} Sekunden Ruhe</option>`).join('')}</select></label>
+        <label class="field">Höchstens<select name="max" class="select">${[6, 8, 10, 12, 14, 16, 20].map(v => `<option value="${v}" ${Number(w.max || 14) === v ? 'selected' : ''}>${v} Bewohner</option>`).join('')}</select></label></div>
+      <div class="two"><label class="field">Wird es zu laut<select name="flee" class="select"><option value="all" ${w.flee !== 'some' ? 'selected' : ''}>verschwinden alle</option><option value="some" ${w.flee === 'some' ? 'selected' : ''}>verschwindet die Hälfte</option></select></label>
+        <label class="field">nach<select name="delay" class="select">${[0.5, 1, 2, 3, 5].map(v => `<option value="${v}" ${Number(w.delay ?? 1) === v ? 'selected' : ''}>${String(v).replace('.', ',')} s zu laut</option>`).join('')}</select></label></div>
+      <p class="muted small-text">Das Mikrofon wird nur ausgewertet – nichts wird aufgenommen oder gespeichert. Wie viele Bewohner da sind, merkt sich nur das Gerät, auf dem der Bildschirm läuft.</p>`,
+      onOpen: noiseDialog,
+      apply: (fd, x) => { x.scene = fd.get('scene') === 'space' ? 'space' : 'ocean'; x.src = fd.get('src') === 'phone' ? 'phone' : 'here'; x.limit = clamp(Number(fd.get('limit')) || 55, 10, 95);
+        x.every = clamp(Number(fd.get('every')) || 8, 3, 120); x.max = clamp(Number(fd.get('max')) || 14, 3, 20); x.flee = fd.get('flee') === 'some' ? 'some' : 'all'; x.delay = clamp(Number(fd.get('delay')) || 1, 0.5, 10); } };
     case 'task': return { wide: true, body: `<div class="two">${area('must', 'Pflicht <small class="muted">(eine Zeile je Schritt)</small>', w.must, 6, 'Werkstück anreißen\nSägen\nKanten feilen')}${area('material', 'Material und Werkzeug', w.material, 6, 'Feinsäge\nSchraubzwinge')}</div>
       <div class="two">${area('extra', 'Zusatz <small class="muted">(für Schnelle)</small>', w.extra, 3)}${area('help', 'Hilfe', w.help, 3, 'Hilfeheft Seite 4\nErst Partner fragen')}</div>`,
       apply: (fd, x) => { for (const k of ['must', 'extra', 'material', 'help']) x[k] = lines(fd.get(k), 12, 80).join('\n'); } };
@@ -982,9 +1092,30 @@ export function settings(w, { durField, readDur, toneFields, readTone }) {
     }
     case 'signal': return { body: `<label class="field">Ton${toneSelect('tone', w.tone || 'bowl')}</label>${volField(w.volume ?? 90)}`, onOpen: bindToneTest,
       apply: (fd, x) => { x.tone = String(fd.get('tone')); x.volume = clamp(Number(fd.get('volume')), 0, 100); } };
-    case 'duty': return { body: `${srcField(w)}${area('duties', 'Dienste <small class="muted">(je Zeile ein Dienst; Zahl am Ende = Anzahl Kinder)</small>', dutyText(w.duties), 6, 'Kehren 2\nWerkzeug prüfen 2\nTische wischen')}
-      <p class="muted small-text">„Weiter“ gibt die Dienste an die nächsten Kinder der Liste – so kommt reihum jedes Kind dran.</p>`,
-      apply: (fd, x) => { readSrc(fd, x); x.duties = dutyParse(fd.get('duties')); } };
+    case 'duty': {
+      const c = dutyCfg(w);
+      return { body: `${srcField(w)}${area('duties', 'Dienste <small class="muted">(je Zeile ein Dienst; Zahl am Ende = Anzahl Kinder)</small>', dutyText(c.list), 6, 'Kehren 2\nWerkzeug prüfen 2\nTische wischen')}
+        <div data-duty-rot ${groups.byId(w.src) ? '' : 'hidden'}><div class="two"><label class="field">Wechsel<select name="rot" class="select">${Object.entries(DUTY_ROT).map(([k, l]) => `<option value="${k}" ${c.rot === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          <label class="field" data-duty-day>am<select name="day" class="select">${[1, 2, 3, 4, 5].map(d => `<option value="${d}" ${Number(c.day) === d ? 'selected' : ''}>${WDAYS[d]}</option>`).join('')}</select></label></div>
+          <div class="two"><label class="field">Reihenfolge<select name="order" class="select"><option value="list" ${c.order !== 'mixed' ? 'selected' : ''}>reihum nach der Liste</option><option value="mixed" ${c.order === 'mixed' ? 'selected' : ''}>gemischt (trotzdem jeder einmal)</option></select></label>
+            <label class="check" style="align-self:end"><input type="checkbox" name="skip" ${c.own || c.skip !== false ? 'checked' : ''}> Fehlende überspringen</label></div>
+          <p class="muted small-text">Die Dienste gehören zur Lerngruppe: Sie bleiben erhalten, auch wenn du dieses Objekt löschst, und gelten in jedem Dienste-Objekt dieser Lerngruppe. Mit automatischem Wechsel sind ab dem eingestellten Tag die Nächsten dran; „Weiter“ und „Zurück“ verschieben die Einteilung zusätzlich.</p></div>
+        <p class="muted small-text" data-duty-own ${groups.byId(w.src) ? 'hidden' : ''}>Bei Tieren oder Nummern wechseln die Dienste nur mit „Weiter“.</p>`,
+        onOpen: el => { const sel = el.querySelector('[name=src]'), rot = el.querySelector('[name=rot]');
+          const upd = () => { const isG = !!groups.byId(sel?.value); el.querySelector('[data-duty-rot]').hidden = !isG; el.querySelector('[data-duty-own]').hidden = isG; el.querySelector('[data-duty-day]').style.visibility = ['weekly', 'biweekly'].includes(rot.value) ? '' : 'hidden'; };
+          sel?.addEventListener('change', upd); rot.onchange = upd; upd(); },
+        apply: (fd, x) => {
+          readSrc(fd, x); const list = dutyParse(fd.get('duties')), g = groups.byId(x.src);
+          if (!g) { x.duties = list; return; }
+          const rot = DUTY_ROT[fd.get('rot')] ? String(fd.get('rot')) : 'weekly', day = clamp(Number(fd.get('day')) || 1, 1, 5), order = fd.get('order') === 'mixed' ? 'mixed' : 'list', skip = fd.get('skip') === 'on';
+          store.update(s => { s.duties ||= {}; const old = s.duties[g.id];
+            // Wechselart geändert: ab heute neu zählen, die jetzige Einteilung bleibt stehen
+            const keep = old ? (Number(old.base) || 0) + dutyPeriods(old, clockNow()) : Number(x.offset) || 0;
+            const changed = !old || old.rot !== rot || Number(old.day) !== day;
+            s.duties[g.id] = { list, rot, day, order, skip, base: changed ? keep : old.base, anchor: changed ? isoDay(new Date(clockNow())) : old.anchor }; });
+          x.duties = list;
+        } };
+    }
     case 'queue': return { body: `${srcField(w)}<p class="muted small-text">Du trägst ein, wer Hilfe braucht – per Namen oder über die Liste. Der Haken entfernt das Kind, die nächsten rücken auf.</p>`,
       apply: (fd, x) => { readSrc(fd, x); } };
     case 'score': return { body: `<div class="two"><label class="field">Team links<input class="input" name="an" maxlength="24" value="${esc(w.a?.name || '')}"></label><label class="field">Team rechts<input class="input" name="bn" maxlength="24" value="${esc(w.b?.name || '')}"></label></div>

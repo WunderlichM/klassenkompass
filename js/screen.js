@@ -3,10 +3,11 @@ import { clockNow } from './clock.js';
 import * as store from './store.js';
 import { SCREEN_H, SCREEN_W, SCREEN_W_WIDE } from './store.js';
 import { uid } from './engine.js';
-import { esc, icon, dialog, confirmDialog, toast, toggleFullscreen, downloadFile, todayISO, onViewportChange } from './ui.js';
+import { esc, icon, dialog, confirmDialog, toast, palStyle, toggleFullscreen, downloadFile, todayISO, onViewportChange } from './ui.js';
 import { qrSvg } from './qr.js';
 import * as hall from './hall.js';
 import { petIndex, petSvg, petText, petName, petCount, petCard } from './hatch.js';
+import { mochiSvg, setMochi, mouseSvg, setMouse } from './timerart.js';
 import * as groups from './groups.js';
 import { play, scheduleEnd, endToneSeconds, endToneId, previewEnd, stopPreview, END_TONES, TONES, DEFAULT_INTERVAL_TONES, INTERVAL_TONE_LABELS } from './sound.js';
 import * as extra from './widgets.js';
@@ -17,13 +18,15 @@ const ADD = [
   { kind: 'digital', label: 'Digitaler Timer', ic: 'clock' },
   { kind: 'circle', label: 'Kreistimer', ic: 'reset' },
   { kind: 'egg', label: 'Ei-Timer', ic: 'egg' },
+  { kind: 'mochi', label: 'Mochi-Timer', ic: 'mochi' },
+  { kind: 'mouse', label: 'Mäuse-Timer', ic: 'cheese' },
   { kind: 'qr', label: 'QR-Code', ic: 'qr' },
   { kind: 'stopwatch', label: 'Stoppuhr', ic: 'stopwatch' },
   { kind: 'people', label: 'Mehrpersonen-Stoppuhr', ic: 'users' },
   { kind: 'interval', label: 'Intervalltimer', ic: 'repeat' },
   { kind: 'hall', label: 'Hallenplan', ic: 'hall' },
 ];
-const MIN = { ...extra.MIN, hall: [260, 200], qr: [220, 300], stopwatch: [280, 210], people: [300, 380], interval: [300, 370], circle: [240, 320], egg: [240, 320], digital: [280, 210] };
+const MIN = { ...extra.MIN, mochi: [230, 300], mouse: [260, 280], hall: [260, 200], qr: [220, 300], stopwatch: [280, 210], people: [300, 380], interval: [300, 370], circle: [240, 320], egg: [240, 320], digital: [280, 210] };
 const minFor = w => MIN[w.type === 'timer' ? w.style : w.type === 'stopwatch' && w.mode === 'people' ? 'people' : w.type] || [220, 200];
 // Objekte mit Countdown (Timer, Anzeigetafel mit Spielzeit) und mit Phasen (Intervalltimer, Stationen)
 const isTimer = w => w.type === 'timer' || (w.type === 'score' && w.timed);
@@ -31,8 +34,8 @@ const isPhased = w => w.type === 'interval' || w.type === 'stations';
 const allAdd = [...ADD, ...extra.ADD];
 // Leiste unten nach Art geordnet (seit 2.17.0); Objekte, die hier fehlen, landen unter „Weitere“
 const ADD_GROUPS = (() => {
-  const g = [['Zeit', ['digital', 'circle', 'egg', 'stopwatch', 'people', 'interval']],
-    ['Ablauf', ['agenda', 'mode', 'noise', 'task', 'signal', 'stations']],
+  const g = [['Zeit', ['digital', 'circle', 'egg', 'mochi', 'mouse', 'stopwatch', 'people', 'interval']],
+    ['Ablauf', ['agenda', 'mode', 'noise', 'calm', 'task', 'signal', 'stations']],
     ['Klasse', ['pick', 'wheel', 'duty', 'queue', 'score']],
     ['Anzeige', ['board', 'qr', 'hall']]];
   const rest = allAdd.map(a => a.kind).filter(k => !g.some(([, ks]) => ks.includes(k)));
@@ -202,9 +205,13 @@ function widgetHtml(w) {
   if (w.type === 'timer') {
     const running = w.endsAt !== null;
     const sound = `<button class="round-btn" data-act="sound" aria-label="Ton ein/aus" title="${w.sound ? 'Ton an' : 'Ton aus'}">${icon(w.sound ? 'volume' : 'mute', 18)}</button>`;
-    if (w.style === 'circle') return frame(w, `<div class="circle-timer"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="48.5" class="ct-rim"/><circle cx="50" cy="50" r="44.5" class="track"/><path data-live="pie" class="pie"/>${CT_TICKS}<circle cx="50" cy="50" r="4.6" class="ct-hub"/></svg><div class="time" data-live="time"></div></div>${ctrl(w, running, sound)}<p class="w-state" data-live="state"></p>`, 'timer circle');
-    if (w.style === 'egg') return frame(w, `<div class="egg-timer" data-live="egg">${eggSvg()}</div><div class="time" data-live="time"></div>${ctrl(w, running, sound)}<p class="w-state" data-live="state"></p>${albumBtn()}`, 'timer egg');
-    return frame(w, `<div class="time big" data-live="time"></div><div class="bar"><span data-live="bar"></span></div>${ctrl(w, running, sound)}<p class="w-state" data-live="state"></p>`, 'timer digital');
+    if (w.style === 'circle') return frame(w, `<div class="circle-timer"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="48.5" class="ct-rim"/><circle cx="50" cy="50" r="44.5" class="track"/><path data-live="pie" class="pie"/>${CT_TICKS}<circle cx="50" cy="50" r="4.6" class="ct-hub"/></svg><div class="time" data-live="time"></div></div>${ctrl(w, running, sound)}<p class="w-state" data-live="state"></p>${endPickHtml(w)}`, 'timer circle');
+    const ep = endPickHtml(w);
+    if (w.style === 'egg') return frame(w, `<div class="egg-timer" data-live="egg">${eggSvg()}</div><div class="time" data-live="time"></div>${ctrl(w, running, sound)}<p class="w-state" data-live="state"></p>${albumBtn()}${ep}`, 'timer egg');
+    // seit 2.31.0: Mochi wird Biss für Biss gegessen, die Maus frisst ihren Käse
+    if (w.style === 'mochi') return frame(w, `<div class="art-timer" data-live="mochi">${mochiSvg(w.id)}</div><div class="time" data-live="time"></div>${ctrl(w, running, sound)}<p class="w-state" data-live="state"></p>${ep}`, 'timer mochi');
+    if (w.style === 'mouse') return frame(w, `<div class="art-timer" data-live="mouse">${mouseSvg(w.id)}</div><div class="time" data-live="time"></div>${ctrl(w, running, sound)}<p class="w-state" data-live="state"></p>${ep}`, 'timer mouse');
+    return frame(w, `<div class="time big" data-live="time"></div><div class="bar"><span data-live="bar"></span></div>${ctrl(w, running, sound)}<p class="w-state" data-live="state"></p>${ep}`, 'timer digital');
   }
   if (w.type === 'qr') {
     let svg = '';
@@ -294,6 +301,32 @@ const EGG = (() => {
   const line = [...left].reverse().concat(right.slice(1));
   return { svg: hi + dk + chips, line: line.map(([x, y]) => `${x} ${y}`).join('L'), lineRev: [...line].reverse().map(([x, y]) => `${x} ${y}`).join('L') };
 })();
+
+// ---------- Am Ende ziehen (seit 2.31.0) ----------
+// Ist die Zeit um, zeigt der Timer ein gezogenes Kind bzw. eine Gruppe der gewählten Lerngruppe (ohne „fehlt heute“).
+// Gezogen wird mit einem Zufallswert aus Timer und Endzeit – auf allen Geräten dasselbe Ergebnis, ohne zu speichern.
+const endPickHtml = w => (w.endPick === 'person' || w.endPick === 'group' ? '<div class="t-endpick" data-live="endpick" hidden></div>' : '');
+function seeded(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; }; }
+function endPickResult(w) {
+  const g = groups.byId(w.pickSrc) || groups.active(); if (!g) return null;
+  const off = groups.absent(g.id), r = seeded(w.id + ':' + w.endsAt);
+  if (w.endPick === 'group') {
+    const k = groups.sportView(g), names = new Map(g.students.map(p => [p.id, p.name])), word = groups.isSport(g) ? 'Team' : 'Gruppe';
+    const list = k.teams.length >= 2 ? k.teams.map((t, i) => ({ name: word === 'Gruppe' ? String(t.name || '').replace(/^Team (\d+)$/, 'Gruppe $1') || `Gruppe ${i + 1}` : t.name || `Team ${i + 1}`, sub: t.members.filter(id => !off.has(id)).map(id => names.get(id)).filter(Boolean).join(' · '), i })).filter(t => t.sub)
+      : Array.from({ length: clamp(Number(k.teamCount) || 4, 2, 20) }, (_, i) => ({ name: `${word} ${i + 1}`, sub: '', i }));
+    return list.length ? { ...list[Math.floor(r() * list.length)], kind: 'group' } : null;
+  }
+  const kids = g.students.filter(p => !off.has(p.id)); if (!kids.length) return null;
+  return { name: kids[Math.floor(r() * kids.length)].name, kind: 'person' };
+}
+function endPickLive(w, el, box, done, now) {
+  if (!box) return;
+  if (!done) { if (!box.hidden) { box.hidden = true; box.dataset.k = ''; } return; }
+  const key = String(w.endsAt); if (box.dataset.k === key) return; box.dataset.k = key;
+  const res = endPickResult(w); if (!res) { box.hidden = true; return; }
+  box.innerHTML = `<small>${res.kind === 'group' ? 'Gelost' : 'Gezogen'}:</small><b ${res.kind === 'group' ? `style="${palStyle(res.i)}" class="grp"` : ''}>${esc(res.name)}</b>${res.sub ? `<span>${esc(res.sub)}</span>` : ''}`;
+  box.hidden = false; box.classList.toggle('pop', now - w.endsAt < 3000);
+}
 
 // ---------- Tier-Sammelalbum (seit 2.30.0) ----------
 // Schlüpft ein Tier, kommt es ins Album der gewählten Lerngruppe (screen.album[Kennung]). Gezählt wird nur kurz nach dem
@@ -461,7 +494,12 @@ function updateLive(now, withSound) {
       el.classList.toggle('run', !done && w.endsAt !== null);
       const col = timeColor(frac); if (el.dataset.col !== col) { el.dataset.col = col; el.style.setProperty('--tcol', col); }
       const pet = done && w.style === 'egg' ? petIndex(w.id, w.endsAt) : -1;
-      setText(q('state'), pet >= 0 ? petText(pet) : done ? 'Zeit abgelaufen' : w.endsAt !== null ? 'läuft' : rem === w.durationMs ? 'Bereit' : 'pausiert');
+      const doneText = w.style === 'mochi' ? 'Aufgegessen!' : w.style === 'mouse' ? 'Satt und zufrieden!' : 'Zeit abgelaufen';
+      setText(q('state'), pet >= 0 ? petText(pet) : done ? doneText : w.endsAt !== null ? (w.style === 'mochi' ? 'Mampf …' : w.style === 'mouse' ? 'Knabber, knabber …' : 'läuft') : rem === w.durationMs ? 'Bereit' : 'pausiert');
+      const eaten = rem === w.durationMs ? 0 : 1 - frac;
+      const mo = q('mochi'); if (mo) { setMochi(mo, eaten, done); mo.classList.toggle('run', !done && w.endsAt !== null); }
+      const ms = q('mouse'); if (ms) { setMouse(ms, eaten, done); ms.classList.toggle('run', !done && w.endsAt !== null); }
+      endPickLive(w, el, q('endpick'), done, now);
       const petEl = q('pet'); if (petEl && pet >= 0 && petEl.dataset.pet !== String(pet)) { petEl.dataset.pet = pet; petEl.innerHTML = petSvg(pet); }
       if (pet >= 0) albumRecord(w, pet, now);
       const bar = q('bar'); if (bar) bar.style.width = clamp(frac * 100, 0, 100) + '%';
@@ -523,7 +561,7 @@ function addWidget(kind) {
   if (scr().widgets.length >= MAX_WIDGETS) return toast(`Höchstens ${MAX_WIDGETS} Objekte pro Bildschirm.`);
   const base = { id: uid(), label: allAdd.find(a => a.kind === kind).label };
   let w;
-  if (['digital', 'circle', 'egg'].includes(kind)) w = { ...base, type: 'timer', style: kind, durationMs: kind === 'egg' ? 180000 : 300000, remainingMs: kind === 'egg' ? 180000 : 300000, endsAt: null, sound: true, width: kind === 'digital' ? 340 : 280, height: kind === 'digital' ? 230 : 360 };
+  if (['digital', 'circle', 'egg', 'mochi', 'mouse'].includes(kind)) w = { ...base, type: 'timer', style: kind, durationMs: kind === 'egg' ? 180000 : 300000, remainingMs: kind === 'egg' ? 180000 : 300000, endsAt: null, sound: true, width: kind === 'digital' ? 340 : kind === 'mouse' ? 340 : 280, height: kind === 'digital' ? 230 : 360 };
   else if (kind === 'qr') w = { ...base, type: 'qr', content: '', width: 280, height: 360 };
   else if (kind === 'stopwatch') w = { ...base, type: 'stopwatch', mode: 'single', elapsedMs: 0, startedAt: null, results: [], width: 340, height: 230 };
   else if (kind === 'people') w = { ...base, type: 'stopwatch', mode: 'people', elapsedMs: 0, startedAt: null, results: [], width: 340, height: 460 };
@@ -658,8 +696,10 @@ const readDur = (fd, name) => (Math.max(0, Number(fd.get(name + 'm')) || 0) * 60
 function settingsDialog(w) {
   const pos = `<details class="pos"><summary>Position und Größe</summary><div class="four">${['x', 'y', 'width', 'height'].map(k => `<label class="field">${{ x: 'Links', y: 'Oben', width: 'Breite', height: 'Höhe' }[k]}<input class="input" type="number" name="${k}" value="${w[k]}"></label>`).join('')}</div></details>`;
   let body = `<label class="field">Titel<input name="label" class="input" maxlength="60" value="${esc(w.label)}"></label>`;
-  if (w.type === 'timer') body += `<div class="two">${durField('dur', 'Dauer', w.durationMs)}<label class="field">Darstellung<select name="style" class="select">${[['digital', 'Digital'], ['circle', 'Kreis'], ['egg', 'Ei']].map(([v, l]) => `<option value="${v}" ${w.style === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
-    ${toneFields(w)}<p class="muted small-text">Eine geänderte Dauer setzt nur diesen Timer zurück.</p>`;
+  if (w.type === 'timer') body += `<div class="two">${durField('dur', 'Dauer', w.durationMs)}<label class="field">Darstellung<select name="style" class="select">${[['digital', 'Digital'], ['circle', 'Kreis'], ['egg', 'Ei'], ['mochi', 'Mochi wird gegessen'], ['mouse', 'Maus frisst Käse']].map(([v, l]) => `<option value="${v}" ${w.style === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+    <div class="two"><label class="field">Am Ende ziehen<select name="endPick" class="select"><option value="">nichts</option><option value="person" ${w.endPick === 'person' ? 'selected' : ''}>ein Kind</option><option value="group" ${w.endPick === 'group' ? 'selected' : ''}>eine Gruppe bzw. ein Team</option></select></label>
+      <label class="field">aus<select name="pickSrc" class="select">${groups.list().map(g => `<option value="${esc(g.id)}" ${(w.pickSrc || groups.active()?.id) === g.id ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label></div>
+    ${toneFields(w)}<p class="muted small-text">Eine geänderte Dauer setzt nur diesen Timer zurück. „Am Ende ziehen“ zeigt nach Ablauf groß ein Kind bzw. eine Gruppe – Kinder, die als „fehlt heute“ markiert sind, werden übersprungen.</p>`;
   if (w.type === 'qr') body += `<label class="field">Link oder Text<textarea name="content" class="input" rows="4" maxlength="2000">${esc(w.content)}</textarea></label><p class="muted small-text">Der QR-Code wird direkt auf diesem Gerät erzeugt; der Text wird an keinen Dienst gesendet.</p>`;
   if (w.type === 'hall') { const list = hall.planList(); body += list.length ? `<label class="field">Hallenplan<select name="plan" class="select">${list.map(p => `<option value="${esc(p.id)}" ${p.id === w.planId ? 'selected' : ''}>${esc(p.title)}</option>`).join('')}</select></label><p class="muted small-text">Bearbeiten im Bereich Hallenpläne; Änderungen erscheinen hier sofort.</p>` : '<p class="muted">Noch kein Hallenplan. Lege einen im Bereich Hallenpläne an.</p>'; }
   if (w.type === 'stopwatch') body += `<p class="muted small-text">${w.mode === 'people' ? 'Mehrpersonen-Stoppuhr: gemeinsame Uhr starten, für jede Person „Zeit speichern“ drücken.' : 'Einfache Stoppuhr mit Hundertstelsekunden.'}</p>`;
@@ -690,6 +730,7 @@ function settingsDialog(w) {
           const d = clamp(readDur(fd, 'dur'), 1000, 24 * 3600000);
           if (d !== x.durationMs) { x.durationMs = d; x.remainingMs = d; x.endsAt = null; }
           x.style = fd.get('style'); readTone(fd, x);
+          x.endPick = ['person', 'group'].includes(fd.get('endPick')) ? String(fd.get('endPick')) : ''; x.pickSrc = String(fd.get('pickSrc') || '');
         }
         ex?.apply(fd, x);
         if (x.type === 'hall' && fd.get('plan')) { const prevTitle = hall.planById(x.planId)?.title; x.planId = String(fd.get('plan')); const t = hall.planById(x.planId)?.title; if (t && (!x.label || x.label === prevTitle || x.label === 'Hallenplan')) x.label = t.slice(0, 60); }
@@ -769,7 +810,7 @@ function helpDialog() {
       <li><b>Hinzufügen:</b> Unten ein Objekt wählen (bis zu 30). Obere Reihe: Timer, Stoppuhren, QR-Code und Hallenplan; untere Reihe: Zufallsauswahl, Glücksrad, Arbeitsform, Lautstärke-Ampel, Auftragskarte, Stundenablauf, Ruhezeichen, Dienste, Hilfe-Warteliste, Anzeigetafel, Stationen und Tafel.</li>
       <li><b>Verschieben:</b> Objekt an einer freien Stelle oder an der Kopfzeile ziehen – mit Maus oder Stift; mit dem Finger an der Kopfzeile. Auf dem Handy stehen die Objekte untereinander; für die freie Anordnung unten „Ansicht: Alles anzeigen“ wählen. Am Tablett hochkant stehen die Objekte in der großen Ansicht ebenfalls groß untereinander. Pfeiltasten verschieben ein ausgewähltes Objekt, Umschalt + Pfeiltaste ändert die Größe.</li>
       <li><b>Größe:</b> Die Ecke unten rechts ziehen oder im Zahnrad Breite und Höhe eingeben.</li>
-      <li><b>Timer:</b> Am Zahnrad Titel, Dauer, Darstellung (Digital, Kreis, Ei) und den Endton einstellen: Klangschale (Standard), Glockenspiel, Windspiel, Gong, Wecker oder Pfiff – mit Probehören, Lautstärke, Wiederholungen und leisem Vorwarnton. Beim Ei-Timer schlüpft am Ende jedes Mal ein anderes Tier – echte und erfundene. Laufende Timer behalten ihre Endzeit auch nach dem Neuladen.</li>
+      <li><b>Timer:</b> Am Zahnrad Titel, Dauer, Darstellung (Digital, Kreis, Ei, Mochi, Maus mit Käse) und den Endton einstellen: Klangschale (Standard), Glockenspiel, Windspiel, Gong, Wecker oder Pfiff – mit Probehören, Lautstärke, Wiederholungen und leisem Vorwarnton. Beim Ei-Timer schlüpft am Ende jedes Mal ein anderes Tier – echte und erfundene. Laufende Timer behalten ihre Endzeit auch nach dem Neuladen. Beim <b>Mochi</b> wird Biss für Biss gegessen, bei der <b>Maus</b> verschwindet nach und nach der Käse. <b>Am Ende ziehen:</b> Nach Ablauf zeigt der Timer groß ein gezogenes Kind oder eine Gruppe der gewählten Lerngruppe – Fehlende werden übersprungen.</li>
       <li><b>Tier-Sammelalbum:</b> Beim Ei-Timer kommt jedes geschlüpfte Tier ins Album der gerade gewählten Lerngruppe – unter dem Ei steht „Album 5/30“; ein Klick zeigt alle gefundenen Tiere. Schafft die Klasse alle 30?</li>
       <li><b>Handy als Fernbedienung:</b> Auf Handy und Beamer-PC mit demselben Konto anmelden und auf beiden den Bildschirm öffnen. Was du am Handy tippst (Timer starten, ziehen, Arbeitsform, Glücksrad …), erscheint nach etwa 1–3 Sekunden am Beamer – Ziehen und Drehen laufen dort mit Animation. „<b>Kompakt</b>“ zeigt am Handy jedes Objekt klein mit seinen Knöpfen; nötig ist das nicht, es ist nur übersichtlicher. Alle Geräte rechnen mit derselben Uhr, Timer zeigen also überall dieselbe Zeit.</li>
       <li><b>Mehrpersonen-Stoppuhr:</b> Uhr starten, optional Vorname oder Startnummer eintragen und „Zeit speichern“ drücken. Die Uhr läuft weiter. Die Zeiten gibt es auch als Tabelle (CSV).</li>
@@ -777,10 +818,11 @@ function helpDialog() {
       <li><b>Zufallsauswahl:</b> Oben wählen, was gezogen wird: <b>Person</b> (ein Kind einer Lerngruppe oder ein Tier des Kartenquiz), <b>Gruppe</b> (Gruppen bzw. Teams aus dem Bereich Gruppen, mit den Kindern darunter), <b>Rollen</b> (jede Gruppe bekommt per Los Zeitwächter, Schreiber, Sprecher, Materialchef – Rollen am Zahnrad frei einstellbar; niemand bekommt dieselbe Rolle wie beim letzten Mal) oder <b>Zahl</b> (von … bis). Vor dem Ergebnis wird kurz gemischt. <b>Faire Auswahl:</b> Wer über mehrere Stunden seltener dran war, kommt eher dran. Unter „Zuletzt“ stehen die letzten Ziehungen; das × legt jemanden zurück in den Topf. Kinder, die im Bereich Gruppen als „fehlt heute“ markiert sind, werden übersprungen.</li>
       <li><b>Arbeitsform:</b> Zeigt groß Stille, Flüstern, Partnerarbeit, Gruppenarbeit oder „Alle hören zu“. Am Zahnrad lässt sich eine Lautstärke-Ampel mit dem Mikrofon zuschalten – mit eigener Grenze je Arbeitsform, Ton nach Wahl und rotem Aufleuchten, wenn es zu laut ist; es wird nichts aufgenommen.</li>
       <li><b>Lautstärke-Ampel:</b> Große Ampel mit Grün, Gelb und Rot. Grenze, Wartezeit und Ton am Zahnrad. Mit „Handy als Mikrofon“ misst das Handy (gleiches Konto) und der PC zeigt die Ampel und spielt den Ton.</li>
+      <li><b>Ruhe-Welt:</b> Ein Ozean oder das Weltall, das sich füllt, solange es leise ist: Nach und nach kommen Fische, Quallen, Schildkröten, ein Wal … bzw. Ufos, Aliens, Raketen und Astronauten. Wird es zu laut, schwimmen bzw. fliegen alle davon (oder die Hälfte). Am Zahnrad: Welt, Mikrofon (auch das Handy), Grenze, wie schnell neue kommen und wie viele höchstens.</li>
       <li><b>Auftragskarte:</b> Pflicht, Zusatz, Material und Hilfe – bleibt die ganze Arbeitsphase sichtbar.</li>
       <li><b>Stundenablauf:</b> Phasen mit Minuten; die laufende Phase ist hervorgehoben („noch 12 min · dann: Aufräumen“). Je Phase kannst du am Zahnrad eine <b>Arbeitsform</b> und „<b>Timer</b>“ wählen: Beginnt die Phase, stellt sich die Arbeitsform auf dem Bildschirm um und der erste Timer (Digital oder Kreis, sonst das Ei) läuft bis zum Ende der Phase.</li>
       <li><b>Ruhezeichen:</b> Ein Knopf, der sofort einen Ton spielt (Standard: Klangschale).</li>
-      <li><b>Dienste:</b> Verteilt Dienste reihum; „Weiter“ gibt sie an die nächsten Kinder.</li>
+      <li><b>Dienste:</b> Die Dienste gehören zur Lerngruppe und bleiben erhalten, auch wenn du das Objekt löschst. Am Zahnrad stellst du ein, wie sie wechseln: nur mit „Weiter“, jeden Schultag, jede Woche oder alle zwei Wochen (mit Wochentag), reihum oder gemischt. Fehlende springen nicht ein – die Nächsten übernehmen (mit ↺ markiert). Unten steht, wann der nächste Wechsel ist; „Weiter“ und „Zurück“ verschieben zusätzlich.</li>
       <li><b>Hilfe-Warteliste:</b> Du trägst ein, wer Hilfe braucht; der Haken entfernt das Kind, die nächsten rücken auf.</li>
       <li><b>Anzeigetafel:</b> Spielstand für zwei Teams, auf Wunsch mit Spielzeit und Schlusspfiff.</li>
       <li><b>Stationen:</b> Zeit je Station und Wechselzeit; die Tabelle zeigt, welche Gruppe an welcher Station ist und wohin sie wechselt – auf Wunsch mit Hallenplan daneben.</li>
