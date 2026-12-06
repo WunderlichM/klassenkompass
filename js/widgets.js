@@ -422,19 +422,32 @@ function calmCreature(w, i, arrive) {
 }
 function calmTick(w, el, q, now, { withSound = false, muted = false } = {}) {
   const life = q('life'); if (!life) return;
-  const st = calmState.get(w.id) || { n: 0, seq: 0, last: now, loudSince: 0, fled: 0, scene: w.scene }; calmState.set(w.id, st);
+  const st = calmState.get(w.id) || { n: Number(w.cn) || 0, seq: 0, last: now, loudSince: 0, fled: 0, seenFled: w.cfled || 0, scene: w.scene }; calmState.set(w.id, st);
   if (st.scene !== w.scene) { st.n = 0; st.seq = 0; st.scene = w.scene; life.innerHTML = ''; }
+  // Aufruf beim Neuzeichnen (nicht im Zeittakt): nur die Figuren aufbauen, nichts zählen – sonst ginge eine Flucht ohne Ton verloren
+  if (!withSound) { const alive = life.querySelectorAll('.cw-c:not(.flee)').length; for (let i = alive; i < st.n; i++) life.appendChild(calmCreature(w, i, false)); life.dataset.ready = '1'; return; }
   const lv = levelOf(w, now), lim = calmLimit(w), every = clamp(Number(w.every) || 8, 3, 120) * 1000, max = clamp(Number(w.max) || 14, 3, 20);
+  // Gemeinsamer Stand (seit 2.31.5): Das Gerät, dessen eigenes Mikrofon misst (bei „Handy als Mikrofon“ das sendende
+  // Handy), zählt und schreibt Anzahl (`cn`) und Zeitpunkt der letzten Flucht (`cfled`) ins Objekt; alle anderen Geräte
+  // zeigen diesen Stand (über das Konto, etwa 1–3 s später) und spielen die Flucht samt Ton nach.
+  const writer = mic.state === 'on' && (!usesPhone(w) || remote.sending);
   let fledNow = 0;
-  if (lv === null) st.last = now;
-  else if (lv >= lim) {
-    st.loudSince ||= now; st.last = now;
-    if (st.n > 0 && now - st.loudSince >= clamp(Number(w.delay) || 1, 0.5, 10) * 1000) { fledNow = w.flee === 'some' ? Math.ceil(st.n / 2) : st.n; st.n -= fledNow; st.fled = now; st.loudSince = now; }
-  } else { st.loudSince = 0; if (st.n < max && now - st.last >= every) { st.n++; st.last = now; } }
+  if (writer) {
+    if (lv === null) st.last = now;
+    else if (lv >= lim) {
+      st.loudSince ||= now; st.last = now;
+      if (st.n > 0 && now - st.loudSince >= clamp(Number(w.delay) || 1, 0.5, 10) * 1000) { fledNow = w.flee === 'some' ? Math.ceil(st.n / 2) : st.n; st.n -= fledNow; st.fled = now; st.loudSince = now; }
+    } else { st.loudSince = 0; if (st.n < max && now - st.last >= every) { st.n++; st.last = now; } }
+    if (st.n !== (Number(w.cn) || 0) || fledNow) { const n = st.n, f = fledNow ? now : null; st.seenFled = f || st.seenFled; patch(w.id, x => { x.cn = n; if (f) x.cfled = f; }); }
+  } else {
+    const target = clamp(Number(w.cn) || 0, 0, 20);
+    if (w.cfled && w.cfled !== st.seenFled) { st.seenFled = w.cfled; if (now - w.cfled < 10000 && st.n > target) { fledNow = st.n - target; st.fled = now; } }
+    st.n = target;
+  }
+  // Signalton (seit 2.31.2): einmal, wenn die Bewohner wegen Lärm verschwinden – nicht auf dem Handy, das nur misst
+  if (fledNow && withSound && !muted && w.alarm !== false && !remote.sending) play(TONES[w.tone] ? w.tone : 'bowl', clamp(Number(w.volume ?? 80), 0, 100) / 100);
   // Figuren an den Stand anpassen: neue kommen herein, beim Lärm fliehen sie
   const alive = [...life.querySelectorAll('.cw-c:not(.flee)')];
-  // Signalton (seit 2.31.2): einmal, wenn die Bewohner wegen Lärm verschwinden – „wieder leiser werden“
-  if (fledNow && withSound && !muted && w.alarm !== false) play(TONES[w.tone] ? w.tone : 'bowl', clamp(Number(w.volume ?? 80), 0, 100) / 100);
   if (fledNow) alive.slice(-fledNow).forEach(c => { c.classList.add('flee'); setTimeout(() => c.remove(), 1100); });
   else if (alive.length < st.n) for (let i = alive.length; i < st.n; i++) life.appendChild(calmCreature(w, i, life.dataset.ready === '1'));
   else if (alive.length > st.n) alive.slice(st.n).forEach(c => c.remove());
@@ -442,12 +455,13 @@ function calmTick(w, el, q, now, { withSound = false, muted = false } = {}) {
   const bar = q('level'); if (bar) bar.style.width = (lv ?? 0).toFixed(0) + '%';
   const m = q('cwmeter'); if (m) m.dataset.zone = lv === null ? 'off' : lv >= lim ? 'red' : lv >= lim - 10 ? 'yellow' : 'green';
   const who = w.scene === 'space' ? 'Besucher' : 'Meeresbewohner';
-  const msg = lv === null ? (usesPhone(w) && !remote.sending ? 'Wartet auf das Handy-Mikrofon …' : 'Mikrofon starten – dann geht es los.')
+  const shown = !writer && lv === null && (Number(w.cn) > 0 || now - (Number(w.cfled) || 0) < 10000);   // ein anderes Gerät misst
+  const msg = lv === null && !shown ? (usesPhone(w) && !remote.sending ? 'Wartet auf das Handy-Mikrofon …' : 'Mikrofon starten – dann geht es los.')
     : now - st.fled < 2500 ? (w.scene === 'space' ? 'Zu laut – alle sind davongeflogen!' : 'Zu laut – alle sind weggeschwommen!')
-    : lv >= lim ? 'Psst … zu laut!' : st.n >= max ? (w.scene === 'space' ? 'Alle sind gelandet – so ruhig!' : 'Alle sind da – so ruhig!')
+    : lv !== null && lv >= lim ? 'Psst … zu laut!' : st.n >= max ? (w.scene === 'space' ? 'Alle sind gelandet – so ruhig!' : 'Alle sind da – so ruhig!')
     : st.n ? `${st.n} ${who} · leise bleiben, dann kommen mehr` : (w.scene === 'space' ? 'Leise sein – dann kommen Besucher aus dem All' : 'Leise sein – dann kommen die Fische');
   const me = q('cwmsg'); if (me && me.textContent !== msg) me.textContent = msg;
-  el.classList.toggle('too-loud', lv !== null && lv >= lim);
+  el.classList.toggle('too-loud', (lv !== null && lv >= lim) || now - st.fled < 1500);
   const rt = q('remote');
   if (rt) { const t = remote.sending ? (remote.sendErr || 'Dieses Gerät misst und sendet die Lautstärke. Bildschirm anlassen.') : remoteText(); if (rt.textContent !== t) rt.textContent = t; }
 }
@@ -1064,9 +1078,9 @@ export function settings(w, { durField, readDur, toneFields, readTone }) {
         <label class="field">nach<select name="delay" class="select">${[0.5, 1, 2, 3, 5].map(v => `<option value="${v}" ${Number(w.delay ?? 1) === v ? 'selected' : ''}>${String(v).replace('.', ',')} s zu laut</option>`).join('')}</select></label></div>
       <fieldset class="nz-set"><legend>Signalton</legend><label class="check"><input type="checkbox" name="alarm" ${w.alarm !== false ? 'checked' : ''}> Ton spielen, wenn sie wegen Lärm verschwinden</label>
         <div class="two"><label class="field">Ton${toneSelect('tone', TONES[w.tone] ? w.tone : 'bowl')}</label>${volField(Number(w.volume ?? 80))}</div></fieldset>
-      <p class="muted small-text">Das Mikrofon wird nur ausgewertet – nichts wird aufgenommen oder gespeichert. Wie viele Bewohner da sind, merkt sich nur das Gerät, auf dem der Bildschirm läuft. Der Ton erklingt auf diesem Gerät, wenn oben „Töne an“ eingeschaltet ist.</p>`,
+      <p class="muted small-text">Das Mikrofon wird nur ausgewertet – nichts wird aufgenommen oder gespeichert. Das Gerät, das misst, zählt die Bewohner; alle anderen Geräte mit demselben Konto zeigen denselben Stand (etwa 1–3 s später). „Handy als Mikrofon“: Auf dem Handy dieses Objekt öffnen und „Hier messen“ tippen. Der Ton erklingt auf den anzeigenden Geräten, wenn dort „Töne an“ eingeschaltet ist.</p>`,
       onOpen: noiseDialog,
-      apply: (fd, x) => { x.scene = fd.get('scene') === 'space' ? 'space' : 'ocean'; x.src = fd.get('src') === 'phone' ? 'phone' : 'here'; x.limit = clamp(Number(fd.get('limit')) || 55, 10, 95);
+      apply: (fd, x) => { if ((fd.get('scene') === 'space' ? 'space' : 'ocean') !== (x.scene === 'space' ? 'space' : 'ocean')) { x.cn = 0; x.cfled = null; } x.scene = fd.get('scene') === 'space' ? 'space' : 'ocean'; x.src = fd.get('src') === 'phone' ? 'phone' : 'here'; x.limit = clamp(Number(fd.get('limit')) || 55, 10, 95);
         x.every = clamp(Number(fd.get('every')) || 8, 3, 120); x.max = clamp(Number(fd.get('max')) || 14, 3, 20); x.flee = fd.get('flee') === 'some' ? 'some' : 'all'; x.delay = clamp(Number(fd.get('delay')) || 1, 0.5, 10);
         x.alarm = fd.get('alarm') === 'on'; x.tone = TONES[fd.get('tone')] ? String(fd.get('tone')) : 'bowl'; x.volume = clamp(Number(fd.get('volume')), 0, 100); } };
     case 'task': return { wide: true, body: `<div class="two">${area('must', 'Pflicht <small class="muted">(eine Zeile je Schritt)</small>', w.must, 6, 'Werkstück anreißen\nSägen\nKanten feilen')}${area('material', 'Material und Werkzeug', w.material, 6, 'Feinsäge\nSchraubzwinge')}</div>

@@ -2,6 +2,11 @@
 
 Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung und Teams), **Turniere** (mit Einzelranglisten), **Hallenpläne**, ein **Kartenquiz** und ein **Unterrichtsbildschirm** mit Timern, Stoppuhren, Intervalltimer, QR-Codes, Hallenplänen und – seit 2.5.0 – Zufallsauswahl (seit 2.28.0 Person, Gruppe oder Zahl), Arbeitsform, Auftragskarte, Stundenablauf, Ruhezeichen, Diensten, Hilfe-Warteliste, Anzeigetafel, Stationen und Tafel – sowie seit 2.13.0 eine **Delay-Cam** (Kamerabild mit Verzögerung).
 
+## Neu in 2.31.5
+
+- **Ruhe-Welt auf allen Geräten gleich (`js/widgets.js`):** Bisher zählte jedes Gerät die Bewohner selbst. Jetzt zählt das Gerät, dessen eigenes Mikrofon misst (bei „Handy als Mikrofon“ das sendende Handy), und schreibt Anzahl (`cn`) und Zeitpunkt der letzten Flucht (`cfled`) ins Objekt; alle anderen Geräte zeigen diesen Stand über das Konto (etwa 1–3 s später), lassen neue Bewohner hereinschwimmen und spielen die Flucht samt Signalton nach. Das sendende Handy spielt selbst keinen Ton. Gezählt wird nur im Zeittakt, nicht beim Neuzeichnen (sonst ging eine Flucht ohne Ton verloren). Eine andere Welt am Zahnrad beginnt wieder bei 0.
+- **Ruhe-Welt auf dem Handy sichtbar:** In der Handy-Ansicht richten sich Objekte nach ihrem Inhalt; die Ruhe-Welt hatte keine eigene Höhe und war nur 2 Pixel hoch – deshalb war auch „Hier messen“ (Handy als Mikrofon) nicht erreichbar. Jetzt hat sie dort eine feste Höhe (bis 380 px, über die ganze Breite).
+
 ## Neu in 2.31.4
 
 - **Ruhe-Welt im Dunkelmodus lesbar (`styles.css`):** Die Leiste unten erbte im Dunkelmodus die helle Textfarbe (hell auf hell). Jetzt feste Farben: im Ozean dunkle Schrift auf heller Leiste, im Weltall helle Schrift auf dunkler Leiste – auch Knöpfe, Pegel und Handy-Hinweis. Längere Hinweise dürfen zwei Zeilen lang sein statt abgeschnitten zu werden.
