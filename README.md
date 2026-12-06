@@ -2,6 +2,10 @@
 
 Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung und Teams), **Turniere** (mit Einzelranglisten), **Hallenpläne**, ein **Kartenquiz** und ein **Unterrichtsbildschirm** mit Timern, Stoppuhren, Intervalltimer, QR-Codes, Hallenplänen und – seit 2.5.0 – Zufallsauswahl (seit 2.28.0 Person, Gruppe oder Zahl), Arbeitsform, Auftragskarte, Stundenablauf, Ruhezeichen, Diensten, Hilfe-Warteliste, Anzeigetafel, Stationen und Tafel – sowie seit 2.13.0 eine **Delay-Cam** (Kamerabild mit Verzögerung).
 
+## Neu in 2.32.3
+
+- **Handy-Mikrofon: erst umstellen, wenn es läuft (`js/widgets.js`):** Beim Test im eingebauten Browser (dort ist das Mikrofon gesperrt) stellte sich das Objekt schon auf „Handy als Mikrofon“ um, bevor das Mikrofon lief – der Beamer hätte dann vergeblich gewartet. Jetzt wird erst umgestellt, wenn das Handy wirklich misst und sendet. Der Hinweis nennt den Knopf „Hier messen“.
+
 ## Neu in 2.32.2
 
 - **Handy-Mikrofon ohne Umstellen (`js/widgets.js`):** Startet man in der Handy-Ansicht (Objekte untereinander) bei Arbeitsform, Lautstärke-Ampel oder Ruhe-Welt das Mikrofon und ist angemeldet, misst das Handy für alle Geräte: Das Objekt stellt sich von selbst auf „Handy als Mikrofon“ um und sendet die Lautstärke; der Bildschirm am Beamer übernimmt sie sofort, ohne Umstellen am Zahnrad. Der Knopf heißt dort „Hier messen“. Am PC startet „Mikrofon starten“ weiter das eigene Mikrofon.

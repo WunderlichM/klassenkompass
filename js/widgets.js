@@ -394,7 +394,7 @@ function levelOf(w, now) {
 function remoteText() {
   if (!account.loggedIn()) return 'Auf PC und Handy mit demselben Konto anmelden.';
   if (remote.err) return remote.err;
-  return remoteFresh() ? `Handy ist verbunden · Anzeige ${(remote.pl.lag / 1000).toFixed(1).replace('.', ',')} s später als am Handy.` : 'Wartet auf das Handy … Dort dieses Objekt öffnen und „Dieses Gerät als Mikrofon“ tippen.';
+  return remoteFresh() ? `Handy ist verbunden · Anzeige ${(remote.pl.lag / 1000).toFixed(1).replace('.', ',')} s später als am Handy.` : 'Wartet auf das Handy … Dort dieses Objekt öffnen und „Hier messen“ bzw. „Dieses Gerät als Mikrofon“ tippen.';
 }
 
 function micCtrl(w, small) {
@@ -908,7 +908,8 @@ export function click(act, w, b) {
     case 'x-mic':
       // Handy (seit 2.32.2): Wer am Handy das Mikrofon startet, misst für alle Geräte – das Objekt stellt sich dabei von
       // selbst auf „Handy als Mikrofon“ um, der Bildschirm am Beamer übernimmt die Lautstärke ohne Umstellen am Zahnrad
-      if (onPhoneView() && account.loggedIn()) { if (!usesPhone(w)) patch(id, x => { x.src = 'phone'; }); sendStart().then(() => patch(id, () => {})); return true; }
+      // Umgestellt wird erst, wenn das Mikrofon wirklich läuft (sonst würde der Beamer vergeblich auf das Handy warten)
+      if (onPhoneView() && account.loggedIn()) { sendStart().then(() => patch(id, x => { if (remote.sending) x.src = 'phone'; })); return true; }
       micStart().then(() => patch(id, () => {})); return true;
     case 'x-mic-off': micStop(); patch(id, () => {}); return true;
     case 'x-send': sendStart().then(() => patch(id, () => {})); return true;
