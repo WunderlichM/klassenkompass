@@ -2,6 +2,15 @@
 
 Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung und Teams), **Turniere** (mit Einzelranglisten), **Hallenpläne**, ein **Kartenquiz** und ein **Unterrichtsbildschirm** mit Timern, Stoppuhren, Intervalltimer, QR-Codes, Hallenplänen und – seit 2.5.0 – Zufallsauswahl (seit 2.28.0 Person, Gruppe oder Zahl), Arbeitsform, Auftragskarte, Stundenablauf, Ruhezeichen, Diensten, Hilfe-Warteliste, Anzeigetafel, Stationen und Tafel – sowie seit 2.13.0 eine **Delay-Cam** (Kamerabild mit Verzögerung).
 
+## Neu in 2.34.0
+
+- **Kein Sync-Konflikt mehr bei der Ruhe-Welt (`js/widgets.js`, `js/account.js`):** Das messende Gerät schrieb bei jedem neuen Bewohner (alle paar Sekunden) die Anzahl ins Konto – hatte das andere Gerät gleichzeitig etwas geändert, kam der Konflikt-Dialog. Anzahl und Flucht laufen jetzt über den Funkkanal (alle 5 s und bei jeder Änderung, mit Zeitstempel `cat`; der neueste Stand gilt) und gehen erst mit der nächsten echten Änderung ins Konto. Ohne Funkkanal wie bisher über das Konto.
+- **Zusammenführen statt nachfragen (`js/merge.js`, neu):** Weichen zwei Stände ab, führt die App sie anhand des zuletzt gemeinsamen Stands zusammen – je Feld, Listen (Lerngruppen, Pläne, Fragen, Bildschirm-Objekte …) je Eintrag. Der Dialog kommt nur noch, wenn dasselbe Feld auf beiden Geräten unterschiedlich geändert wurde. Die Auswahl je Gerät (aktive Lerngruppe, Hallenplan, Quiz-Klasse) und der Bildschirm lösen keinen Dialog mehr aus; dort gilt die Fassung dieses Geräts.
+- **Fehler behoben: Zusammenführen des Bildschirms griff nie (`js/account.js`):** Der Vergleich „alles außer Bildschirm“ setzte dafür einen neuen Standard-Bildschirm mit zufälligen Kennungen ein – die Stände galten deshalb immer als verschieden, und jede Überschneidung endete im Dialog.
+- **Gemeinsamer Stand übersteht das Neuladen (`js/account.js`):** Der zuletzt abgeglichene Stand liegt verschlüsselt (Kontoschlüssel) in IndexedDB; vorher nur im Arbeitsspeicher – nach dem Neuladen (z. B. Handy aus dem Ruhezustand) war kein Zusammenführen möglich.
+- **Nichts geht beim Senden verloren (`js/account.js`):** Wird während des Speicherns im Konto weiter getippt, bleibt der Stand „geändert“ und geht beim nächsten Abgleich mit.
+- **Prüfung `tools/sync-test.mjs`:** zwei nachgestellte Geräte gegen einen nachgebauten Speicher (Ruhe-Welt mit Handy-Mikrofon, Neuladen, verschiedene und gleiche Lerngruppe). Aufruf: `node tools/sync-test.mjs`.
+
 ## Neu in 2.33.0
 
 - **Pegel vom Handy über die Sofort-Verbindung (`js/widgets.js`, `js/micsync.js`):** Das Handy schickt jeden Messwert (alle 0,1 s) verschlüsselt über den Funkkanal statt alle 0,3 s über die Tabelle `live_mic`. Der Beamer spielt mit kleinem Puffer (Start 0,25 s, wächst bei Bedarf) ab – etwa 0,2–0,4 s hinter dem Handy statt 1,3–2 s. Die Tabelle bleibt als Rückfall (jede Sekunde). `tools/micsync-test.mjs` prüft beide Wege.

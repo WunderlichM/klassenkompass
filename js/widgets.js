@@ -422,8 +422,8 @@ function micCtrl(w, small) {
 
 // ---------- Ruhe-Welt (seit 2.31.0): Ozean oder Weltall, das sich bei Ruhe nach und nach füllt ----------
 // Ist es leiser als die Grenze, kommt alle `every` Sekunden ein neuer Bewohner (bis `max`). Ist es länger als `delay`
-// Sekunden zu laut, schwimmen bzw. fliegen alle davon (`flee: 'all'`) oder die Hälfte (`'some'`). Der Stand gilt nur
-// für dieses Gerät (Gerät mit dem Bildschirm); das Mikrofon kann auch das Handy sein.
+// Sekunden zu laut, schwimmen bzw. fliegen alle davon (`flee: 'all'`) oder die Hälfte (`'some'`). Alle Geräte desselben
+// Kontos zeigen denselben Stand (cn, cfled, Zeitstempel cat); das Mikrofon kann auch das Handy sein.
 const calmLimit = w => clamp(Number(w.limit) || 55, 10, 95);
 // Leise-Ton: bisher stand hier von selbst die Klangschale – die gilt nur noch, wenn sie am Zahnrad bewusst gewählt wurde
 const calmTone = w => (w.toneChosen && TONES[w.tone] ? w.tone : w.tone && w.tone !== 'bowl' && TONES[w.tone] ? w.tone : 'quiet');
@@ -438,6 +438,12 @@ function calmCreature(w, i, arrive) {
   d.innerHTML = `<div class="cw-in">${calmart.art(sc, kind, i)}</div>`;
   return d;
 }
+// Zählerstand eines anderen Geräts (Funkkanal): übernehmen, wenn er neuer ist – nur auf diesem Gerät, ohne Abgleich
+account.rtOn('calm', d => {
+  const w = d?.id && store.get().screen.widgets.find(x => x.id === d.id && x.type === 'calm');
+  if (!w || (Number(d.cat) || 0) <= (Number(w.cat) || 0)) return;
+  account.quiet(s => { const x = s.screen.widgets.find(y => y.id === d.id); if (x) { x.cn = clamp(Number(d.cn) || 0, 0, 20); x.cfled = Number(d.cfled) || 0; x.cat = Number(d.cat); } });
+});
 function calmTick(w, el, q, now, { withSound = false, muted = false } = {}) {
   const life = q('life'); if (!life) return;
   const st = calmState.get(w.id) || { n: Number(w.cn) || 0, seq: 0, last: now, loudSince: 0, fled: 0, seenFled: w.cfled || 0, scene: w.scene }; calmState.set(w.id, st);
@@ -458,7 +464,16 @@ function calmTick(w, el, q, now, { withSound = false, muted = false } = {}) {
       st.loudSince ||= now; st.last = now;
       if (st.n > 0 && now - st.loudSince >= clamp(Number(w.delay) || 1, 0.5, 10) * 1000) { fled = w.flee === 'some' ? Math.ceil(st.n / 2) : st.n; st.n -= fled; st.loudSince = now; }
     } else { st.loudSince = 0; if (st.n < max && now - st.last >= every) { st.n++; st.last = now; } }
-    if (st.n !== (Number(w.cn) || 0) || fled) { const n = st.n, f = fled ? now + (account.rtReady() ? CALM_LEAD : 0) : null; patch(w.id, x => { x.cn = n; if (f) x.cfled = f; }); w = store.get().screen.widgets.find(x => x.id === w.id) || w; }
+    // Seit 2.34.0 läuft der Zählerstand über den Funkkanal und nicht mehr alle paar Sekunden ins Konto – das löste die
+    // Sync-Konflikte aus. Ins Konto kommt er nur noch mit der nächsten echten Änderung; ohne Funkkanal wie bisher.
+    const fast = account.rtReady();
+    if (st.n !== (Number(w.cn) || 0) || fled) {
+      const n = st.n, f = fled ? now + (fast ? CALM_LEAD : 0) : null, upd = x => { x.cn = n; if (f) x.cfled = f; x.cat = now; };
+      if (fast) account.quiet(s => { const x = s.screen.widgets.find(y => y.id === w.id); if (x) upd(x); }); else patch(w.id, upd);
+      w = store.get().screen.widgets.find(x => x.id === w.id) || w; st.sentAt = 0;
+    }
+    // Stand senden: bei jeder Änderung und alle 5 s (für Geräte, die gerade erst dazukommen)
+    if (fast && now - (st.sentAt || 0) >= 5000) { st.sentAt = now; account.rtSend('calm', { id: w.id, cn: Number(w.cn) || 0, cfled: Number(w.cfled) || 0, cat: Number(w.cat) || now }).catch(() => {}); }
   } else st.n = clamp(Number(w.cn) || 0, 0, 20);
   // Anzeige – für alle Geräte gleich nach dem gemeinsamen Stand (cn, cfled)
   const target = clamp(Number(w.cn) || 0, 0, 20), pend = Number(w.cfled) || 0;

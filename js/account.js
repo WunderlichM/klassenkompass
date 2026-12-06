@@ -2,6 +2,7 @@
 // Aus dem Passwort werden auf dem Gerät zwei Werte abgeleitet: ein Anmeldewert für Supabase
 // und ein Schlüssel für die Verschlüsselung. Der Server sieht weder Passwort noch Klartext.
 import * as store from './store.js';
+import { merge3, keepCalm, DEVICE_PATHS } from './merge.js';
 import { SUPABASE_URL, SUPABASE_KEY, ALLOWED_DOMAIN } from './config.js';
 export { ALLOWED_DOMAIN };
 export const NOT_ALLOWED = 'E-Mail-Adresse nicht berechtigt.';
@@ -132,6 +133,7 @@ export async function init({ conflict, changed }) {
   if (!session) return;
   encKey = await idb('readonly', s => s.get('key')).catch(() => null);
   if (!encKey) { set('login', 'Bitte erneut anmelden.'); return; }
+  await loadBase();
   set('ok'); syncNow();
 }
 
@@ -276,13 +278,16 @@ export async function rtSend(event, obj) {
   rt.send('broadcast', { type: 'broadcast', event, payload: { ...p, from: deviceId } }); return true;
 }
 
+// Änderung nur auf diesem Gerät, ohne „geändert“ zu melden (seit 2.34.0, z. B. Ruhe-Welt-Zähler über den Funkkanal):
+// Sie geht nicht sofort ins Konto, sondern erst mit der nächsten echten Änderung.
+export function quiet(fn) { applying = true; try { store.update(fn); } finally { applying = false; } }
+
 // ---------- Änderungen am Bildschirm sofort mitschicken (seit 2.33.0) ----------
 // Statt nur „es gibt Neues“ zu melden, schickt das Gerät den neuen Bildschirm (verschlüsselt) gleich über den Funkkanal.
 // Die anderen Geräte zeigen ihn sofort (etwa 0,1 s); gespeichert wird wie bisher im Konto, das bleibt die Grundlage.
 // Damit sich dabei nichts in die Quere kommt, werden Änderungen am Bildschirm je Objekt zusammengeführt (merge unten).
-let fastT = 0, fastSent = '', fastSeq = 0, baseScreen = null, fastBase = null;
+let fastT = 0, fastSent = '', fastSeq = 0, fastBase = null;
 const fastLast = new Map();
-const screenJson = data => { try { return JSON.stringify(store.normalize(structuredClone(data)).screen); } catch { return ''; } };
 function fastQueue() { if (!rt?.joined) return; clearTimeout(fastT); fastT = setTimeout(fastSend, 10); }
 async function fastSend() {
   if (!rtReady()) return;
@@ -298,42 +303,56 @@ async function fastReceive(p) {
   if (!d?.screen || (d.base || 0) < (meta.version || 0)) return;          // veraltet
   const last = fastLast.get(p.from) || 0; if (d.seq <= last) return; fastLast.set(p.from, d.seq);
   if (dirty || state === 'conflict' || state === 'login') return;   // eigener Stand noch nicht gespeichert – der normale Abgleich übernimmt
+  keepCalm(d.screen, store.get().screen);   // Ruhe-Welt-Zähler: der neueste gilt
   applying = true;
   try { store.replaceState({ ...store.get(), screen: d.screen }); } finally { applying = false; }
-  baseScreen = JSON.stringify(store.get().screen); fastSent = baseScreen;
+  fastSent = JSON.stringify(store.get().screen);
+  if (baseState) { baseState.screen = structuredClone(store.get().screen); saveBaseSoon(); }
   fastBase = Math.max(fastBase ?? 0, d.base || 0);   // Stände aus dem Konto bis zu dieser Version sind älter als dieser Bildschirm
 }
-// Zusammenführen je Objekt: Was nur eine Seite seit dem gemeinsamen Stand geändert hat, bleibt erhalten;
-// haben beide dasselbe Objekt geändert, gilt die eigene (zuletzt getippte) Fassung.
-function mergeScreen(base, local, remote) {
-  const out = { ...remote };
-  for (const k of new Set([...Object.keys(local), ...Object.keys(remote)])) {
-    if (k === 'widgets') continue;
-    if (JSON.stringify(local[k]) !== JSON.stringify(base[k])) out[k] = local[k];
-  }
-  const bw = new Map((base.widgets || []).map(w => [w.id, JSON.stringify(w)]));
-  const lw = new Map((local.widgets || []).map(w => [w.id, w]));
-  const res = [];
-  for (const r of remote.widgets || []) {
-    const l = lw.get(r.id), b = bw.get(r.id);
-    if (!l) { if (b === undefined || JSON.stringify(r) !== b) res.push(r); continue; }   // hier gelöscht → bleibt weg, außer drüben geändert
-    res.push(b !== undefined && JSON.stringify(l) === b ? r : l);
-  }
-  const have = new Set(res.map(w => w.id));
-  for (const l of local.widgets || []) if (!have.has(l.id) && !bw.has(l.id)) res.push(l);   // hier neu angelegt
-  out.widgets = res; return out;
+// ---------- Gemeinsamer Stand (seit 2.34.0) ----------
+// baseState = der zuletzt mit dem Konto abgeglichene Stand. Er bleibt (verschlüsselt mit dem Kontoschlüssel, in IndexedDB)
+// auch über ein Neuladen erhalten – vorher lag er nur im Arbeitsspeicher, nach dem Neuladen kam deshalb der Konflikt-Dialog.
+let baseState = null, baseV = 0, baseT = 0;
+function setBase(data) {
+  try { baseState = store.normalize(structuredClone(data)); baseV = meta.version || 0; } catch { baseState = null; }
+  saveBaseSoon();
 }
-// Unterscheiden sich beide Stände nur im Bildschirm, wird zusammengeführt statt nachgefragt
-function tryMerge(remoteData, version) {
-  if (!baseScreen) return null;
+function saveBaseSoon() { clearTimeout(baseT); baseT = setTimeout(saveBase, 1000); }
+async function saveBase() {
+  if (!baseState || !encKey) return;
+  try { const p = await encrypt(baseState); await idb('readwrite', s => s.put({ v: baseV, ...p }, 'base')); } catch {}
+}
+async function loadBase() {
+  try { const row = await idb('readonly', s => s.get('base')); if (row?.iv && row.v === (meta.version || 0)) { baseState = await decrypt(row); baseV = row.v; } } catch { baseState = null; }
+}
+// Ohne Auswahl je Gerät und ohne Bildschirm – für den Vergleich, wenn (noch) kein gemeinsamer Stand bekannt ist
+function core(data) {
+  const n = store.normalize(structuredClone(data));
+  for (const p of DEVICE_PATHS) { const k = p.split('.'); let o = n; for (const x of k.slice(0, -1)) o = o?.[x]; if (o) delete o[k[k.length - 1]]; }
+  delete n.screen;
+  return JSON.stringify(n);
+}
+// Stand aus dem Konto mit dem eigenen zusammenführen. null = echter Konflikt (dasselbe auf beiden Seiten anders geändert).
+function mergeRemote(remoteData, version) {
   try {
-    const local = store.get();
+    const local = structuredClone(store.get());
     const rn = store.normalize(structuredClone(remoteData));
-    if (fingerprint({ ...rn, screen: null }) !== fingerprint({ ...local, screen: null })) return null;
-    const base = JSON.parse(baseScreen);
     // Stand aus dem Konto älter als der zuletzt über den Funkkanal erhaltene Bildschirm: dessen Bildschirm zählt nicht
-    const rs = fastBase !== null && version <= fastBase ? base : rn.screen;
-    return { ...rn, screen: mergeScreen(base, structuredClone(local.screen), rs) };
+    if (fastBase !== null && version <= fastBase && baseState) rn.screen = structuredClone(baseState.screen);
+    let data;
+    if (baseState) {
+      const r = merge3(baseState, local, rn);
+      if (r.conflicts.length) return null;
+      data = r.data;
+    } else {
+      // Kein gemeinsamer Stand bekannt (z. B. erster Abgleich nach dem Update): nur zusammenführen, wenn sich die
+      // Stände höchstens im Bildschirm und in der Auswahl unterscheiden – dann gilt dieses Gerät
+      if (core(local) !== core(rn)) return null;
+      data = local;
+    }
+    keepCalm(data.screen, local.screen, rn.screen);
+    return { data, remote: rn };
   } catch { return null; }
 }
 
@@ -344,10 +363,12 @@ async function pull() {
 }
 async function push() {
   if (store.outdated()) throw new Error('Diese App-Fassung ist veraltet. Bitte neu laden („Neue Version“).');
-  const payload = await encrypt(store.get());
+  const snap = structuredClone(store.get());   // genau dieser Stand geht ins Konto
+  const payload = await encrypt(snap);
   const v = await call('/rest/v1/rpc/save_vault', { method: 'POST', body: { p_ciphertext: payload.ciphertext, p_iv: payload.iv, p_expected: meta.version || 0 } });
-  baseScreen = screenJson(store.get());
-  meta.version = v; meta.base = localPrint(); meta.lastSyncAt = new Date().toISOString(); meta.dirty = false; dirty = false; saveMeta();
+  meta.version = v; meta.base = fingerprint(snap); meta.lastSyncAt = new Date().toISOString(); setBase(snap);
+  // Während des Sendens weiter getippt? Dann bleibt der Stand „geändert“ und geht beim nächsten Abgleich mit
+  dirty = localPrint() !== meta.base; meta.dirty = dirty; saveMeta();
   rtPing(v);
 }
 function apply(data, version) {
@@ -355,11 +376,13 @@ function apply(data, version) {
   // Schon ein neuerer Bildschirm über den Funkkanal da? Dann den Bildschirm behalten, den Rest übernehmen
   const keep = fastBase !== null && version <= fastBase;
   if (!keep) fastBase = null;
-  const print = keep ? fingerprint(data) : null;
+  const cur = structuredClone(store.get().screen);
+  const screen = keep ? cur : data?.screen ? keepCalm(structuredClone(data.screen), cur) : data?.screen;   // Ruhe-Welt-Zähler: der neueste gilt
   applying = true;
-  try { store.replaceState({ ...data, welcomed: true, ...(keep ? { screen: store.get().screen } : {}) }); } finally { applying = false; }
-  if (!keep) { baseScreen = JSON.stringify(store.get().screen); fastSent = baseScreen; }
-  meta.version = version; meta.base = keep ? print : localPrint(); meta.lastSyncAt = new Date().toISOString(); meta.dirty = false; dirty = false; saveMeta();
+  try { store.replaceState({ ...data, welcomed: true, screen }); } finally { applying = false; }
+  if (!keep) fastSent = JSON.stringify(store.get().screen);
+  meta.version = version; meta.base = fingerprint(data); meta.lastSyncAt = new Date().toISOString(); meta.dirty = false; dirty = false; saveMeta();
+  setBase(keep ? { ...data, screen: cur } : data);
 }
 
 // Kommt während eines Abgleichs eine Meldung oder Änderung, läuft danach gleich noch einer (seit 2.32.0) – nichts geht verloren
@@ -379,14 +402,14 @@ export async function syncNow() {
       if (dirty) {
         // Beide Seiten gleich (z. B. dieselbe Änderung schon im Konto): kein Konflikt, nur den Stand des Kontos merken
         const remote = fingerprint(data);
-        if (remote && remote === localPrint()) { meta.version = row.version; meta.base = remote; meta.dirty = false; dirty = false; meta.lastSyncAt = new Date().toISOString(); saveMeta(); baseScreen = screenJson(data); }
+        if (remote && remote === localPrint()) { meta.version = row.version; meta.base = remote; meta.dirty = false; dirty = false; meta.lastSyncAt = new Date().toISOString(); saveMeta(); setBase(data); }
         else {
-          const merged = tryMerge(data, row.version);
-          if (!merged) { busy = false; return resolveConflict(data, row.version); }
-          // Nur der Bildschirm wich ab: zusammenführen, übernehmen und den gemeinsamen Stand gleich speichern
-          applying = true; try { store.replaceState({ ...merged, welcomed: true }); } finally { applying = false; }
-          meta.version = row.version; baseScreen = screenJson(data);
-          if (fingerprint(merged) === remote) { meta.base = remote; dirty = false; meta.dirty = false; saveMeta(); }
+          const m = mergeRemote(data, row.version);
+          if (!m) { busy = false; return resolveConflict(data, row.version); }
+          // Zusammenführen (seit 2.34.0 je Feld und je Eintrag), übernehmen und den gemeinsamen Stand gleich speichern
+          applying = true; try { store.replaceState({ ...m.data, welcomed: true }); } finally { applying = false; }
+          meta.version = row.version; setBase(m.remote);
+          if (localPrint() === remote) { meta.base = remote; dirty = false; meta.dirty = false; saveMeta(); }
           else {
             dirty = true; meta.dirty = true; saveMeta();
             try { await push(); } catch (e) { if (/version_conflict/.test(e.message)) { busy = false; dirty = true; return syncNow(); } throw e; }
@@ -454,7 +477,8 @@ export async function logout({ wipe }) {
   if (dirty && loggedIn()) { try { await syncNow(); } catch {} }
   try { await call('/auth/v1/logout', { method: 'POST' }); } catch {}
   session = null; encKey = null; imgKey = null;
-  await idb('readwrite', s => { s.delete('key'); return s.delete('imgkey'); }).catch(() => {});
+  await idb('readwrite', s => { s.delete('key'); s.delete('base'); return s.delete('imgkey'); }).catch(() => {});
+  baseState = null; clearTimeout(baseT);
   for (const k of Object.keys(meta)) delete meta[k]; saveMeta(); dirty = false;
   if (wipe) { applying = true; try { store.replaceState(store.freshState()); } finally { applying = false; } }
   set('off');
