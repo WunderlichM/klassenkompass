@@ -322,17 +322,34 @@ function quietKalimba(v) {
   kalimba(c, out, 220, t + 0.68, v * 0.35, 2.4);   // weicher Bass unter dem letzten Ton
   hold(3.6 + TAIL);
 }
-// „Psst“: gehauchtes Rauschen mit wanderndem Klangfilter (wie ein echtes Pssst), am Ende ein leises „t“
+// „Psst“ (seit 2.31.7 neu): wie geflüstert – „P“ als kurzer, weicher Luftstoß, dann ein helles „sss“ (Zischlaut: Energie
+// vor allem zwischen 4 und 10 kHz, mit leicht unruhigem Atem), eine winzige Pause und ein knackiges „t“. Reines weißes
+// Rauschen ohne tiefe Anteile; nur ein Hauch Raumhall.
+let wBuf = null;
+function white(c) {
+  if (!wBuf) { wBuf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = wBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const s = c.createBufferSource(); s.buffer = wBuf; s.loop = true; s.loopStart = Math.random(); return s;
+}
+// Rauschen durch eine Filterkette (Hochpass, Betonung, Tiefpass) mit eigener Lautstärkekurve
+function hiss(c, out, t, shape, { hp = 3800, peak = 6800, gain = 9, q = 0.9, lp = 11000, drift = 0 } = {}) {
+  const s = white(c), h1 = c.createBiquadFilter(), h2 = c.createBiquadFilter(), pk = c.createBiquadFilter(), l = c.createBiquadFilter(), g = c.createGain();
+  h1.type = h2.type = 'highpass'; h1.frequency.value = h2.frequency.value = hp; h1.Q.value = h2.Q.value = 0.7;
+  pk.type = 'peaking'; pk.frequency.setValueAtTime(peak, t); if (drift) pk.frequency.linearRampToValueAtTime(peak + drift, t + shape.at(-1)[0]); pk.Q.value = q; pk.gain.value = gain;
+  l.type = 'lowpass'; l.frequency.value = lp; l.Q.value = 0.5;
+  g.gain.setValueAtTime(0, t); for (const [dt, v] of shape) g.gain.linearRampToValueAtTime(v, t + dt);
+  s.connect(h1).connect(h2).connect(pk).connect(l).connect(g).connect(out); s.start(t); s.stop(t + shape.at(-1)[0] + 0.05);
+  return g;
+}
 function quietPsst(v) {
-  const c = ac(); if (!c || v <= 0) return; const t = c.currentTime + 0.02, out = bus(c, 0.18);
-  for (const [freq, q, amp] of [[4600, 1.3, 1], [2500, 2.2, 0.35], [7200, 1.6, 0.3]]) {
-    const s = noiseSrc(c), f = c.createBiquadFilter(), g = c.createGain(); f.type = 'bandpass'; f.Q.value = q;
-    f.frequency.setValueAtTime(freq * 1.12, t); f.frequency.exponentialRampToValueAtTime(freq * 0.86, t + 1.15);
-    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * amp * 1.6, t + 0.22); g.gain.setValueAtTime(v * amp * 1.6, t + 0.75); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.15);
-    s.connect(f).connect(g).connect(out); s.start(t); s.stop(t + 1.2);
-  }
-  noiseBurst(c, out, t + 1.18, 0.035, v * 0.9, 5200, 0.8, 'highpass');
-  hold(1.8 + TAIL);
+  const c = ac(); if (!c || v <= 0) return; const t = c.currentTime + 0.03, out = bus(c, 0.08), a = v * 0.38;
+  // „P“: weicher Luftstoß, eher mittig
+  hiss(c, out, t, [[0.004, a * 0.55], [0.03, a * 0.12], [0.05, 0]], { hp: 700, peak: 1600, gain: 4, q: 0.7, lp: 5000 });
+  // „sss“: hell, mit kleinem Anschwellen und leicht schwankendem Atem
+  const s0 = t + 0.045, sss = hiss(c, out, s0, [[0.07, a * 0.75], [0.25, a * 0.95], [0.5, a * 0.85], [0.6, a * 0.5], [0.66, 0]], { drift: -500 });
+  const wob = c.createOscillator(), wg = c.createGain(); wob.frequency.value = 5.3; wg.gain.value = a * 0.08; wob.connect(wg).connect(sss.gain); wob.start(s0); wob.stop(s0 + 0.7);
+  // kurze Pause, dann „t“: knackiger Verschluss-Löser
+  hiss(c, out, s0 + 0.74, [[0.002, a * 0.9], [0.018, a * 0.25], [0.045, 0]], { hp: 2500, peak: 5200, gain: 6, q: 1.1, lp: 12000 });
+  hold(1.4 + TAIL);
 }
 // Sonar: klarer Ping mit Echos, die leiser und dumpfer werden – ruhig, aber unüberhörbar
 function quietSonar(v) {

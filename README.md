@@ -2,6 +2,10 @@
 
 Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung und Teams), **Turniere** (mit Einzelranglisten), **Hallenpläne**, ein **Kartenquiz** und ein **Unterrichtsbildschirm** mit Timern, Stoppuhren, Intervalltimer, QR-Codes, Hallenplänen und – seit 2.5.0 – Zufallsauswahl (seit 2.28.0 Person, Gruppe oder Zahl), Arbeitsform, Auftragskarte, Stundenablauf, Ruhezeichen, Diensten, Hilfe-Warteliste, Anzeigetafel, Stationen und Tafel – sowie seit 2.13.0 eine **Delay-Cam** (Kamerabild mit Verzögerung).
 
+## Neu in 2.31.7
+
+- **„Psst“ natürlicher (`js/sound.js`):** Neu aufgebaut wie ein geflüstertes „Psst“: „P“ als kurzer, weicher Luftstoß, dann ein helles „sss“ aus reinem weißem Rauschen (Hochpass, Betonung um 6,8 kHz, leicht abwärts wandernd, mit unruhigem Atem), eine kurze Pause und ein knackiges „t“. Keine tiefen Rauschanteile mehr (die klangen nach Wind), kaum Hall, Lautstärke so, dass nichts übersteuert.
+
 ## Neu in 2.31.6
 
 - **Eigene Leise-Töne (`js/sound.js`, `js/widgets.js`):** Vier neue, klanglich aufwendige Töne für „zu laut“ – anders als Timer-Ende und Ruhezeichen: **Leiser bitte (Kalimba)** (vier Kalimba-Töne abwärts A5–E5–C5–A4, leiser werdend, mit weichem Bass), **Psst** (gehauchtes Rauschen mit wanderndem Klangfilter und leisem „t“), **Sonar mit Echo** (klarer Ping, dumpfer werdende Echos) und **Weltraum-Schimmer** (zwei verstimmte Klänge gleiten abwärts, darüber Glitzer). Mit Obertönen, weichen Hüllkurven und künstlichem Raumhall (Faltung). Standard ist jetzt „Leiser bitte (Kalimba)“ – in der Ruhe-Welt auch für bestehende Objekte, solange dort nicht bewusst ein anderer Ton gewählt wurde (`toneChosen`); bei neuen Lautstärke-Ampeln und Arbeitsformen mit Mikrofon ebenfalls. Die Töne stehen in allen Tonauswahlen zur Verfügung.
