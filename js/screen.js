@@ -1,4 +1,5 @@
 // Bereich Bildschirm: frei anordnbare Timer, Stoppuhren, Intervalltimer und QR-Codes
+import { clockNow } from './clock.js';
 import * as store from './store.js';
 import { SCREEN_H, SCREEN_W, SCREEN_W_WIDE } from './store.js';
 import { uid } from './engine.js';
@@ -43,7 +44,8 @@ const alarms = new Map(); // eingeplante Endtöne je Timer: Schlüssel id:endsAt
 const lastPhase = new Map(), lastCount = new Map();
 
 const scr = () => store.get().screen;
-// Fernbedienung (seit 2.30.0): kompakte Ansicht fürs Handy – nur Name, Anzeige und Knöpfe je Objekt, ohne große Bilder.
+// Kompakte Ansicht (seit 2.30.0, Knopf „Kompakt“ seit 2.30.1): fürs Handy – nur Name, Anzeige und Knöpfe je Objekt, ohne große Bilder.
+// Der Abgleich mit dem Beamer hängt nicht davon ab; er läuft immer, solange der Bildschirm offen ist.
 // Gilt nur für dieses Gerät. Änderungen gehen über das Konto in etwa 1–3 s an den Bildschirm am Beamer (account.watchRemote).
 const REMOTE_KEY = 'klassenkompass.remoteView';
 let remoteView = (() => { try { return localStorage.getItem(REMOTE_KEY) === '1'; } catch { return false; } })();
@@ -81,13 +83,13 @@ function draw() {
   if (!root) return;
   const s = scr(), presenting = document.body.classList.contains('presenting');
   const shell = shellHtml(s, presenting), stage = root.querySelector('#stage');
-  if (shell === shellKey && stage) { patchStage(stage, s); fit(); updateLive(Date.now(), false); return; }
+  if (shell === shellKey && stage) { patchStage(stage, s); fit(); updateLive(clockNow(), false); return; }
   shellKey = shell; wHtml.clear();
   root.innerHTML = shell.replace('<!--stage-->', s.widgets.map(w => { const h = widgetHtml(w); wHtml.set(w.id, h); return h; }).join('') + (s.widgets.length ? '' : EMPTY));
   root.querySelector('#stage').style.width = W() + 'px';
   fit();
   root.querySelectorAll('.hall-mini').forEach(hall.hydrateSvg);
-  updateLive(Date.now(), false);
+  updateLive(clockNow(), false);
 }
 function patchStage(stage, s) {
   stage.style.width = W() + 'px';
@@ -112,11 +114,11 @@ function patchStage(stage, s) {
 function shellHtml(s, presenting) {
   return `
   <section class="page screen bg-${s.background} ${remoteView ? 'remote' : ''}">
-    ${remoteView ? `<p class="remote-note">${account.status().state === 'off' ? 'Für die Fernbedienung auf Handy und Beamer-PC mit demselben Konto anmelden (Zahnrad oben rechts).' : 'Fernbedienung: Was du hier tippst, erscheint nach 1–3 s auf dem Bildschirm am Beamer (dort den Bildschirm offen lassen).'}</p>` : ''}
+    ${remoteView ? `<p class="remote-note">${account.status().state === 'off' ? 'Kompakte Ansicht. Damit das Handy den Bildschirm am Beamer steuert, auf beiden Geräten mit demselben Konto anmelden (Zahnrad oben rechts).' : 'Kompakte Ansicht – was du hier tippst, erscheint nach 1–3 s am Beamer. Das gilt immer, auch in der normalen Ansicht.'}</p>` : ''}
     <div class="page-head no-present">
       <div><p class="eyebrow">Bildschirm · Gemeinsam im Blick</p><h1>Unterrichtsbildschirm<span class="dot">.</span></h1></div>
       <div class="tools">
-        <button class="btn ${remoteView ? 'primary' : 'ghost'} sm remote-btn" data-act="remote" title="Kompakte Ansicht zum Steuern vom Handy aus">${icon('hand', 16)} Fernbedienung</button>
+        <button class="btn ${remoteView ? 'primary' : 'ghost'} sm remote-btn" data-act="remote" aria-pressed="${remoteView}" title="Kompakte Ansicht: jedes Objekt klein mit seinen Knöpfen – praktisch, um vom Handy aus zu steuern. Der Abgleich mit dem Beamer läuft immer, auch ohne diese Ansicht.">${icon('hand', 16)} Kompakt</button>
         <button class="btn ghost sm" data-act="help">${icon('help', 16)} Hilfe</button>
         <button class="btn ghost sm" data-act="mute" title="Signaltöne ein/aus">${icon(muted ? 'mute' : 'volume', 16)} ${muted ? 'Töne aus' : 'Töne an'}</button>
         <button class="btn ghost" data-act="present">${icon(presenting ? 'shrink' : 'expand', 16)} ${presenting ? 'Ansicht verkleinern' : 'Große Ansicht'}</button>
@@ -415,7 +417,7 @@ export function ivState(w, now) {
 }
 
 function tick() {
-  const now = Date.now();
+  const now = clockNow();
   updateLive(now, true);
   syncAlarms(now);
   keepAwake(anyRunning(now));
@@ -430,13 +432,13 @@ function anyRunning(now) {
     : w.type === 'stopwatch' ? w.startedAt !== null : extra.wantsFrame(w));
 }
 // Läuft gerade etwas? (für die automatische App-Sperre)
-export const busy = () => anyRunning(Date.now());
+export const busy = () => anyRunning(clockNow());
 function keepAwake(want) {
   if (!('wakeLock' in navigator)) return;
   const held = wakeLock && !wakeLock.released;
-  if (want && !held && !wakePending && Date.now() >= wakeRetryAt && document.visibilityState === 'visible') {
+  if (want && !held && !wakePending && clockNow() >= wakeRetryAt && document.visibilityState === 'visible') {
     wakePending = true;
-    navigator.wakeLock.request('screen').then(l => { wakeLock = l; }).catch(() => { wakeRetryAt = Date.now() + 15000; }).finally(() => { wakePending = false; });
+    navigator.wakeLock.request('screen').then(l => { wakeLock = l; }).catch(() => { wakeRetryAt = clockNow() + 15000; }).finally(() => { wakePending = false; });
   } else if (!want && held) { wakeLock.release().catch(() => {}); wakeLock = null; }
 }
 
@@ -540,7 +542,7 @@ async function onClick(e) {
   const wEl = e.target.closest('[data-wid]');
   if (wEl && selected !== wEl.dataset.wid) { selected = wEl.dataset.wid; root.querySelectorAll('.widget.selected').forEach(x => x.classList.remove('selected')); wEl.classList.add('selected'); }
   if (!b) return;
-  const act = b.dataset.act, id = wEl?.dataset.wid, w = id ? wid(id) : null, now = Date.now();
+  const act = b.dataset.act, id = wEl?.dataset.wid, w = id ? wid(id) : null, now = clockNow();
   if (extra.click(act, w, b)) return;
   switch (act) {
     case 'layouts': layoutsDialog(); break;
@@ -602,7 +604,7 @@ document.addEventListener('submit', e => {
     patch(f.dataset.qr, x => { x.content = v.slice(0, 2000); });
   } else if (f.dataset?.record) {
     e.preventDefault();
-    const id = f.dataset.record, w = wid(id), now = Date.now();
+    const id = f.dataset.record, w = wid(id), now = clockNow();
     if (!w || w.startedAt === null) return;
     if (w.results.length >= MAX_RESULTS) return toast(`Höchstens ${MAX_RESULTS} Messungen pro Stoppuhr.`);
     const name = String(new FormData(f).get('name') || '').trim().split(/\s+/)[0]?.slice(0, 40) || `Person ${w.results.length + 1}`;
@@ -769,7 +771,7 @@ function helpDialog() {
       <li><b>Größe:</b> Die Ecke unten rechts ziehen oder im Zahnrad Breite und Höhe eingeben.</li>
       <li><b>Timer:</b> Am Zahnrad Titel, Dauer, Darstellung (Digital, Kreis, Ei) und den Endton einstellen: Klangschale (Standard), Glockenspiel, Windspiel, Gong, Wecker oder Pfiff – mit Probehören, Lautstärke, Wiederholungen und leisem Vorwarnton. Beim Ei-Timer schlüpft am Ende jedes Mal ein anderes Tier – echte und erfundene. Laufende Timer behalten ihre Endzeit auch nach dem Neuladen.</li>
       <li><b>Tier-Sammelalbum:</b> Beim Ei-Timer kommt jedes geschlüpfte Tier ins Album der gerade gewählten Lerngruppe – unter dem Ei steht „Album 5/30“; ein Klick zeigt alle gefundenen Tiere. Schafft die Klasse alle 30?</li>
-      <li><b>Handy als Fernbedienung:</b> Auf Handy und Beamer-PC mit demselben Konto anmelden und auf beiden den Bildschirm öffnen. Auf dem Handy „Fernbedienung“ tippen: Es zeigt jedes Objekt kompakt mit seinen Knöpfen. Was du dort tippst (Timer starten, ziehen, Arbeitsform, Glücksrad …), erscheint nach etwa 1–3 Sekunden am Beamer – Ziehen und Drehen laufen dort mit Animation.</li>
+      <li><b>Handy als Fernbedienung:</b> Auf Handy und Beamer-PC mit demselben Konto anmelden und auf beiden den Bildschirm öffnen. Was du am Handy tippst (Timer starten, ziehen, Arbeitsform, Glücksrad …), erscheint nach etwa 1–3 Sekunden am Beamer – Ziehen und Drehen laufen dort mit Animation. „<b>Kompakt</b>“ zeigt am Handy jedes Objekt klein mit seinen Knöpfen; nötig ist das nicht, es ist nur übersichtlicher. Alle Geräte rechnen mit derselben Uhr, Timer zeigen also überall dieselbe Zeit.</li>
       <li><b>Mehrpersonen-Stoppuhr:</b> Uhr starten, optional Vorname oder Startnummer eintragen und „Zeit speichern“ drücken. Die Uhr läuft weiter. Die Zeiten gibt es auch als Tabelle (CSV).</li>
       <li><b>Glücksrad:</b> Ein Klick bzw. Tippen aufs Rad dreht es. Im Zahnrad wählst du, wofür das Rad gilt – Bewegung, Retrospektive, Meckerrunde, Honigdusche, Zahlen 1–8, deine Lerngruppe oder eigene Felder – und kannst die Felder ändern oder einfügen (eine Zeile je Feld). Auf Wunsch werden gezogene Felder herausgenommen, bis alle dran waren.</li>
       <li><b>Zufallsauswahl:</b> Oben wählen, was gezogen wird: <b>Person</b> (ein Kind einer Lerngruppe oder ein Tier des Kartenquiz), <b>Gruppe</b> (Gruppen bzw. Teams aus dem Bereich Gruppen, mit den Kindern darunter), <b>Rollen</b> (jede Gruppe bekommt per Los Zeitwächter, Schreiber, Sprecher, Materialchef – Rollen am Zahnrad frei einstellbar; niemand bekommt dieselbe Rolle wie beim letzten Mal) oder <b>Zahl</b> (von … bis). Vor dem Ergebnis wird kurz gemischt. <b>Faire Auswahl:</b> Wer über mehrere Stunden seltener dran war, kommt eher dran. Unter „Zuletzt“ stehen die letzten Ziehungen; das × legt jemanden zurück in den Topf. Kinder, die im Bereich Gruppen als „fehlt heute“ markiert sind, werden übersprungen.</li>

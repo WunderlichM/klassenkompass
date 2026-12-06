@@ -2,6 +2,11 @@
 
 Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung und Teams), **Turniere** (mit Einzelranglisten), **Hallenpläne**, ein **Kartenquiz** und ein **Unterrichtsbildschirm** mit Timern, Stoppuhren, Intervalltimer, QR-Codes, Hallenplänen und – seit 2.5.0 – Zufallsauswahl (seit 2.28.0 Person, Gruppe oder Zahl), Arbeitsform, Auftragskarte, Stundenablauf, Ruhezeichen, Diensten, Hilfe-Warteliste, Anzeigetafel, Stationen und Tafel – sowie seit 2.13.0 eine **Delay-Cam** (Kamerabild mit Verzögerung).
 
+## Neu in 2.30.1
+
+- **Timer zeigen auf allen Geräten dieselbe Zeit (`js/clock.js`, `js/screen.js`, `js/widgets.js`, `js/app.js`):** Timer, Stundenablauf, Stationen, Glücksrad und Zufallsauswahl speichern feste Zeitpunkte; jedes Gerät rechnete sie bisher mit seiner eigenen Uhr um. Geht eine Uhr vor (gemessen: ein PC 5,5 s), zeigte das Gerät entsprechend weniger an. Jetzt misst jedes Gerät beim Start die Abweichung seiner Uhr zur Uhr des Webservers (Kopfzeile „Date“ einer Anfrage an die eigene Seite, mehrere Messungen, Genauigkeit etwa eine Anfragedauer) und rechnet ab dann mit der korrigierten Zeit (`clockNow()`); alle 30 Minuten wird nachgemessen, die letzte Messung bleibt bis zu 12 Stunden gespeichert (`klassenkompass.clock`). Der Supabase-Server gibt seine Uhrzeit nicht an den Browser heraus, deshalb die eigene Seite als Zeitquelle.
+- **Knopf „Kompakt“ statt „Fernbedienung“ (`js/screen.js`):** Der Abgleich mit dem Beamer läuft immer, solange der Bildschirm offen ist; der Knopf schaltet nur die kompakte Ansicht am Handy. Der alte Name ließ vermuten, er sei für das Steuern nötig.
+
 ## Neu in 2.30.0
 
 **Neuer Datenstand 16** (Tier-Sammelalbum): Ältere Fassungen speichern danach nichts mehr ins Konto, bis sie aktualisiert sind.

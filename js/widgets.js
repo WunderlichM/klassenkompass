@@ -2,6 +2,7 @@
 // auch als eigenes Objekt „Lautstärke-Ampel“, Mikrofon wahlweise auf dem Handy),
 // Auftragskarte, Stundenablauf, Ruhezeichen, Dienste, Hilfe-Warteliste, Anzeigetafel, Stationen und Tafel.
 // js/screen.js bindet sie ein: Rahmen, Ziehen, Größe und Speichern liegen dort, Inhalt und Bedienung hier.
+import { clockNow } from './clock.js';
 import * as store from './store.js';
 import { uid, shuffle } from './engine.js';
 import { esc, icon, dialog, toast, palStyle } from './ui.js';
@@ -83,7 +84,7 @@ const seenStart = new Map();
 function eff(id, r) {
   if (!r || !Number.isFinite(Number(r.start))) return r;
   const k = id + ':' + r.start;
-  if (!seenStart.has(k)) { const age = Date.now() - r.start; seenStart.set(k, age > 700 && age < 12000 ? Date.now() : r.start); if (seenStart.size > 200) seenStart.delete(seenStart.keys().next().value); }
+  if (!seenStart.has(k)) { const age = clockNow() - r.start; seenStart.set(k, age > 700 && age < 12000 ? clockNow() : r.start); if (seenStart.size > 200) seenStart.delete(seenStart.keys().next().value); }
   const st = seenStart.get(k); return st === r.start ? r : { ...r, start: st };
 }
 const spinOf = w => eff(w.id + 's', w.spin), rollOf = w => eff(w.id + 'r', w.roll);
@@ -125,7 +126,7 @@ function wheelSvg(w, items, won) {
   return `<svg class="wh-svg" viewBox="-104 -112 208 216" role="img" aria-label="Glücksrad – zum Drehen anklicken" data-act="x-wheel-spin">
     <defs><radialGradient id="wh-shade"><stop offset="0.55" stop-color="#fff" stop-opacity="0.18"/><stop offset="0.8" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.2"/></radialGradient><linearGradient id="wh-sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ea5a2c"/><stop offset=".5" stop-color="#f68a34"/><stop offset="1" stop-color="#fcc048"/></linearGradient></defs>
     <circle r="102" class="wh-rim"/>${bulbs}
-    <g class="wh-rot" data-live="wheel" transform="rotate(${wheelAngle(w, Date.now()).toFixed(2)})"><circle r="${R}" fill="#fff"/>${segs}
+    <g class="wh-rot" data-live="wheel" transform="rotate(${wheelAngle(w, clockNow()).toFixed(2)})"><circle r="${R}" fill="#fff"/>${segs}
       ${n > 1 ? items.map((_, i) => { const [x, y] = pt(i * step, R); return `<line x1="0" y1="0" x2="${x}" y2="${y}" class="wh-sep"/>`; }).join('') : ''}
       <circle r="${R}" class="wh-shine"/></g>
     <circle r="92.5" class="wh-edge"/>
@@ -369,7 +370,7 @@ function wantRemote(now) {
   remote.pl ||= micsync.player();
   if (remote.poll) return;
   remote.poll = setInterval(async () => {
-    if (Date.now() - remote.want > 3000) { clearInterval(remote.poll); remote.poll = 0; return; }
+    if (clockNow() - remote.want > 3000) { clearInterval(remote.poll); remote.poll = 0; return; }
     if (remote.pollBusy || !account.loggedIn() || document.visibilityState !== 'visible') return;
     remote.pollBusy = true;
     try { const d = await account.micGet(); if (d) remote.pl.add(d, performance.now()); remote.err = ''; }
@@ -515,7 +516,7 @@ const emptyBtn = (text, label) => `<div class="hall-pick"><p class="muted small-
 export function html(w, { ctrl }) {
   switch (w.type) {
     case 'wheel': {
-      const items = wheelShown(w), now = Date.now();
+      const items = wheelShown(w), now = clockNow();
       if (!items.length) return [emptyBtn(w.preset === 'gruppe' ? 'In dieser Lerngruppe ist heute niemand da.' : 'Trage die Felder des Glücksrads ein – eine Zeile je Feld.', 'Felder eintragen'), 'wheel'];
       const done = wheelDone(w, now), won = w.spin && done ? w.spin.idx : -1;
       const left = w.remove ? wheelPool(w).length : 0;
@@ -525,7 +526,7 @@ export function html(w, { ctrl }) {
         ${w.remove && arr(w.used).length ? `<p class="w-state no-present">${left === wheelAll(w).length ? 'Alle waren dran – es geht von vorn los.' : `noch ${left} von ${wheelAll(w).length} Feldern`} · <button class="link" data-act="x-wheel-reset">alle zurück</button></p>` : ''}`, `wheel ${w.spin && !done ? 'spinning' : ''} ${won >= 0 ? 'won' : ''}`];
     }
     case 'pick': {
-      const what = pickWhat(w), now = Date.now(), rolling = pickRolling(w, now);
+      const what = pickWhat(w), now = clockNow(), rolling = pickRolling(w, now);
       const tabs = `<div class="pk-modes" role="group" aria-label="Was wird gezogen?">${Object.entries(PICK_WHAT).map(([k, [l, ic]]) => `<button class="${k === what ? 'on' : ''}" data-act="x-pick-what" data-what="${k}" aria-pressed="${k === what}">${icon(ic, 15)}<span>${l}</span></button>`).join('')}</div>`;
       if (pickMissing(w)) return [tabs + emptyBtn('Diese Lerngruppe gibt es nicht mehr.', 'Auswahl ändern'), 'pick'];
       const items = pickItems(w), by = new Map(items.map(p => [p.id, p])), cur = arr(w.current).map(id => by.get(id)).filter(Boolean);
@@ -564,7 +565,7 @@ export function html(w, { ctrl }) {
         ${side ? `<div class="tk-side">${mat.length ? `<h4>Material</h4><ul>${mat.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}${help.length ? `<h4>Hilfe</h4><ul>${help.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}</div>` : ''}</div>`, 'task'];
     }
     case 'agenda': {
-      const st = agendaState(w, Date.now());
+      const st = agendaState(w, clockNow());
       if (!st.items.length) return [emptyBtn('Phasen mit Minuten eintragen, z. B. „10 Einstieg“.', 'Ablauf eintragen'), 'agenda'];
       const rows = st.rows.length ? st.rows : st.items.map(i => ({ text: i.text, min: i.min }));
       // seit 2.30.0: je Phase Arbeitsform (farbiges Symbol) und Timer (Uhr), die beim Wechsel automatisch eingestellt werden
@@ -703,7 +704,7 @@ export function live(w, el, q, now, { withSound, muted, st }) {
     });
   }
 }
-export const wantsFrame = w => (w.type === 'pick' && pickRolling(w, Date.now())) || (((w.type === 'mode' && w.mic) || w.type === 'noise') && (mic.state === 'on' || usesPhone(w))) || (w.type === 'wheel' && !wheelDone(w, Date.now()));
+export const wantsFrame = w => (w.type === 'pick' && pickRolling(w, clockNow())) || (((w.type === 'mode' && w.mic) || w.type === 'noise') && (mic.state === 'on' || usesPhone(w))) || (w.type === 'wheel' && !wheelDone(w, clockNow()));
 
 // ======================================================================
 // Bedienung
@@ -728,7 +729,7 @@ export function click(act, w, b) {
   const id = w.id;
   switch (act) {
     case 'x-draw': {
-      const now = Date.now(); if (pickRolling(w, now)) return true;
+      const now = clockNow(); if (pickRolling(w, now)) return true;
       const what = pickWhat(w);
       // Gruppe/Rollen: Einteilung wie im Bereich Gruppen anlegen bzw. an die Anwesenheit anpassen, damit die Kinder auf der Karte stehen
       if (what === 'group' || what === 'roles') { const g = pickGroup(w); if (g) groups.ensureTeams(g); }
@@ -771,7 +772,7 @@ export function click(act, w, b) {
       return true;
     }
     case 'x-wheel-spin': {
-      const now = Date.now(); if (!wheelDone(w, now)) return true;           // dreht schon
+      const now = clockNow(); if (!wheelDone(w, now)) return true;           // dreht schon
       const items = wheelPool(w); if (!items.length) return toast('Das Glücksrad hat noch keine Felder.'), true;
       if (w.remove && arr(w.used).length && items.length === wheelAll(w).length && arr(w.used).length >= items.length) toast('Alle waren dran – es geht von vorn los.');
       const idx = Math.floor(Math.random() * items.length), n = items.length, step = 360 / n;
@@ -793,7 +794,7 @@ export function click(act, w, b) {
     case 'x-mic-off': micStop(); patch(id, () => {}); return true;
     case 'x-send': sendStart().then(() => patch(id, () => {})); return true;
     case 'x-send-off': micStop(); patch(id, () => {}); return true;
-    case 'x-agenda-now': patch(id, x => { x.start = hhmm(new Date()); }); return true;
+    case 'x-agenda-now': patch(id, x => { x.start = hhmm(new Date(clockNow())); }); return true;
     case 'x-signal': play(TONES[w.tone] ? w.tone : 'bowl', (w.volume ?? 90) / 100); return true;
     case 'x-duty': { const p = dutyPlan(w); if (p.total) patch(id, x => { x.offset = (((Number(x.offset) || 0) + Number(b.dataset.d) * Math.max(1, Math.min(p.slots, p.total))) % p.total + p.total) % p.total; }); return true; }
     case 'x-queue-done': patch(id, x => { x.items = arr(x.items).filter(i => i.id !== b.dataset.qid); }); return true;
@@ -858,7 +859,7 @@ function noiseDialog(el) {
   const t = setInterval(() => {
     if (!el.isConnected) return clearInterval(t);
     const phone = src.value === 'phone' && !remote.sending;
-    if (phone) wantRemote(Date.now());
+    if (phone) wantRemote(clockNow());
     const lv = phone ? remoteLevel() : mic.state === 'on' ? micRead() : null;
     bar.style.width = (lv ?? 0).toFixed(0) + '%'; val.value = lv === null ? '–' : Math.round(lv);
   }, 100);
