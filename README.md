@@ -2,6 +2,10 @@
 
 Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung und Teams), **Turniere** (mit Einzelranglisten), **Hallenpläne**, ein **Kartenquiz** und ein **Unterrichtsbildschirm** mit Timern, Stoppuhren, Intervalltimer, QR-Codes, Hallenplänen und – seit 2.5.0 – Zufallsauswahl (seit 2.28.0 Person, Gruppe oder Zahl), Arbeitsform, Auftragskarte, Stundenablauf, Ruhezeichen, Diensten, Hilfe-Warteliste, Anzeigetafel, Stationen und Tafel – sowie seit 2.13.0 eine **Delay-Cam** (Kamerabild mit Verzögerung).
 
+## Neu in 2.31.2
+
+- **Ruhe-Welt mit Signalton (`js/widgets.js`):** Verschwinden die Fische bzw. Aliens wegen Lärm, erklingt einmal ein Ton als Zeichen, wieder leiser zu werden (Standard: Klangschale, 80 %). Er wiederholt sich nicht, solange es laut bleibt – erst wieder, wenn neue Bewohner gekommen und erneut verjagt worden sind. Am Zahnrad: Ton an/aus, Klang (mit Probehören) und Lautstärke; er erklingt auf dem Gerät mit dem Bildschirm, wenn „Töne an“ eingeschaltet ist.
+
 ## Neu in 2.31.1
 
 **Neuer Datenstand 18** (Favoriten): Ältere Fassungen speichern danach nichts mehr ins Konto, bis sie aktualisiert sind.

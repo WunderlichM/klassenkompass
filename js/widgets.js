@@ -48,7 +48,7 @@ export function create(kind) {
     case 'wheel': return { type: 'wheel', preset: 'bewegung', items: WHEEL_PRESETS.bewegung.items.join('\n'), remove: false, sound: true, used: [], spin: null, rot: 0, label: 'Glücksrad – ' + WHEEL_PRESETS.bewegung.name, width: 440, height: 520 };
     case 'mode': return { type: 'mode', mode: 'stille', mic: false, adj: 0, alarm: false, src: 'here', ...ALARM_DEFAULTS, width: 320, height: 330 };
     case 'noise': return { type: 'noise', limit: 60, warn: 10, alarm: true, src: 'here', ...ALARM_DEFAULTS, width: 300, height: 470 };
-    case 'calm': return { type: 'calm', scene: 'ocean', src: 'here', limit: 55, every: 8, max: 14, flee: 'all', delay: 1, width: 560, height: 340 };
+    case 'calm': return { type: 'calm', scene: 'ocean', src: 'here', limit: 55, every: 8, max: 14, flee: 'all', delay: 1, alarm: true, tone: 'bowl', volume: 80, width: 560, height: 340 };
     case 'task': return { type: 'task', must: '', extra: '', material: '', help: '', width: 620, height: 380 };
     case 'agenda': return { type: 'agenda', start: '', items: [{ min: 10, text: 'Einstieg' }, { min: 25, text: 'Arbeitsphase' }, { min: 10, text: 'Aufräumen und Abschluss' }], tone: 'none', width: 380, height: 330 };
     case 'signal': return { type: 'signal', tone: 'bowl', volume: 90, width: 240, height: 250 };
@@ -420,7 +420,7 @@ function calmCreature(w, i, arrive) {
   d.innerHTML = `<div class="cw-in">${calmart.art(sc, kind, i)}</div>`;
   return d;
 }
-function calmTick(w, el, q, now) {
+function calmTick(w, el, q, now, { withSound = false, muted = false } = {}) {
   const life = q('life'); if (!life) return;
   const st = calmState.get(w.id) || { n: 0, seq: 0, last: now, loudSince: 0, fled: 0, scene: w.scene }; calmState.set(w.id, st);
   if (st.scene !== w.scene) { st.n = 0; st.seq = 0; st.scene = w.scene; life.innerHTML = ''; }
@@ -433,6 +433,8 @@ function calmTick(w, el, q, now) {
   } else { st.loudSince = 0; if (st.n < max && now - st.last >= every) { st.n++; st.last = now; } }
   // Figuren an den Stand anpassen: neue kommen herein, beim Lärm fliehen sie
   const alive = [...life.querySelectorAll('.cw-c:not(.flee)')];
+  // Signalton (seit 2.31.2): einmal, wenn die Bewohner wegen Lärm verschwinden – „wieder leiser werden“
+  if (fledNow && withSound && !muted && w.alarm !== false) play(TONES[w.tone] ? w.tone : 'bowl', clamp(Number(w.volume ?? 80), 0, 100) / 100);
   if (fledNow) alive.slice(-fledNow).forEach(c => { c.classList.add('flee'); setTimeout(() => c.remove(), 1100); });
   else if (alive.length < st.n) for (let i = alive.length; i < st.n; i++) life.appendChild(calmCreature(w, i, life.dataset.ready === '1'));
   else if (alive.length > st.n) alive.slice(st.n).forEach(c => c.remove());
@@ -767,7 +769,7 @@ export function live(w, el, q, now, { withSound, muted, st }) {
     }
     return;
   }
-  if (w.type === 'calm') { calmTick(w, el, q, now); return; }
+  if (w.type === 'calm') { calmTick(w, el, q, now, { withSound, muted }); return; }
   if ((w.type === 'mode' && w.mic) || w.type === 'noise') {
     const lv = levelOf(w, now), zone = noiseTick(w, el, lv, now, { withSound, muted });
     const bar = q('level'); if (bar) bar.style.width = (lv ?? 0).toFixed(0) + '%';
@@ -1060,10 +1062,13 @@ export function settings(w, { durField, readDur, toneFields, readTone }) {
         <label class="field">Höchstens<select name="max" class="select">${[6, 8, 10, 12, 14, 16, 20].map(v => `<option value="${v}" ${Number(w.max || 14) === v ? 'selected' : ''}>${v} Bewohner</option>`).join('')}</select></label></div>
       <div class="two"><label class="field">Wird es zu laut<select name="flee" class="select"><option value="all" ${w.flee !== 'some' ? 'selected' : ''}>verschwinden alle</option><option value="some" ${w.flee === 'some' ? 'selected' : ''}>verschwindet die Hälfte</option></select></label>
         <label class="field">nach<select name="delay" class="select">${[0.5, 1, 2, 3, 5].map(v => `<option value="${v}" ${Number(w.delay ?? 1) === v ? 'selected' : ''}>${String(v).replace('.', ',')} s zu laut</option>`).join('')}</select></label></div>
-      <p class="muted small-text">Das Mikrofon wird nur ausgewertet – nichts wird aufgenommen oder gespeichert. Wie viele Bewohner da sind, merkt sich nur das Gerät, auf dem der Bildschirm läuft.</p>`,
+      <fieldset class="nz-set"><legend>Signalton</legend><label class="check"><input type="checkbox" name="alarm" ${w.alarm !== false ? 'checked' : ''}> Ton spielen, wenn sie wegen Lärm verschwinden</label>
+        <div class="two"><label class="field">Ton${toneSelect('tone', TONES[w.tone] ? w.tone : 'bowl')}</label>${volField(Number(w.volume ?? 80))}</div></fieldset>
+      <p class="muted small-text">Das Mikrofon wird nur ausgewertet – nichts wird aufgenommen oder gespeichert. Wie viele Bewohner da sind, merkt sich nur das Gerät, auf dem der Bildschirm läuft. Der Ton erklingt auf diesem Gerät, wenn oben „Töne an“ eingeschaltet ist.</p>`,
       onOpen: noiseDialog,
       apply: (fd, x) => { x.scene = fd.get('scene') === 'space' ? 'space' : 'ocean'; x.src = fd.get('src') === 'phone' ? 'phone' : 'here'; x.limit = clamp(Number(fd.get('limit')) || 55, 10, 95);
-        x.every = clamp(Number(fd.get('every')) || 8, 3, 120); x.max = clamp(Number(fd.get('max')) || 14, 3, 20); x.flee = fd.get('flee') === 'some' ? 'some' : 'all'; x.delay = clamp(Number(fd.get('delay')) || 1, 0.5, 10); } };
+        x.every = clamp(Number(fd.get('every')) || 8, 3, 120); x.max = clamp(Number(fd.get('max')) || 14, 3, 20); x.flee = fd.get('flee') === 'some' ? 'some' : 'all'; x.delay = clamp(Number(fd.get('delay')) || 1, 0.5, 10);
+        x.alarm = fd.get('alarm') === 'on'; x.tone = TONES[fd.get('tone')] ? String(fd.get('tone')) : 'bowl'; x.volume = clamp(Number(fd.get('volume')), 0, 100); } };
     case 'task': return { wide: true, body: `<div class="two">${area('must', 'Pflicht <small class="muted">(eine Zeile je Schritt)</small>', w.must, 6, 'Werkstück anreißen\nSägen\nKanten feilen')}${area('material', 'Material und Werkzeug', w.material, 6, 'Feinsäge\nSchraubzwinge')}</div>
       <div class="two">${area('extra', 'Zusatz <small class="muted">(für Schnelle)</small>', w.extra, 3)}${area('help', 'Hilfe', w.help, 3, 'Hilfeheft Seite 4\nErst Partner fragen')}</div>`,
       apply: (fd, x) => { for (const k of ['must', 'extra', 'material', 'help']) x[k] = lines(fd.get(k), 12, 80).join('\n'); } };
