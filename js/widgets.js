@@ -384,6 +384,8 @@ function wantRemote(now) {
 const remoteLevel = () => remote.pl?.level(performance.now()) ?? null;
 const remoteFresh = () => !!remote.pl?.connected(performance.now());
 const usesPhone = w => w.src === 'phone';
+// Handy-Ansicht (Objekte untereinander) – dort ist dieses Gerät in der Regel das Mikrofon für den Bildschirm am Beamer
+const onPhoneView = () => !!document.querySelector('#stage-wrap.stack');
 // Aktueller Pegel für ein Objekt; null = (noch) kein Wert
 function levelOf(w, now) {
   if (usesPhone(w) && !remote.sending) { wantRemote(now); return remoteLevel(); }
@@ -401,7 +403,7 @@ function micCtrl(w, small) {
     : `<button class="btn ghost sm" data-act="x-send" title="Dieses Gerät misst und schickt die Lautstärke an die anderen Geräte">${icon('mic', 14)} ${small ? 'Hier messen' : 'Dieses Gerät als Mikrofon'}</button>`;
   return mic.state === 'on'
     ? (small ? `<button class="icon-btn xs" data-act="x-mic-off" title="Mikrofon aus" aria-label="Mikrofon aus">${icon('x', 13)}</button>` : `<button class="btn ghost sm" data-act="x-mic-off">${icon('x', 14)} Mikrofon aus</button>`)
-    : `<button class="btn ${small ? 'ghost' : 'primary'} sm" data-act="x-mic">${icon('mic', 14)} ${small ? 'Start' : 'Mikrofon starten'}</button>`;
+    : `<button class="btn ${small ? 'ghost' : 'primary'} sm" data-act="x-mic" ${onPhoneView() && account.loggedIn() ? 'title="Dieses Handy misst – der Bildschirm am Beamer übernimmt die Lautstärke"' : ''}>${icon('mic', 14)} ${onPhoneView() && account.loggedIn() ? 'Hier messen' : small ? 'Start' : 'Mikrofon starten'}</button>`;
 }
 
 // ---------- Ruhe-Welt (seit 2.31.0): Ozean oder Weltall, das sich bei Ruhe nach und nach füllt ----------
@@ -903,7 +905,11 @@ export function click(act, w, b) {
     }
     case 'x-wheel-reset': patch(id, x => { x.used = []; x.spin = null; }); return true;
     case 'x-mode': patch(id, x => { x.mode = b.dataset.mode; }); return true;
-    case 'x-mic': micStart().then(() => patch(id, () => {})); return true;
+    case 'x-mic':
+      // Handy (seit 2.32.2): Wer am Handy das Mikrofon startet, misst für alle Geräte – das Objekt stellt sich dabei von
+      // selbst auf „Handy als Mikrofon“ um, der Bildschirm am Beamer übernimmt die Lautstärke ohne Umstellen am Zahnrad
+      if (onPhoneView() && account.loggedIn()) { if (!usesPhone(w)) patch(id, x => { x.src = 'phone'; }); sendStart().then(() => patch(id, () => {})); return true; }
+      micStart().then(() => patch(id, () => {})); return true;
     case 'x-mic-off': micStop(); patch(id, () => {}); return true;
     case 'x-send': sendStart().then(() => patch(id, () => {})); return true;
     case 'x-send-off': micStop(); patch(id, () => {}); return true;
