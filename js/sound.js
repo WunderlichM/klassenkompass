@@ -71,6 +71,11 @@ export const TONES = {
   bowl: { name: 'Klangschale', play: v => { scheduleEnd(0, { tone: 'bowl', volume: Math.min(1, v * 2), repeats: 1 }); } },
   chimes: { name: 'Glockenspiel', play: v => { scheduleEnd(0, { tone: 'chimes', volume: Math.min(1, v * 2), repeats: 1 }); } },
   whistle: { name: 'Pfiff', play: v => { scheduleEnd(0, { tone: 'whistle', volume: Math.min(1, v * 2), repeats: 1 }); } },
+  // Leise-Signale (seit 2.31.6): eigene Klänge für „zu laut“ – anders als Timer-Ende und Ruhezeichen
+  quiet: { name: 'Leiser bitte (Kalimba)', play: v => quietKalimba(v) },
+  psst: { name: 'Psst', play: v => quietPsst(v) },
+  sonar: { name: 'Sonar mit Echo', play: v => quietSonar(v) },
+  space: { name: 'Weltraum-Schimmer', play: v => quietSpace(v) },
 };
 export const DEFAULT_INTERVAL_TONES = { start: 'start', pause: 'pause', roundPause: 'gong', finish: 'success', countdown: 'tick' };
 export const INTERVAL_TONE_LABELS = { start: 'Trainingsbeginn', pause: 'Satzpause', roundPause: 'Rundenpause', finish: 'Trainingsende', countdown: 'Countdown (3, 2, 1)' };
@@ -271,4 +276,86 @@ export function quizMusic(want) {
   if (on === !!musicTimer) return;
   if (on) { const c = ac(); if (!c) return; musicNext = c.currentTime + 0.12; musicStep = 0; musicTimer = setInterval(musicTick, 110); musicTick(); }
   else { clearInterval(musicTimer); musicTimer = 0; }
+}
+
+// ---------- Leise-Signale (seit 2.31.6) ----------
+// Klanglich aufwendiger als die einfachen Töne: Anschlag mit Obertönen, weiche Hüllkurven und ein künstlicher Raumhall
+// (Faltung mit abklingendem Rauschen), damit es warm und „echt“ klingt statt nach Piepen.
+let verbIn = null;
+function bus(c, wet = 0.35) {
+  if (!verbIn) {
+    const len = Math.floor(c.sampleRate * 2.4), ir = c.createBuffer(2, len, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.4) * (i < 90 ? i / 90 : 1); }
+    const conv = c.createConvolver(); conv.buffer = ir; verbIn = c.createGain(); verbIn.connect(conv).connect(c.destination);
+  }
+  const g = c.createGain(), send = c.createGain(); send.gain.value = wet;
+  g.connect(c.destination); g.connect(send).connect(verbIn);
+  return g;
+}
+function env(g, t, vol, attack, dur, curve = 'exp') {
+  g.gain.setValueAtTime(0.0001, t);
+  if (curve === 'lin') g.gain.linearRampToValueAtTime(vol, t + attack); else g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+}
+// Kalimba-Ton: Grundton, leiser Oktavton und der typische hohe, schnell verklingende Zungen-Oberton, dazu ein Anschlagsgeräusch
+function kalimba(c, out, freq, t, vol, dur) {
+  for (const [ratio, amp, d] of [[1, 1, dur], [2, 0.18, dur * 0.5], [5.4, 0.22, 0.22], [8.9, 0.07, 0.1]]) {
+    const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(freq * ratio, t);
+    env(g, t, vol * amp, 0.004, d);
+    o.connect(g).connect(out); o.start(t); o.stop(t + d + 0.05);
+  }
+  noiseBurst(c, out, t, 0.018, vol * 0.25, 3200, 1.2);
+}
+let nBuf = null;
+function noiseSrc(c) {
+  if (!nBuf) { nBuf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = nBuf.getChannelData(0); let b = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; b = 0.97 * b + 0.03 * w; d[i] = w * 0.6 + b * 2.2; } }
+  const s = c.createBufferSource(); s.buffer = nBuf; s.loop = true; return s;
+}
+function noiseBurst(c, out, t, dur, vol, freq, q, type = 'bandpass') {
+  const s = noiseSrc(c), f = c.createBiquadFilter(), g = c.createGain(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+  env(g, t, vol, 0.002, dur); s.connect(f).connect(g).connect(out); s.start(t); s.stop(t + dur + 0.05);
+}
+// „Leiser bitte“: vier Kalimba-Töne abwärts (A5 – E5 – C5 – A4), leiser werdend, der letzte klingt lange aus
+function quietKalimba(v) {
+  const c = ac(); if (!c || v <= 0) return; const t = c.currentTime + 0.02, out = bus(c, 0.4);
+  [[880, 0, 0.9, 1.1], [659.3, 0.2, 0.8, 1.2], [523.3, 0.4, 0.7, 1.4], [440, 0.68, 0.75, 2.6]].forEach(([f, dt, a, d]) => kalimba(c, out, f, t + dt, v * a, d));
+  kalimba(c, out, 220, t + 0.68, v * 0.35, 2.4);   // weicher Bass unter dem letzten Ton
+  hold(3.6 + TAIL);
+}
+// „Psst“: gehauchtes Rauschen mit wanderndem Klangfilter (wie ein echtes Pssst), am Ende ein leises „t“
+function quietPsst(v) {
+  const c = ac(); if (!c || v <= 0) return; const t = c.currentTime + 0.02, out = bus(c, 0.18);
+  for (const [freq, q, amp] of [[4600, 1.3, 1], [2500, 2.2, 0.35], [7200, 1.6, 0.3]]) {
+    const s = noiseSrc(c), f = c.createBiquadFilter(), g = c.createGain(); f.type = 'bandpass'; f.Q.value = q;
+    f.frequency.setValueAtTime(freq * 1.12, t); f.frequency.exponentialRampToValueAtTime(freq * 0.86, t + 1.15);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * amp * 1.6, t + 0.22); g.gain.setValueAtTime(v * amp * 1.6, t + 0.75); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.15);
+    s.connect(f).connect(g).connect(out); s.start(t); s.stop(t + 1.2);
+  }
+  noiseBurst(c, out, t + 1.18, 0.035, v * 0.9, 5200, 0.8, 'highpass');
+  hold(1.8 + TAIL);
+}
+// Sonar: klarer Ping mit Echos, die leiser und dumpfer werden – ruhig, aber unüberhörbar
+function quietSonar(v) {
+  const c = ac(); if (!c || v <= 0) return; const t = c.currentTime + 0.02, out = bus(c, 0.3);
+  const dl = c.createDelay(1), fb = c.createGain(), lp = c.createBiquadFilter(); dl.delayTime.value = 0.38; fb.gain.value = 0.42; lp.type = 'lowpass'; lp.frequency.value = 1800;
+  const dry = c.createGain(); dry.connect(out); dry.connect(dl); dl.connect(lp).connect(fb).connect(dl); fb.connect(out);
+  for (const [ratio, amp] of [[1, 1], [2.01, 0.12], [3.02, 0.05]]) {
+    const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(1180 * ratio, t); o.frequency.exponentialRampToValueAtTime(1150 * ratio, t + 1.6);
+    env(g, t, v * amp * 1.2, 0.006, 1.6); o.connect(g).connect(dry); o.start(t); o.stop(t + 1.7);
+  }
+  setTimeout(() => { try { dry.disconnect(); fb.disconnect(); } catch {} }, 4500);
+  hold(4.2 + TAIL);
+}
+// Weltraum-Schimmer: zwei leicht verstimmte Klänge gleiten abwärts, darüber glitzernde hohe Tupfer
+function quietSpace(v) {
+  const c = ac(); if (!c || v <= 0) return; const t = c.currentTime + 0.02, out = bus(c, 0.55);
+  for (const det of [-7, 7]) {
+    const o = c.createOscillator(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain(), f = c.createBiquadFilter();
+    o.type = 'triangle'; o.frequency.setValueAtTime(1320, t); o.frequency.exponentialRampToValueAtTime(330, t + 1.5); o.detune.value = det;
+    lfo.frequency.value = 6.5; lg.gain.value = 14; lfo.connect(lg).connect(o.detune);
+    f.type = 'lowpass'; f.frequency.setValueAtTime(5000, t); f.frequency.exponentialRampToValueAtTime(900, t + 1.6);
+    env(g, t, v * 0.55, 0.05, 1.9); o.connect(f).connect(g).connect(out); o.start(t); o.stop(t + 2); lfo.start(t); lfo.stop(t + 2);
+  }
+  [2637, 3136, 2349, 3520, 2794].forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(), at = t + 0.08 + i * 0.13; o.type = 'sine'; o.frequency.value = f; env(g, at, v * 0.18, 0.004, 0.35); o.connect(g).connect(out); o.start(at); o.stop(at + 0.4); });
+  hold(3.4 + TAIL);
 }

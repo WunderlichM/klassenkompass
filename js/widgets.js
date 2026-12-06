@@ -48,7 +48,7 @@ export function create(kind) {
     case 'wheel': return { type: 'wheel', preset: 'bewegung', items: WHEEL_PRESETS.bewegung.items.join('\n'), remove: false, sound: true, used: [], spin: null, rot: 0, label: 'Glücksrad – ' + WHEEL_PRESETS.bewegung.name, width: 440, height: 520 };
     case 'mode': return { type: 'mode', mode: 'stille', mic: false, adj: 0, alarm: false, src: 'here', ...ALARM_DEFAULTS, width: 320, height: 330 };
     case 'noise': return { type: 'noise', limit: 60, warn: 10, alarm: true, src: 'here', ...ALARM_DEFAULTS, width: 300, height: 470 };
-    case 'calm': return { type: 'calm', scene: 'ocean', src: 'here', limit: 55, every: 8, max: 14, flee: 'all', delay: 1, alarm: true, tone: 'bowl', volume: 80, width: 560, height: 340 };
+    case 'calm': return { type: 'calm', scene: 'ocean', src: 'here', limit: 55, every: 8, max: 14, flee: 'all', delay: 1, alarm: true, tone: 'quiet', volume: 80, width: 560, height: 340 };
     case 'task': return { type: 'task', must: '', extra: '', material: '', help: '', width: 620, height: 380 };
     case 'agenda': return { type: 'agenda', start: '', items: [{ min: 10, text: 'Einstieg' }, { min: 25, text: 'Arbeitsphase' }, { min: 10, text: 'Aufräumen und Abschluss' }], tone: 'none', width: 380, height: 330 };
     case 'signal': return { type: 'signal', tone: 'bowl', volume: 90, width: 240, height: 250 };
@@ -409,6 +409,8 @@ function micCtrl(w, small) {
 // Sekunden zu laut, schwimmen bzw. fliegen alle davon (`flee: 'all'`) oder die Hälfte (`'some'`). Der Stand gilt nur
 // für dieses Gerät (Gerät mit dem Bildschirm); das Mikrofon kann auch das Handy sein.
 const calmLimit = w => clamp(Number(w.limit) || 55, 10, 95);
+// Leise-Ton: bisher stand hier von selbst die Klangschale – die gilt nur noch, wenn sie am Zahnrad bewusst gewählt wurde
+const calmTone = w => (w.toneChosen && TONES[w.tone] ? w.tone : w.tone && w.tone !== 'bowl' && TONES[w.tone] ? w.tone : 'quiet');
 const calmState = new Map();
 const rnd01 = (i, k) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
 function calmCreature(w, i, arrive) {
@@ -445,7 +447,7 @@ function calmTick(w, el, q, now, { withSound = false, muted = false } = {}) {
     st.n = target;
   }
   // Signalton (seit 2.31.2): einmal, wenn die Bewohner wegen Lärm verschwinden – nicht auf dem Handy, das nur misst
-  if (fledNow && withSound && !muted && w.alarm !== false && !remote.sending) play(TONES[w.tone] ? w.tone : 'bowl', clamp(Number(w.volume ?? 80), 0, 100) / 100);
+  if (fledNow && withSound && !muted && w.alarm !== false && !remote.sending) play(calmTone(w), clamp(Number(w.volume ?? 80), 0, 100) / 100);
   // Figuren an den Stand anpassen: neue kommen herein, beim Lärm fliehen sie
   const alive = [...life.querySelectorAll('.cw-c:not(.flee)')];
   if (fledNow) alive.slice(-fledNow).forEach(c => { c.classList.add('flee'); setTimeout(() => c.remove(), 1100); });
@@ -468,7 +470,7 @@ function calmTick(w, el, q, now, { withSound = false, muted = false } = {}) {
 
 // ---------- Zu laut: Ton und rotes Aufleuchten (Arbeitsform und Lautstärke-Ampel) ----------
 const loud = new Map();   // je Objekt: seit wann zu laut, letzter Ton, Alarm sichtbar
-const ALARM_DEFAULTS = { delay: 3, pause: 20, tone: 'bowl', volume: 90, flash: true };
+const ALARM_DEFAULTS = { delay: 3, pause: 20, tone: 'quiet', volume: 90, flash: true };   // seit 2.31.6: eigener Leise-Ton statt Klangschale (neue Objekte)
 const opt = (w, k) => w[k] ?? ALARM_DEFAULTS[k];
 function noiseTick(w, el, lv, now, { withSound, muted }) {
   const st = loud.get(w.id) || { since: 0, quiet: 0, last: 0, on: false }; loud.set(w.id, st);
@@ -478,7 +480,7 @@ function noiseTick(w, el, lv, now, { withSound, muted }) {
     st.quiet = 0; st.since ||= now;
     if (now - st.since >= opt(w, 'delay') * 1000) {
       st.on = true;
-      if (w.alarm && withSound && !muted && !(usesPhone(w) && remote.sending) && now - st.last >= opt(w, 'pause') * 1000) { st.last = now; play(TONES[w.tone] ? w.tone : 'bowl', opt(w, 'volume') / 100); }
+      if (w.alarm && withSound && !muted && !(usesPhone(w) && remote.sending) && now - st.last >= opt(w, 'pause') * 1000) { st.last = now; play(TONES[w.tone] ? w.tone : opt(w, 'tone'), opt(w, 'volume') / 100); }
     }
   } else {
     st.since = 0;
@@ -948,14 +950,14 @@ const alarmFields = w => `<fieldset class="nz-set"><legend>Wenn es zu laut ist</
     <label class="field">Zu laut gilt, wenn es so lange über der Grenze ist<select name="delay" class="select">${secOpts([1, 2, 3, 5, 8, 10, 15], opt(w, 'delay'))}</select></label>
     <label class="check"><input type="checkbox" name="flash" ${opt(w, 'flash') !== false ? 'checked' : ''}> Rot aufleuchten und groß „Zu laut!“ zeigen</label>
     <label class="check"><input type="checkbox" name="alarm" ${w.alarm ? 'checked' : ''}> Ton spielen</label>
-    <div class="two"><label class="field">Ton${toneSelect('tone', TONES[w.tone] ? w.tone : 'bowl')}</label>${volField(opt(w, 'volume'))}</div>
+    <div class="two"><label class="field">Ton${toneSelect('tone', TONES[w.tone] ? w.tone : opt(w, 'tone'))}</label>${volField(opt(w, 'volume'))}</div>
     <label class="field">Ton höchstens alle<select name="pause" class="select">${secOpts([5, 10, 20, 30, 60, 120], opt(w, 'pause'))}</select></label></fieldset>
   <p class="muted small-text">Das Mikrofon wird nur ausgewertet – nichts wird aufgenommen oder gespeichert. Der Browser fragt beim ersten Start nach der Freigabe.</p>`;
 function readAlarm(fd, x) {
   x.src = fd.get('src') === 'phone' ? 'phone' : 'here';
   x.delay = clamp(Number(fd.get('delay')) || 3, 1, 15); x.pause = clamp(Number(fd.get('pause')) || 20, 5, 120);
   x.flash = fd.get('flash') === 'on'; x.alarm = fd.get('alarm') === 'on';
-  x.tone = TONES[fd.get('tone')] ? String(fd.get('tone')) : 'bowl'; x.volume = clamp(Number(fd.get('volume')), 0, 100);
+  x.tone = TONES[fd.get('tone')] ? String(fd.get('tone')) : 'quiet'; x.volume = clamp(Number(fd.get('volume')), 0, 100);
 }
 // Im Fenster: gemessene Lautstärke laufend zeigen, damit sich die Grenze passend einstellen lässt
 function noiseDialog(el) {
@@ -1077,12 +1079,13 @@ export function settings(w, { durField, readDur, toneFields, readTone }) {
       <div class="two"><label class="field">Wird es zu laut<select name="flee" class="select"><option value="all" ${w.flee !== 'some' ? 'selected' : ''}>verschwinden alle</option><option value="some" ${w.flee === 'some' ? 'selected' : ''}>verschwindet die Hälfte</option></select></label>
         <label class="field">nach<select name="delay" class="select">${[0.5, 1, 2, 3, 5].map(v => `<option value="${v}" ${Number(w.delay ?? 1) === v ? 'selected' : ''}>${String(v).replace('.', ',')} s zu laut</option>`).join('')}</select></label></div>
       <fieldset class="nz-set"><legend>Signalton</legend><label class="check"><input type="checkbox" name="alarm" ${w.alarm !== false ? 'checked' : ''}> Ton spielen, wenn sie wegen Lärm verschwinden</label>
-        <div class="two"><label class="field">Ton${toneSelect('tone', TONES[w.tone] ? w.tone : 'bowl')}</label>${volField(Number(w.volume ?? 80))}</div></fieldset>
+        <div class="two"><label class="field">Ton${toneSelect('tone', calmTone(w))}</label>${volField(Number(w.volume ?? 80))}</div>
+        <p class="muted small-text">Eigene Leise-Töne, anders als Timer-Ende und Ruhezeichen: „Leiser bitte (Kalimba)“, „Psst“, „Sonar mit Echo“, „Weltraum-Schimmer“.</p></fieldset>
       <p class="muted small-text">Das Mikrofon wird nur ausgewertet – nichts wird aufgenommen oder gespeichert. Das Gerät, das misst, zählt die Bewohner; alle anderen Geräte mit demselben Konto zeigen denselben Stand (etwa 1–3 s später). „Handy als Mikrofon“: Auf dem Handy dieses Objekt öffnen und „Hier messen“ tippen. Der Ton erklingt auf den anzeigenden Geräten, wenn dort „Töne an“ eingeschaltet ist.</p>`,
       onOpen: noiseDialog,
       apply: (fd, x) => { if ((fd.get('scene') === 'space' ? 'space' : 'ocean') !== (x.scene === 'space' ? 'space' : 'ocean')) { x.cn = 0; x.cfled = null; } x.scene = fd.get('scene') === 'space' ? 'space' : 'ocean'; x.src = fd.get('src') === 'phone' ? 'phone' : 'here'; x.limit = clamp(Number(fd.get('limit')) || 55, 10, 95);
         x.every = clamp(Number(fd.get('every')) || 8, 3, 120); x.max = clamp(Number(fd.get('max')) || 14, 3, 20); x.flee = fd.get('flee') === 'some' ? 'some' : 'all'; x.delay = clamp(Number(fd.get('delay')) || 1, 0.5, 10);
-        x.alarm = fd.get('alarm') === 'on'; x.tone = TONES[fd.get('tone')] ? String(fd.get('tone')) : 'bowl'; x.volume = clamp(Number(fd.get('volume')), 0, 100); } };
+        x.alarm = fd.get('alarm') === 'on'; x.tone = TONES[fd.get('tone')] ? String(fd.get('tone')) : 'quiet'; x.toneChosen = true; x.volume = clamp(Number(fd.get('volume')), 0, 100); } };
     case 'task': return { wide: true, body: `<div class="two">${area('must', 'Pflicht <small class="muted">(eine Zeile je Schritt)</small>', w.must, 6, 'Werkstück anreißen\nSägen\nKanten feilen')}${area('material', 'Material und Werkzeug', w.material, 6, 'Feinsäge\nSchraubzwinge')}</div>
       <div class="two">${area('extra', 'Zusatz <small class="muted">(für Schnelle)</small>', w.extra, 3)}${area('help', 'Hilfe', w.help, 3, 'Hilfeheft Seite 4\nErst Partner fragen')}</div>`,
       apply: (fd, x) => { for (const k of ['must', 'extra', 'material', 'help']) x[k] = lines(fd.get(k), 12, 80).join('\n'); } };
