@@ -5,9 +5,11 @@ import { uid } from './engine.js';
 import { esc, icon, dialog, confirmDialog, toast, toggleFullscreen, downloadFile, todayISO, onViewportChange } from './ui.js';
 import { qrSvg } from './qr.js';
 import * as hall from './hall.js';
-import { petIndex, petSvg, petText } from './hatch.js';
+import { petIndex, petSvg, petText, petName, petCount, petCard } from './hatch.js';
+import * as groups from './groups.js';
 import { play, scheduleEnd, endToneSeconds, endToneId, previewEnd, stopPreview, END_TONES, TONES, DEFAULT_INTERVAL_TONES, INTERVAL_TONE_LABELS } from './sound.js';
 import * as extra from './widgets.js';
+import * as account from './account.js';
 
 const MAX_WIDGETS = 30, MAX_RESULTS = 200, MAX_LAYOUTS = 12;
 const ADD = [
@@ -41,6 +43,10 @@ const alarms = new Map(); // eingeplante Endtöne je Timer: Schlüssel id:endsAt
 const lastPhase = new Map(), lastCount = new Map();
 
 const scr = () => store.get().screen;
+// Fernbedienung (seit 2.30.0): kompakte Ansicht fürs Handy – nur Name, Anzeige und Knöpfe je Objekt, ohne große Bilder.
+// Gilt nur für dieses Gerät. Änderungen gehen über das Konto in etwa 1–3 s an den Bildschirm am Beamer (account.watchRemote).
+const REMOTE_KEY = 'klassenkompass.remoteView';
+let remoteView = (() => { try { return localStorage.getItem(REMOTE_KEY) === '1'; } catch { return false; } })();
 // Bühnenbreite: 16:9 oder – auf Breitbildschirmen ab etwa 2:1 (z. B. 3440 × 1440) – 21:9. Wird je Gerät erkannt,
 // nicht eingestellt. Liegen Objekte weiter rechts (an einem Breitbildschirm angeordnet), wächst die Bühne mit.
 const deviceWide = () => { const a = Math.max(screen.width, screen.height), b = Math.min(screen.width, screen.height) || 1; return a / b >= 2; };
@@ -52,7 +58,7 @@ const wid = id => scr().widgets.find(w => w.id === id);
 const patch = (id, fn, opts) => store.update(s => { const w = s.screen.widgets.find(x => x.id === id); if (w) fn(w); }, opts);
 
 export function mount(el) {
-  root = el;
+  root = el; shellKey = '';
   const off = store.subscribe(() => draw());
   el.onclick = onClick;
   el.onchange = onChange;
@@ -61,25 +67,63 @@ export function mount(el) {
   const offView = onViewportChange(fit);
   draw();
   raf = requestAnimationFrame(tick);
-  return () => { off(); cancelAnimationFrame(raf); keepAwake(false); offView(); el.onclick = el.onchange = el.onpointerdown = el.onkeydown = null; root = null; };
+  account.watchRemote(true);
+  return () => { off(); cancelAnimationFrame(raf); keepAwake(false); offView(); account.watchRemote(false); el.onclick = el.onchange = el.onpointerdown = el.onkeydown = null; root = null; };
 }
 
+// Zeichnen (seit 2.30.0 schonend): Ändert sich nur ein Objekt, wird nur dieses ersetzt – die anderen bleiben stehen,
+// laufende Animationen (Mischen, Konfetti, Schlüpfen, Glücksrad) springen nicht neu an und Eingaben bleiben erhalten.
+// Rahmen der Seite (Kopf, Leiste) und Objekte werden getrennt verglichen; ändert sich der Rahmen, wird alles neu gezeichnet.
+let shellKey = '';
+const wHtml = new Map();
+const EMPTY = '<div class="stage-empty">Füge unten ein Objekt hinzu, z. B. einen Timer, die Zufallsauswahl oder eine Auftragskarte.</div>';
 function draw() {
   if (!root) return;
   const s = scr(), presenting = document.body.classList.contains('presenting');
-  root.innerHTML = `
-  <section class="page screen bg-${s.background}">
+  const shell = shellHtml(s, presenting), stage = root.querySelector('#stage');
+  if (shell === shellKey && stage) { patchStage(stage, s); fit(); updateLive(Date.now(), false); return; }
+  shellKey = shell; wHtml.clear();
+  root.innerHTML = shell.replace('<!--stage-->', s.widgets.map(w => { const h = widgetHtml(w); wHtml.set(w.id, h); return h; }).join('') + (s.widgets.length ? '' : EMPTY));
+  root.querySelector('#stage').style.width = W() + 'px';
+  fit();
+  root.querySelectorAll('.hall-mini').forEach(hall.hydrateSvg);
+  updateLive(Date.now(), false);
+}
+function patchStage(stage, s) {
+  stage.style.width = W() + 'px';
+  const old = new Map([...stage.querySelectorAll(':scope > .widget')].map(e => [e.dataset.wid, e]));
+  let prev = null;
+  for (const w of s.widgets) {
+    const h = widgetHtml(w); let el = old.get(w.id);
+    if (!el || wHtml.get(w.id) !== h) {
+      const t = document.createElement('template'); t.innerHTML = h.trim(); const nel = t.content.firstElementChild;
+      if (el) { const had = el.contains(document.activeElement) && document.activeElement.matches('.widget'); el.replaceWith(nel); if (had) nel.focus({ preventScroll: true }); }
+      el = nel; wHtml.set(w.id, h); el.querySelectorAll('.hall-mini').forEach(hall.hydrateSvg);
+    }
+    old.delete(w.id);
+    const want = prev ? prev.nextElementSibling : stage.firstElementChild;
+    if (el !== want) stage.insertBefore(el, want);
+    prev = el;
+  }
+  old.forEach((el, id) => { el.remove(); wHtml.delete(id); });
+  const empty = stage.querySelector(':scope > .stage-empty');
+  if (s.widgets.length && empty) empty.remove(); else if (!s.widgets.length && !empty) stage.insertAdjacentHTML('beforeend', EMPTY);
+}
+function shellHtml(s, presenting) {
+  return `
+  <section class="page screen bg-${s.background} ${remoteView ? 'remote' : ''}">
+    ${remoteView ? `<p class="remote-note">${account.status().state === 'off' ? 'Für die Fernbedienung auf Handy und Beamer-PC mit demselben Konto anmelden (Zahnrad oben rechts).' : 'Fernbedienung: Was du hier tippst, erscheint nach 1–3 s auf dem Bildschirm am Beamer (dort den Bildschirm offen lassen).'}</p>` : ''}
     <div class="page-head no-present">
       <div><p class="eyebrow">Bildschirm · Gemeinsam im Blick</p><h1>Unterrichtsbildschirm<span class="dot">.</span></h1></div>
       <div class="tools">
+        <button class="btn ${remoteView ? 'primary' : 'ghost'} sm remote-btn" data-act="remote" title="Kompakte Ansicht zum Steuern vom Handy aus">${icon('hand', 16)} Fernbedienung</button>
         <button class="btn ghost sm" data-act="help">${icon('help', 16)} Hilfe</button>
         <button class="btn ghost sm" data-act="mute" title="Signaltöne ein/aus">${icon(muted ? 'mute' : 'volume', 16)} ${muted ? 'Töne aus' : 'Töne an'}</button>
         <button class="btn ghost" data-act="present">${icon(presenting ? 'shrink' : 'expand', 16)} ${presenting ? 'Ansicht verkleinern' : 'Große Ansicht'}</button>
       </div>
     </div>
     <div class="stage-wrap" id="stage-wrap">
-      <div class="stage" id="stage" style="width:${W()}px;height:${SCREEN_H}px">${s.widgets.map(widgetHtml).join('')}
-        ${s.widgets.length ? '' : '<div class="stage-empty">Füge unten ein Objekt hinzu, z. B. einen Timer, die Zufallsauswahl oder eine Auftragskarte.</div>'}</div>
+      <div class="stage" id="stage" style="height:${SCREEN_H}px"><!--stage--></div>
     </div>
     <div class="dock no-present">
       ${ADD_GROUPS.map(([cat, kinds]) => `<div class="add-row" role="group" aria-label="${cat}"><span class="add-cat">${cat}</span>${kinds.map(k => allAdd.find(a => a.kind === k)).filter(Boolean).map(a => `<button class="add-btn" data-act="add" data-kind="${a.kind}">${icon(a.ic, 18)}<span>${a.label}</span></button>`).join('')}</div>`).join('')}
@@ -91,9 +135,6 @@ function draw() {
       </div>
     </div>
   </section>`;
-  fit();
-  root.querySelectorAll('.hall-mini').forEach(hall.hydrateSvg);
-  updateLive(Date.now(), false);
 }
 
 // Handy: Objekte groß untereinander statt verkleinerter 16:9-Bühne – immer, unabhängig von der
@@ -160,7 +201,7 @@ function widgetHtml(w) {
     const running = w.endsAt !== null;
     const sound = `<button class="round-btn" data-act="sound" aria-label="Ton ein/aus" title="${w.sound ? 'Ton an' : 'Ton aus'}">${icon(w.sound ? 'volume' : 'mute', 18)}</button>`;
     if (w.style === 'circle') return frame(w, `<div class="circle-timer"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="48.5" class="ct-rim"/><circle cx="50" cy="50" r="44.5" class="track"/><path data-live="pie" class="pie"/>${CT_TICKS}<circle cx="50" cy="50" r="4.6" class="ct-hub"/></svg><div class="time" data-live="time"></div></div>${ctrl(w, running, sound)}<p class="w-state" data-live="state"></p>`, 'timer circle');
-    if (w.style === 'egg') return frame(w, `<div class="egg-timer" data-live="egg">${eggSvg()}</div><div class="time" data-live="time"></div>${ctrl(w, running, sound)}<p class="w-state" data-live="state"></p>`, 'timer egg');
+    if (w.style === 'egg') return frame(w, `<div class="egg-timer" data-live="egg">${eggSvg()}</div><div class="time" data-live="time"></div>${ctrl(w, running, sound)}<p class="w-state" data-live="state"></p>${albumBtn()}`, 'timer egg');
     return frame(w, `<div class="time big" data-live="time"></div><div class="bar"><span data-live="bar"></span></div>${ctrl(w, running, sound)}<p class="w-state" data-live="state"></p>`, 'timer digital');
   }
   if (w.type === 'qr') {
@@ -251,6 +292,41 @@ const EGG = (() => {
   const line = [...left].reverse().concat(right.slice(1));
   return { svg: hi + dk + chips, line: line.map(([x, y]) => `${x} ${y}`).join('L'), lineRev: [...line].reverse().map(([x, y]) => `${x} ${y}`).join('L') };
 })();
+
+// ---------- Tier-Sammelalbum (seit 2.30.0) ----------
+// Schlüpft ein Tier, kommt es ins Album der gewählten Lerngruppe (screen.album[Kennung]). Gezählt wird nur kurz nach dem
+// Ende (nicht beim späteren Öffnen); laufen mehrere Geräte, tragen alle dasselbe Tier ein (gleicher Stand).
+const hatchSeen = new Set();
+const albumGroup = () => groups.active();
+const albumOf = (gid, s = scr()) => (s.album && Array.isArray(s.album[gid]) ? s.album[gid] : []);
+function albumBtn() {
+  const g = albumGroup(); if (!g) return '';
+  return `<button class="link egg-album no-present" data-act="album" title="Welche Tiere sind in ${esc(g.name)} schon geschlüpft?">${icon('star', 13)} Album ${albumOf(g.id).length}/${petCount()}</button>`;
+}
+function albumRecord(w, pet, now) {
+  const key = w.id + ':' + w.endsAt; if (hatchSeen.has(key)) return; hatchSeen.add(key);
+  const g = albumGroup(); if (!g || now - w.endsAt > 60000 || albumOf(g.id).includes(pet)) return;
+  store.update(s => { s.screen.album ||= {}; s.screen.album[g.id] = [...new Set([...(s.screen.album[g.id] || []), pet])]; });
+  toast(`Neu im Album von ${g.name}: ${petName(pet)}!`);
+}
+function albumDialog() {
+  const list = groups.list(); if (!list.length) return toast('Lege zuerst eine Lerngruppe an.');
+  let gid = albumGroup()?.id || list[0].id;
+  const grid = () => { const have = new Set(albumOf(gid)); return `<p class="album-count"><b>${have.size}</b> von ${petCount()} Tieren gefunden</p><div class="album-grid">${Array.from({ length: petCount() }, (_, i) => have.has(i)
+    ? `<figure class="album-tile got">${petCard(i)}<figcaption>${esc(petName(i))}</figcaption></figure>`
+    : `<figure class="album-tile">${petCard(i)}<figcaption>?</figcaption></figure>`).join('')}</div>`; };
+  dialog({ title: 'Tier-Sammelalbum', wide: true, submit: null, cancel: 'Schließen', body: `<label class="field">Lerngruppe<select class="select" name="ag">${list.map(g => `<option value="${esc(g.id)}" ${g.id === gid ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label>
+    <div data-album>${grid()}</div><p class="muted small-text">Jedes Mal, wenn beim Ei-Timer ein Tier schlüpft, kommt es ins Album der gerade gewählten Lerngruppe. Schafft die Klasse alle ${petCount()}? <button type="button" class="link danger-link" data-album-reset>Album dieser Lerngruppe leeren</button></p>`,
+    onOpen: el => {
+      const box = el.querySelector('[data-album]');
+      el.querySelector('[name=ag]').onchange = e => { gid = e.target.value; box.innerHTML = grid(); };
+      el.querySelector('[data-album-reset]').onclick = async () => {
+        if (!albumOf(gid).length) return;
+        if (!await confirmDialog('Album leeren', `Alle gefundenen Tiere von „${list.find(g => g.id === gid)?.name}“ aus dem Album entfernen?`)) return;
+        store.update(s => { if (s.screen.album) delete s.screen.album[gid]; }); box.innerHTML = grid();
+      };
+    } });
+}
 
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 function eggSvg() {
@@ -385,6 +461,7 @@ function updateLive(now, withSound) {
       const pet = done && w.style === 'egg' ? petIndex(w.id, w.endsAt) : -1;
       setText(q('state'), pet >= 0 ? petText(pet) : done ? 'Zeit abgelaufen' : w.endsAt !== null ? 'läuft' : rem === w.durationMs ? 'Bereit' : 'pausiert');
       const petEl = q('pet'); if (petEl && pet >= 0 && petEl.dataset.pet !== String(pet)) { petEl.dataset.pet = pet; petEl.innerHTML = petSvg(pet); }
+      if (pet >= 0) albumRecord(w, pet, now);
       const bar = q('bar'); if (bar) bar.style.width = clamp(frac * 100, 0, 100) + '%';
       const pie = q('pie'); if (pie) pie.setAttribute('d', piePath(frac));
       const cracks = q('cracks'); if (cracks) setCracks(cracks, rem === w.durationMs ? 0 : 1 - frac);
@@ -467,6 +544,7 @@ async function onClick(e) {
   if (extra.click(act, w, b)) return;
   switch (act) {
     case 'layouts': layoutsDialog(); break;
+    case 'album': albumDialog(); break;
     case 'csv-results': {
       const rows = [['Platz', 'Name', 'Zeit', 'Sekunden'], ...w.results.map((r, i) => [i + 1, r.name, swText(r.elapsedMs), (r.elapsedMs / 1000).toFixed(2).replace('.', ',')])];
       downloadFile(`Zeiten-${w.label || 'Stoppuhr'}-${todayISO()}.csv`.replace(/[\\/:*?"<>|]/g, '_'), '\ufeff' + rows.map(l => l.map(v => (/[;"\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v)).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
@@ -476,6 +554,7 @@ async function onClick(e) {
     case 'bg': store.update(s => { s.screen.background = b.dataset.bg; }); break;
     case 'present': toggleFullscreen(); draw(); break;
     case 'mute': muted = !muted; draw(); break;
+    case 'remote': remoteView = !remoteView; try { localStorage.setItem(REMOTE_KEY, remoteView ? '1' : '0'); } catch {} draw(); break;
     case 'help': helpDialog(); break;
     case 'settings': settingsDialog(w); break;
     case 'remove': {
@@ -689,13 +768,15 @@ function helpDialog() {
       <li><b>Verschieben:</b> Objekt an einer freien Stelle oder an der Kopfzeile ziehen – mit Maus oder Stift; mit dem Finger an der Kopfzeile. Auf dem Handy stehen die Objekte untereinander; für die freie Anordnung unten „Ansicht: Alles anzeigen“ wählen. Am Tablett hochkant stehen die Objekte in der großen Ansicht ebenfalls groß untereinander. Pfeiltasten verschieben ein ausgewähltes Objekt, Umschalt + Pfeiltaste ändert die Größe.</li>
       <li><b>Größe:</b> Die Ecke unten rechts ziehen oder im Zahnrad Breite und Höhe eingeben.</li>
       <li><b>Timer:</b> Am Zahnrad Titel, Dauer, Darstellung (Digital, Kreis, Ei) und den Endton einstellen: Klangschale (Standard), Glockenspiel, Windspiel, Gong, Wecker oder Pfiff – mit Probehören, Lautstärke, Wiederholungen und leisem Vorwarnton. Beim Ei-Timer schlüpft am Ende jedes Mal ein anderes Tier – echte und erfundene. Laufende Timer behalten ihre Endzeit auch nach dem Neuladen.</li>
+      <li><b>Tier-Sammelalbum:</b> Beim Ei-Timer kommt jedes geschlüpfte Tier ins Album der gerade gewählten Lerngruppe – unter dem Ei steht „Album 5/30“; ein Klick zeigt alle gefundenen Tiere. Schafft die Klasse alle 30?</li>
+      <li><b>Handy als Fernbedienung:</b> Auf Handy und Beamer-PC mit demselben Konto anmelden und auf beiden den Bildschirm öffnen. Auf dem Handy „Fernbedienung“ tippen: Es zeigt jedes Objekt kompakt mit seinen Knöpfen. Was du dort tippst (Timer starten, ziehen, Arbeitsform, Glücksrad …), erscheint nach etwa 1–3 Sekunden am Beamer – Ziehen und Drehen laufen dort mit Animation.</li>
       <li><b>Mehrpersonen-Stoppuhr:</b> Uhr starten, optional Vorname oder Startnummer eintragen und „Zeit speichern“ drücken. Die Uhr läuft weiter. Die Zeiten gibt es auch als Tabelle (CSV).</li>
       <li><b>Glücksrad:</b> Ein Klick bzw. Tippen aufs Rad dreht es. Im Zahnrad wählst du, wofür das Rad gilt – Bewegung, Retrospektive, Meckerrunde, Honigdusche, Zahlen 1–8, deine Lerngruppe oder eigene Felder – und kannst die Felder ändern oder einfügen (eine Zeile je Feld). Auf Wunsch werden gezogene Felder herausgenommen, bis alle dran waren.</li>
-      <li><b>Zufallsauswahl:</b> Oben wählen, was gezogen wird: <b>Person</b> (ein Kind einer Lerngruppe oder ein Tier des Kartenquiz), <b>Gruppe</b> (Gruppen bzw. Teams aus dem Bereich Gruppen, mit den Kindern darunter) oder <b>Zahl</b> (von … bis, am Zahnrad einstellbar). Vor dem Ergebnis wird kurz gemischt. Auf Wunsch ohne Wiederholung, bis alle dran waren. Kinder, die im Bereich Gruppen als „fehlt heute“ markiert sind, werden übersprungen.</li>
+      <li><b>Zufallsauswahl:</b> Oben wählen, was gezogen wird: <b>Person</b> (ein Kind einer Lerngruppe oder ein Tier des Kartenquiz), <b>Gruppe</b> (Gruppen bzw. Teams aus dem Bereich Gruppen, mit den Kindern darunter), <b>Rollen</b> (jede Gruppe bekommt per Los Zeitwächter, Schreiber, Sprecher, Materialchef – Rollen am Zahnrad frei einstellbar; niemand bekommt dieselbe Rolle wie beim letzten Mal) oder <b>Zahl</b> (von … bis). Vor dem Ergebnis wird kurz gemischt. <b>Faire Auswahl:</b> Wer über mehrere Stunden seltener dran war, kommt eher dran. Unter „Zuletzt“ stehen die letzten Ziehungen; das × legt jemanden zurück in den Topf. Kinder, die im Bereich Gruppen als „fehlt heute“ markiert sind, werden übersprungen.</li>
       <li><b>Arbeitsform:</b> Zeigt groß Stille, Flüstern, Partnerarbeit, Gruppenarbeit oder „Alle hören zu“. Am Zahnrad lässt sich eine Lautstärke-Ampel mit dem Mikrofon zuschalten – mit eigener Grenze je Arbeitsform, Ton nach Wahl und rotem Aufleuchten, wenn es zu laut ist; es wird nichts aufgenommen.</li>
       <li><b>Lautstärke-Ampel:</b> Große Ampel mit Grün, Gelb und Rot. Grenze, Wartezeit und Ton am Zahnrad. Mit „Handy als Mikrofon“ misst das Handy (gleiches Konto) und der PC zeigt die Ampel und spielt den Ton.</li>
       <li><b>Auftragskarte:</b> Pflicht, Zusatz, Material und Hilfe – bleibt die ganze Arbeitsphase sichtbar.</li>
-      <li><b>Stundenablauf:</b> Phasen mit Minuten; die laufende Phase ist hervorgehoben („noch 12 min · dann: Aufräumen“).</li>
+      <li><b>Stundenablauf:</b> Phasen mit Minuten; die laufende Phase ist hervorgehoben („noch 12 min · dann: Aufräumen“). Je Phase kannst du am Zahnrad eine <b>Arbeitsform</b> und „<b>Timer</b>“ wählen: Beginnt die Phase, stellt sich die Arbeitsform auf dem Bildschirm um und der erste Timer (Digital oder Kreis, sonst das Ei) läuft bis zum Ende der Phase.</li>
       <li><b>Ruhezeichen:</b> Ein Knopf, der sofort einen Ton spielt (Standard: Klangschale).</li>
       <li><b>Dienste:</b> Verteilt Dienste reihum; „Weiter“ gibt sie an die nächsten Kinder.</li>
       <li><b>Hilfe-Warteliste:</b> Du trägst ein, wer Hilfe braucht; der Haken entfernt das Kind, die nächsten rücken auf.</li>

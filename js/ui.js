@@ -70,14 +70,15 @@ export const icon = (name, size = 18) => `<svg class="ic" width="${size}" height
 export const hooks = {};
 
 let toastTimer;
-export function toast(message, { action, onAction, kind = '' } = {}) {
+// sticky (seit 2.30.0): bleibt stehen, bis der Knopf gedrückt wird (z. B. „Neue Version“)
+export function toast(message, { action, onAction, kind = '', sticky = false } = {}) {
   let el = document.getElementById('toast');
   if (!el) { el = document.createElement('div'); el.id = 'toast'; el.setAttribute('role', 'status'); document.body.append(el); }
   el.className = 'toast show ' + kind;
   el.innerHTML = `<span>${esc(message)}</span>${action ? `<button type="button">${esc(action)}</button>` : ''}`;
   if (action) el.querySelector('button').onclick = () => { el.classList.remove('show'); onAction?.(); };
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), action ? 7000 : 3200);
+  if (!sticky) toastTimer = setTimeout(() => el.classList.remove('show'), action ? 7000 : 3200);
 }
 
 // Modaler Dialog; body ist HTML, onSubmit erhält FormData, Rückgabe false hält den Dialog offen

@@ -105,3 +105,7 @@ export function petIndex(id, run) {
 // Zeichnung mit eigenen Verläufen (neue Nummer je Aufruf)
 export const petSvg = i => { U = (U + 1) % 1e6; return defs() + PETS[i].svg(); };
 export const petText = i => PETS[i].art + ' ist geschlüpft!';
+// Tier-Sammelalbum (seit 2.30.0): Name ohne Artikel und eine kleine, eigenständige Zeichnung
+export const petName = i => PETS[i].art.replace(/^(Ein|Eine)\s+/, '');
+export const petCount = () => PETS.length;
+export const petCard = i => `<svg viewBox="28 16 64 62" class="pet-card" aria-hidden="true">${petSvg(i)}</svg>`;

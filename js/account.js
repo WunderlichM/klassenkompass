@@ -19,6 +19,18 @@ let beforeDelete = null;
 const meta = (() => { try { return JSON.parse(localStorage.getItem(SESSION_KEY)) || {}; } catch { return {}; } })();
 const saveMeta = () => { try { localStorage.setItem(SESSION_KEY, JSON.stringify(meta)); } catch {} };
 session = meta.session || null; dirty = !!meta.dirty;
+// Fingerabdruck eines Stands (seit 2.30.0): Ein Konflikt entsteht nur noch, wenn sich der Inhalt wirklich unterscheidet.
+// meta.base = Fingerabdruck des zuletzt abgeglichenen Stands. „Geändert“ heißt: Der jetzige Stand weicht davon ab –
+// ein Speichern ohne inhaltliche Änderung (z. B. nur neu gezeichnet) zählt nicht mehr.
+function fingerprint(data) {
+  try {
+    const n = store.normalize(structuredClone(data)); n.welcomed = true;
+    const t = JSON.stringify(n); let h = 0x811c9dc5, k = 0x9e3779b9;
+    for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); h = Math.imul(h ^ c, 0x01000193); k = Math.imul(k ^ c, 0x85ebca6b); }
+    return (h >>> 0).toString(36) + (k >>> 0).toString(36) + ':' + t.length;
+  } catch { return ''; }
+}
+const localPrint = () => fingerprint(store.get());
 
 // ---------- Schlüssel im Gerät (nicht auslesbar) ----------
 function idb(mode, fn) {
@@ -109,7 +121,7 @@ export async function init({ conflict, changed }) {
   store.subscribe(() => {
     if (applying || !loggedIn()) return;
     dirty = true; meta.dirty = true; saveMeta();
-    clearTimeout(timer); timer = setTimeout(syncNow, 1500);
+    clearTimeout(timer); timer = setTimeout(syncNow, watchTimer ? 300 : 1500);
     onChange(status());
   });
   addEventListener('focus', () => syncNow());
@@ -199,6 +211,24 @@ export async function micPut(obj) {
   await call('/rest/v1/rpc/set_live_mic', { method: 'POST', body: { p_ciphertext: p.ciphertext, p_iv: p.iv } });
 }
 
+// ---------- Schneller Abgleich am Bildschirm (seit 2.30.0, „Handy als Fernbedienung“) ----------
+// Solange der Bildschirm offen ist, sendet das Gerät Änderungen nach 0,3 s (statt 1,5 s) und fragt alle 2 s nur die
+// Versionsnummer im Konto ab (winzige Anfrage). Hat ein anderes Gerät – z. B. das Handy – etwas geändert, wird der neue
+// Stand sofort geholt. So steuert das Handy den Bildschirm am Beamer mit etwa 1–3 s Verzögerung.
+let watchTimer = null;
+export function watchRemote(on) {
+  clearInterval(watchTimer); watchTimer = null;
+  if (!on || !enabled) return;
+  watchTimer = setInterval(async () => {
+    if (document.visibilityState !== 'visible' || !loggedIn() || busy || state === 'conflict' || state === 'login' || !navigator.onLine) return;
+    try {
+      const rows = await call(`/rest/v1/vaults?select=version&user_id=eq.${session.user.id}`);
+      const v = rows?.[0]?.version;
+      if (v != null && v !== meta.version) syncNow();
+    } catch {}
+  }, 2000);
+}
+
 // ---------- Abgleich ----------
 async function pull() {
   const rows = await call(`/rest/v1/vaults?select=ciphertext,iv,version,updated_at&user_id=eq.${session.user.id}`);
@@ -208,13 +238,13 @@ async function push() {
   if (store.outdated()) throw new Error('Diese App-Fassung ist veraltet. Bitte neu laden („Neue Version“).');
   const payload = await encrypt(store.get());
   const v = await call('/rest/v1/rpc/save_vault', { method: 'POST', body: { p_ciphertext: payload.ciphertext, p_iv: payload.iv, p_expected: meta.version || 0 } });
-  meta.version = v; meta.lastSyncAt = new Date().toISOString(); meta.dirty = false; dirty = false; saveMeta();
+  meta.version = v; meta.base = localPrint(); meta.lastSyncAt = new Date().toISOString(); meta.dirty = false; dirty = false; saveMeta();
 }
 function apply(data, version) {
   if (store.checkNewer(data)) throw new Error('Im Konto liegt ein Stand einer neueren App-Fassung. Bitte die App neu laden („Neue Version“).');
   applying = true;
   try { store.replaceState({ ...data, welcomed: true }); } finally { applying = false; }
-  meta.version = version; meta.lastSyncAt = new Date().toISOString(); meta.dirty = false; dirty = false; saveMeta();
+  meta.version = version; meta.base = localPrint(); meta.lastSyncAt = new Date().toISOString(); meta.dirty = false; dirty = false; saveMeta();
 }
 
 export async function syncNow() {
@@ -222,12 +252,18 @@ export async function syncNow() {
   if (!navigator.onLine) { set('offline'); return; }
   busy = true;
   try {
+    // Hat sich der Inhalt seit dem letzten Abgleich gar nicht geändert, gibt es nichts zu senden
+    if (dirty && meta.base && localPrint() === meta.base) { dirty = false; meta.dirty = false; saveMeta(); }
     const row = await pull();
     if (!row) await push();
     else if (row.version !== meta.version) {
       const data = await decrypt(row);
-      if (dirty) { busy = false; return resolveConflict(data, row.version); }
-      apply(data, row.version);
+      if (dirty) {
+        // Beide Seiten gleich (z. B. dieselbe Änderung schon im Konto): kein Konflikt, nur den Stand des Kontos merken
+        const remote = fingerprint(data);
+        if (remote && remote === localPrint()) { meta.version = row.version; meta.base = remote; meta.dirty = false; dirty = false; meta.lastSyncAt = new Date().toISOString(); saveMeta(); }
+        else { busy = false; return resolveConflict(data, row.version); }
+      } else apply(data, row.version);
     } else if (dirty) {
       try { await push(); }
       catch (e) { if (/version_conflict/.test(e.message)) { busy = false; dirty = true; return syncNow(); } throw e; }

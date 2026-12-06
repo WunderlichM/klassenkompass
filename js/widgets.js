@@ -77,14 +77,24 @@ function wheelAll(w) {
 }
 const wheelPool = w => { const all = wheelAll(w), used = new Set(arr(w.used)); const rest = w.remove ? all.filter(t => !used.has(t)) : all; return rest.length ? rest : all; };
 // gezeigte Felder: während und nach einer Drehung die Felder dieser Drehung (das gezogene bleibt bis zur nächsten stehen)
+// Ziehen bzw. Drehen von einem anderen Gerät (seit 2.30.0, Handy als Fernbedienung): Kommt es hier erst ein paar Sekunden
+// später an, läuft die Animation ab jetzt – statt dass sofort das Ergebnis dasteht. Gilt nur für dieses Gerät.
+const seenStart = new Map();
+function eff(id, r) {
+  if (!r || !Number.isFinite(Number(r.start))) return r;
+  const k = id + ':' + r.start;
+  if (!seenStart.has(k)) { const age = Date.now() - r.start; seenStart.set(k, age > 700 && age < 12000 ? Date.now() : r.start); if (seenStart.size > 200) seenStart.delete(seenStart.keys().next().value); }
+  const st = seenStart.get(k); return st === r.start ? r : { ...r, start: st };
+}
+const spinOf = w => eff(w.id + 's', w.spin), rollOf = w => eff(w.id + 'r', w.roll);
 const wheelShown = w => (w.spin && arr(w.spin.items).length ? w.spin.items : wheelPool(w));
 const easeOut = t => 1 - Math.pow(1 - t, 4);
 function wheelAngle(w, now) {
-  const sp = w.spin; if (!sp) return Number(w.rot) || 0;
+  const sp = spinOf(w); if (!sp) return Number(w.rot) || 0;
   const t = clamp((now - sp.start) / sp.dur, 0, 1);
   return sp.from + (sp.to - sp.from) * easeOut(t);
 }
-const wheelDone = (w, now) => !w.spin || now >= w.spin.start + w.spin.dur;
+const wheelDone = (w, now) => { const sp = spinOf(w); return !sp || now >= sp.start + sp.dur; };
 // Text in einem Feld: bei langen Texten zwei Zeilen; Schriftgröße nach Länge und Feldbreite
 function segText(t, n) {
   const words = t.split(' ');
@@ -140,7 +150,10 @@ const personHtml = p => `${p.card ? animalSvg(p.card, { size: '1em', title: fals
 // Person: Kind einer Lerngruppe (ohne „fehlt heute“) oder Tier des Kartenquiz. Gruppe: Gruppen bzw. Teams der Einteilung
 // im Bereich Gruppen (Gruppe 1 = Team 1); gibt es noch keine Einteilung, nur die Nummern. Zahl: von … bis (höchstens 1000 Zahlen).
 // Beim Ziehen wird kurz gemischt (roll: Start, Dauer, Zufallswert – auf allen Geräten gleich), dann erscheint das Ergebnis.
-const PICK_WHAT = { person: ['Person', 'user'], group: ['Gruppe', 'users'], number: ['Zahl', 'dice'] };
+const PICK_WHAT = { person: ['Person', 'user'], group: ['Gruppe', 'users'], roles: ['Rollen', 'star'], number: ['Zahl', 'dice'] };
+// Rollen (seit 2.30.0): jede Gruppe bekommt per Los ihre Rollen; die Liste ist frei einstellbar (2–8 Rollen)
+export const ROLES_DEFAULT = ['Zeitwächter', 'Schreiber', 'Sprecher', 'Materialchef'];
+const roleList = w => { const l = lines(Array.isArray(w.roleList) ? w.roleList.join('\n') : w.roleList, 8, 24); return l.length >= 2 ? l : ROLES_DEFAULT; };
 const pickWhat = w => (PICK_WHAT[w.what] ? w.what : w.src === 'numbers' ? 'number' : 'person');
 const pickGroup = w => groups.byId(w.src) || groups.active();
 function numRange(w) {
@@ -154,17 +167,79 @@ const teamWord = g => (groups.isSport(g) ? 'Team' : 'Gruppe');
 function pickItems(w) {
   const what = pickWhat(w);
   if (what === 'number') { const [lo, hi] = numRange(w); return Array.from({ length: hi - lo + 1 }, (_, i) => ({ id: 'n' + (lo + i), name: String(lo + i) })); }
-  if (what === 'group') {
+  if (what === 'group' || what === 'roles') {
     const g = pickGroup(w); if (!g) return [];
     const k = groups.sportView(g), off = groups.absent(g.id), names = new Map(g.students.map(p => [p.id, p.name])), word = teamWord(g);
     if (k.teams.length >= 2) return k.teams.map((t, i) => ({ id: 'g' + t.id, color: i, name: (word === 'Gruppe' ? String(t.name || '').replace(/^Team (\d+)$/, 'Gruppe $1') : t.name) || `${word} ${i + 1}`,
+      memberIds: t.members.filter(id => !off.has(id) && names.has(id)),
       members: t.members.filter(id => !off.has(id)).map(id => names.get(id)).filter(Boolean) })).filter(t => t.members.length);
-    return Array.from({ length: clamp(Number(k.teamCount) || 4, 2, 20) }, (_, i) => ({ id: 'g' + (i + 1), color: i, name: `${word} ${i + 1}`, members: [] }));
+    return Array.from({ length: clamp(Number(k.teamCount) || 4, 2, 20) }, (_, i) => ({ id: 'g' + (i + 1), color: i, name: `${word} ${i + 1}`, members: [], memberIds: [] }));
   }
   return w.src === 'numbers' ? people({ ...w, src: 'animals' }) : people(w);
 }
-const pickMissing = w => { const what = pickWhat(w); return what === 'group' ? !pickGroup(w) : what === 'person' && w.src !== 'numbers' && srcMissing(w); };
-const pickRolling = (w, now) => !!(w.roll && now < w.roll.start + w.roll.dur);
+const pickMissing = w => { const what = pickWhat(w); return what === 'group' || what === 'roles' ? !pickGroup(w) : what === 'person' && w.src !== 'numbers' && srcMissing(w); };
+const pickRolling = (w, now) => { const r = rollOf(w); return !!(r && now < r.start + r.dur); };
+// Faire Auswahl über mehrere Stunden (seit 2.30.0, `fair`, Standard an): Das Objekt zählt je Liste, wie oft wer gezogen
+// wurde (`hist`). Wer seltener dran war, hat eine deutlich höhere Chance (Gewicht 1 : 4 : 9 … je Ziehung weniger) – Zufall
+// bleibt es trotzdem. „Zuletzt gezogen“ (`recent`) zeigt die letzten Ziehungen; × legt jemanden zurück (Zählung und Topf).
+const histKey = w => pickWhat(w) + ':' + (pickWhat(w) === 'number' ? numRange(w).join('-') : w.src);
+const histOf = w => (w.hist && typeof w.hist === 'object' && w.hist[histKey(w)]) || {};
+function fairPick(w, pool, n) {
+  if (w.fair === false) return shuffle(pool).slice(0, n);
+  const h = histOf(w), min = Math.min(...pool.map(p => h[p.id] || 0)), got = [], rest = [...pool];
+  while (got.length < n && rest.length) {
+    const wts = rest.map(p => { const d = 3 - Math.min(3, (h[p.id] || 0) - min); return (d + 1) * (d + 1); });
+    let r = Math.random() * wts.reduce((a, b) => a + b, 0), i = 0;
+    while (r >= wts[i] && i < wts.length - 1) r -= wts[i++];
+    got.push(rest.splice(i, 1)[0]);
+  }
+  return got;
+}
+function remember(x, ids) {
+  const key = histKey(x); x.hist = x.hist && typeof x.hist === 'object' ? x.hist : {};
+  const h = { ...(x.hist[key] || {}) }; ids.forEach(id => { h[id] = (h[id] || 0) + 1; });
+  x.hist[key] = h; const keys = Object.keys(x.hist); if (keys.length > 6) delete x.hist[keys[0]];
+  x.recent = [...ids.map(id => ({ id, k: key })), ...arr(x.recent)].slice(0, 12);
+}
+// Rollen verteilen: in jeder Gruppe reihum mischen; niemand bekommt dieselbe Rolle wie beim letzten Mal, wenn es anders geht
+function dealRoles(w, groupsList) {
+  const roles = roleList(w), last = w.lastRole && typeof w.lastRole === 'object' ? w.lastRole : {};
+  return groupsList.map(t => {
+    const kids = t.memberIds || [];
+    let best = null;
+    for (let tries = 0; tries < 30; tries++) {
+      const order = shuffle(kids), clash = roles.reduce((n, r, i) => n + (order[i] && last[order[i]] === r ? 1 : 0), 0);
+      if (!best || clash < best[0]) best = [clash, order]; if (!clash) break;
+    }
+    const order = best ? best[1] : [];
+    return { g: t.id, a: roles.map((_, i) => order[i] || null), rest: order.slice(roles.length) };
+  });
+}
+function rolesOut(w, items, assign, rolling = false, k = 0) {
+  const roles = roleList(w), byG = new Map(arr(assign).map(a => [a.g, a])), names = new Map(), g = pickGroup(w);
+  if (g) g.students.forEach(p => names.set(p.id, p.name));
+  if (!assign && !rolling) return '<span class="pk-wait">?</span>';
+  return `<div class="pk-rolegrid" style="--n:${items.length}">${items.map((t, gi) => {
+    const a = byG.get(t.id), kids = t.memberIds || [];
+    const who = i => rolling ? (kids.length ? names.get(kids[((Number(w.roll?.seed) || 0) + k * 31 + i * 7 + gi * 3) % kids.length]) : '') : names.get(a?.a?.[i]);
+    return `<div class="pk-rg ${rolling ? 'roll' : ''}" style="${palStyle(t.color)}"><b><span class="gdot"></span>${esc(t.name)}</b><ul>${roles.map((r, i) => `<li><span>${esc(r)}</span><em>${esc(who(i) || '–')}</em></li>`).join('')}</ul>${!rolling && a?.rest?.length ? `<small>${a.rest.map(id => esc(names.get(id) || '')).filter(Boolean).join(' · ')}</small>` : ''}</div>`;
+  }).join('')}</div>`;
+}
+// Rollenkarten so groß wie möglich, aber alle sichtbar (Schrift schrittweise kleiner, bis nichts mehr übersteht)
+function fitRoles(o) {
+  const g = o.querySelector('.pk-rolegrid'); if (!g) return;
+  const key = o.clientWidth + 'x' + o.clientHeight + ':' + g.childElementCount + ':' + g.textContent.length;
+  if (g.dataset.fit === key) return;
+  let fs = 28; g.style.fontSize = fs + 'px';
+  while (fs > 9 && (g.scrollHeight > o.clientHeight + 1 || g.scrollWidth > o.clientWidth + 1)) { fs -= 1; g.style.fontSize = fs + 'px'; }
+  g.dataset.fit = key;
+}
+function recentHtml(w, items) {
+  if (pickWhat(w) === 'roles') return '';
+  const key = histKey(w), by = new Map(items.map(p => [p.id, p])), list = arr(w.recent).filter(r => r.k === key && by.has(r.id)).slice(0, 8);
+  if (!list.length) return '';
+  return `<div class="pk-recent no-present"><span>Zuletzt:</span>${list.map((r, i) => `<button class="pk-chip" data-act="x-pick-back" data-i="${arr(w.recent).indexOf(r)}" title="${esc(by.get(r.id).name)} zurücklegen (wieder in den Topf)">${esc(by.get(r.id).name)}<i aria-hidden="true">×</i></button>`).join('')}</div>`;
+}
 // Ergebnis: Namen groß, Gruppe als farbige Karte mit den Kindern darunter, Zahl als Kugel
 function pickOut(w, cur) {
   if (!cur.length) return '<span class="pk-wait">?</span>';
@@ -175,12 +250,13 @@ function pickOut(w, cur) {
 }
 // Mischen: anfangs schnell, dann immer langsamer (etwa 26 Wechsel); jeder Schritt zeigt ein anderes Feld
 const ROLL_STEPS = 26;
-const rollStep = (w, now) => Math.min(ROLL_STEPS, Math.floor(ROLL_STEPS * (1 - Math.pow(1 - clamp((now - w.roll.start) / w.roll.dur, 0, 1), 2.4))));
+const rollStep = (w, now) => Math.min(ROLL_STEPS, Math.floor(ROLL_STEPS * (1 - Math.pow(1 - clamp((now - rollOf(w).start) / rollOf(w).dur, 0, 1), 2.4))));
 function pickRollHtml(w, items, k) {
   if (!items.length) return '';
   let i = ((Number(w.roll?.seed) || 0) + k * 7919) % items.length;
   if (items.length > 1 && k > 0 && ((Number(w.roll?.seed) || 0) + (k - 1) * 7919) % items.length === i) i = (i + 1) % items.length;
   const t = items[i], what = pickWhat(w);
+  if (what === 'roles') return rolesOut(w, items, null, true, k);
   if (what === 'group') return `<div class="pk-grp roll" style="${palStyle(t.color)}"><b><span class="gdot"></span>${esc(t.name)}</b></div>`;
   if (what === 'number') return `<span class="pk-ball roll ${t.name.length > 3 ? 'long' : ''}">${esc(t.name)}</span>`;
   return `<span class="pk-person roll">${personHtml(t)}</span>`;
@@ -444,6 +520,7 @@ export function html(w, { ctrl }) {
       const done = wheelDone(w, now), won = w.spin && done ? w.spin.idx : -1;
       const left = w.remove ? wheelPool(w).length : 0;
       return [`<div class="wh-box">${wheelSvg(w, items, won)}</div>
+        <button class="btn primary sm wh-spinbtn" data-act="x-wheel-spin">${icon('wheel', 15)} Drehen</button>
         <p class="wh-result ${won >= 0 ? 'show' : ''}" data-live="whres" aria-live="polite">${won >= 0 ? esc(items[won]) : w.spin ? '…' : '<span class="wh-hint">Zum Drehen aufs Rad tippen</span>'}</p>
         ${w.remove && arr(w.used).length ? `<p class="w-state no-present">${left === wheelAll(w).length ? 'Alle waren dran – es geht von vorn los.' : `noch ${left} von ${wheelAll(w).length} Feldern`} · <button class="link" data-act="x-wheel-reset">alle zurück</button></p>` : ''}`, `wheel ${w.spin && !done ? 'spinning' : ''} ${won >= 0 ? 'won' : ''}`];
     }
@@ -453,13 +530,14 @@ export function html(w, { ctrl }) {
       if (pickMissing(w)) return [tabs + emptyBtn('Diese Lerngruppe gibt es nicht mehr.', 'Auswahl ändern'), 'pick'];
       const items = pickItems(w), by = new Map(items.map(p => [p.id, p])), cur = arr(w.current).map(id => by.get(id)).filter(Boolean);
       const left = items.filter(p => !arr(w.drawn).includes(p.id)).length, norep = w.noRepeat !== false;
-      const [lo, hi] = numRange(w), g = what === 'group' ? pickGroup(w) : null;
+      const [lo, hi] = numRange(w), g = what === 'group' || what === 'roles' ? pickGroup(w) : null;
       const pool = what === 'number' ? `Zahlen ${lo} bis ${hi}` : what === 'group' ? `${items.length} ${teamWord(g) === 'Team' ? 'Teams' : 'Gruppen'}` : `${items.length} im Topf`;
-      const state = !items.length ? (what === 'group' ? 'Heute ist niemand da.' : 'Niemand zum Ziehen da') : norep ? `${what === 'person' ? '' : pool + ' · '}noch ${left} von ${items.length} im Topf` : pool;
-      const btn = what === 'group' ? (g && teamWord(g) === 'Team' ? 'Team losen' : 'Gruppe losen') : what === 'number' ? 'Zahl ziehen' : 'Ziehen';
-      return [`${tabs}<div class="pk-out pk-${what} ${cur.length > 1 ? 'many' : ''} ${rolling ? 'rolling' : ''}" data-live="pkout" aria-live="polite">${rolling ? pickRollHtml(w, items, rollStep(w, now)) : pickOut(w, cur)}</div>
+      const state = what === 'roles' ? (items.length ? `${items.length} ${teamWord(g) === 'Team' ? 'Teams' : 'Gruppen'} · ${roleList(w).join(', ')}` : 'Heute ist niemand da.') : !items.length ? (what === 'group' ? 'Heute ist niemand da.' : 'Niemand zum Ziehen da') : norep ? `${what === 'person' ? '' : pool + ' · '}noch ${left} von ${items.length} im Topf` : pool;
+      const btn = what === 'roles' ? 'Rollen verteilen' : what === 'group' ? (g && teamWord(g) === 'Team' ? 'Team losen' : 'Gruppe losen') : what === 'number' ? 'Zahl ziehen' : 'Ziehen';
+      const outHtml = what === 'roles' ? (rolling ? rolesOut(w, items, null, true, rollStep(w, now)) : rolesOut(w, items, w.assign)) : rolling ? pickRollHtml(w, items, rollStep(w, now)) : pickOut(w, cur);
+      return [`${tabs}<div class="pk-out pk-${what} ${cur.length > 1 ? 'many' : ''} ${rolling ? 'rolling' : ''}" data-live="pkout" aria-live="polite">${outHtml}</div>
         <div class="w-ctrl"><button class="btn primary pk-go" data-act="x-draw" ${rolling ? 'disabled' : ''}>${icon('dice', 17)} ${btn}</button><button class="round-btn" data-act="x-pick-reset" aria-label="Neu beginnen" title="Neu beginnen: alle sind wieder im Topf">${icon('reset', 18)}</button></div>
-        <p class="w-state">${state}</p>`, `pick pick-${what} ${rolling ? 'rolling' : ''}`];
+        <p class="w-state">${state}</p>${recentHtml(w, items)}`, `pick pick-${what} ${rolling ? 'rolling' : ''}`];
     }
     case 'mode': {
       const id = modeOf(w), m = MODES[id];
@@ -489,7 +567,9 @@ export function html(w, { ctrl }) {
       const st = agendaState(w, Date.now());
       if (!st.items.length) return [emptyBtn('Phasen mit Minuten eintragen, z. B. „10 Einstieg“.', 'Ablauf eintragen'), 'agenda'];
       const rows = st.rows.length ? st.rows : st.items.map(i => ({ text: i.text, min: i.min }));
-      return [`<ol class="ag">${rows.map((r, i) => `<li data-i="${i}"><span class="ag-t">${r.from ? hhmm(new Date(r.from)) : ''}</span><span class="ag-x">${esc(r.text)}</span><span class="ag-m">${r.min} min</span><i class="ag-bar"></i></li>`).join('')}</ol>
+      // seit 2.30.0: je Phase Arbeitsform (farbiges Symbol) und Timer (Uhr), die beim Wechsel automatisch eingestellt werden
+      const tag = it => `${MODES[it?.mode] ? `<span class="ag-mode" style="--md:${MODES[it.mode].color}" title="Arbeitsform: ${MODES[it.mode].name}">${modeGlyph(it.mode)}</span>` : ''}${it?.timer ? `<span class="ag-tm" title="Timer läuft mit">${icon('clock', 13)}</span>` : ''}`;
+      return [`<ol class="ag">${rows.map((r, i) => `<li data-i="${i}"><span class="ag-t">${r.from ? hhmm(new Date(r.from)) : ''}</span><span class="ag-x">${esc(r.text)}${tag(st.items[i])}</span><span class="ag-m">${r.min} min</span><i class="ag-bar"></i></li>`).join('')}</ol>
         <p class="ag-foot" data-live="agfoot"></p>${st.rows.length ? '' : `<button class="btn primary sm" data-act="x-agenda-now">${icon('play', 15)} Jetzt beginnen</button>`}`, 'agenda'];
     }
     case 'signal': return [`<button class="sig-btn" data-act="x-signal" aria-label="Ruhezeichen spielen">${icon('bell', 44)}</button><p class="w-state">${esc(TONES[w.tone]?.name || 'Klangschale')}</p>`, 'signal'];
@@ -539,9 +619,29 @@ export function html(w, { ctrl }) {
 // Laufende Anzeige (jedes Bild): q(k) sucht data-live="k" im Objekt
 // ======================================================================
 const lastAgenda = new Map();
+// Stundenablauf steuert den Bildschirm (seit 2.30.0): Beginnt eine Phase mit Arbeitsform und/oder „Timer stellen“, wird
+// die Arbeitsform auf dem Bildschirm umgestellt und der erste Timer auf die Länge der Phase gesetzt und gestartet (Ende =
+// Ende der Phase). Nur beim Wechsel, nicht beim Öffnen mitten in einer Phase – sonst würde eine Änderung von Hand sofort
+// wieder überschrieben. Laufen PC und Handy zugleich, setzen beide dieselben Werte (gleicher Stand, kein Konflikt).
+const autoAgenda = new Map();
+function agendaAuto(w, a) {
+  const key = a.state + a.idx, prev = autoAgenda.get(w.id); autoAgenda.set(w.id, key);
+  if (prev === undefined || prev === key || a.state !== 'run') return;
+  const it = a.items[a.idx], r = a.rows[a.idx]; if (!it || !r) return;
+  const mode = MODES[it.mode] ? it.mode : null; if (!mode && !it.timer) return;
+  const ws = store.get().screen.widgets, tm = it.timer ? ws.find(x => x.type === 'timer' && x.style !== 'egg') || ws.find(x => x.type === 'timer') : null;
+  const needMode = mode && ws.some(x => x.type === 'mode' && x.mode !== mode), needTimer = tm && tm.endsAt !== r.to;
+  if (!needMode && !needTimer) return;
+  store.update(s => s.screen.widgets.forEach(x => {
+    if (needMode && x.type === 'mode') x.mode = mode;
+    if (needTimer && x.id === tm.id) { x.durationMs = r.to - r.from; x.remainingMs = x.durationMs; x.endsAt = r.to; }
+  }));
+}
 export function live(w, el, q, now, { withSound, muted, st }) {
   if (w.type === 'pick') {
-    const o = q('pkout'); if (!o || !w.roll || !o.classList.contains('rolling')) return;
+    const o = q('pkout'); if (!o) return;
+    fitRoles(o);
+    if (!w.roll || !o.classList.contains('rolling')) return;
     const snd = withSound && !muted && w.sound !== false;
     if (pickRolling(w, now)) {
       const k = rollStep(w, now); if (o.dataset.k === String(k)) return;
@@ -550,9 +650,9 @@ export function live(w, el, q, now, { withSound, muted, st }) {
       return;
     }
     const items = pickItems(w), by = new Map(items.map(p => [p.id, p])), cur = arr(w.current).map(id => by.get(id)).filter(Boolean);
-    o.classList.remove('rolling'); el.classList.remove('rolling'); o.innerHTML = pickOut(w, cur);
+    o.classList.remove('rolling'); el.classList.remove('rolling'); o.innerHTML = pickWhat(w) === 'roles' ? rolesOut(w, items, w.assign) : pickOut(w, cur);
     o.classList.add('pop'); el.querySelector('.pk-go')?.removeAttribute('disabled');
-    if (now - (w.roll.start + w.roll.dur) < 1500) { pickBurst(o); if (snd) play('success', 0.55); }
+    if (now - (rollOf(w).start + rollOf(w).dur) < 1500) { pickBurst(o); if (snd) play('success', 0.55); }
     return;
   }
   if (w.type === 'wheel') {
@@ -561,14 +661,14 @@ export function live(w, el, q, now, { withSound, muted, st }) {
     g.setAttribute('transform', `rotate(${ang.toFixed(2)})`);
     // Klicken des Zeigers bei jedem Feldwechsel; am Ende Fanfare und das gezogene Feld hervorheben
     const n = arr(w.spin.items).length || 1, seg = Math.floor((((-ang % 360) + 360) % 360) / (360 / n));
-    const key = w.spin.start + ':' + seg, prev = wheelTick.get(w.id);
+    const key = spinOf(w).start + ':' + seg, prev = wheelTick.get(w.id);
     if (!done && prev !== undefined && prev !== key && withSound && !muted && w.sound !== false) play('tick', 0.35);
     wheelTick.set(w.id, key);
     if (done && !el.classList.contains('won')) {
       el.classList.remove('spinning'); el.classList.add('won');
       el.querySelector(`.wh-seg[data-i="${w.spin.idx}"]`)?.classList.add('won');
       const r = q('whres'); if (r) { r.textContent = arr(w.spin.items)[w.spin.idx] || ''; r.classList.add('show'); }
-      if (withSound && !muted && w.sound !== false && now - (w.spin.start + w.spin.dur) < 1500) play('success', 0.7);
+      if (withSound && !muted && w.sound !== false && now - (spinOf(w).start + spinOf(w).dur) < 1500) play('success', 0.7);
     }
     return;
   }
@@ -592,6 +692,7 @@ export function live(w, el, q, now, { withSound, muted, st }) {
     else if (a.state === 'before') t = `beginnt um ${hhmm(new Date(a.rows[0].from))} Uhr`;
     else if (a.state === 'after') t = 'Die Stunde ist vorbei.';
     if (foot && foot.textContent !== t) foot.textContent = t;
+    agendaAuto(w, a);
     if (withSound && a.rows.length) { const prev = lastAgenda.get(w.id), key = a.state + a.idx; if (prev !== undefined && prev !== key && a.state !== 'before' && !muted && w.tone && w.tone !== 'none') play(w.tone, 0.8); lastAgenda.set(w.id, key); }
   } else if (w.type === 'stations' && st) {
     const names = stationNames(w), n = names.length, change = st.stage === 'pause', fin = st.stage === 'finished';
@@ -628,25 +729,43 @@ export function click(act, w, b) {
   switch (act) {
     case 'x-draw': {
       const now = Date.now(); if (pickRolling(w, now)) return true;
-      // Gruppe: Einteilung wie im Bereich Gruppen anlegen bzw. an die Anwesenheit anpassen, damit die Kinder auf der Karte stehen
-      if (pickWhat(w) === 'group') { const g = pickGroup(w); if (g) groups.ensureTeams(g); }
-      const items = pickItems(w); if (!items.length) return toast(pickWhat(w) === 'group' ? 'Keine Gruppe zum Losen da.' : 'Niemand zum Ziehen da.'), true;
-      const norep = w.noRepeat !== false;
-      let drawn = norep ? arr(w.drawn).filter(d => items.some(p => p.id === d)) : [], pool = items.filter(p => !drawn.includes(p.id));
-      if (!pool.length) { drawn = []; pool = items; toast('Alle waren dran – der Topf ist wieder voll.'); }
-      const got = shuffle(pool).slice(0, clamp(Number(w.n) || 1, 1, 6)).map(p => p.id);
+      const what = pickWhat(w);
+      // Gruppe/Rollen: Einteilung wie im Bereich Gruppen anlegen bzw. an die Anwesenheit anpassen, damit die Kinder auf der Karte stehen
+      if (what === 'group' || what === 'roles') { const g = pickGroup(w); if (g) groups.ensureTeams(g); }
+      const items = pickItems(w); if (!items.length) return toast(what === 'group' || what === 'roles' ? 'Keine Gruppe da.' : 'Niemand zum Ziehen da.'), true;
       const anim = w.anim !== false && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-      patch(id, x => { x.drawn = norep ? [...drawn, ...got] : []; x.current = got; x.roll = anim ? { start: now, dur: 1700 + Math.round(Math.random() * 500), seed: Math.floor(Math.random() * 1e6) } : null; });
+      const roll = anim ? { start: now, dur: 1700 + Math.round(Math.random() * 500), seed: Math.floor(Math.random() * 1e6) } : null;
+      if (what === 'roles') {
+        if (!items.some(t => arr(t.memberIds).length)) return toast('In den Gruppen ist noch niemand eingeteilt.'), true;
+        const assign = dealRoles(w, items), roles = roleList(w);
+        patch(id, x => { x.assign = assign; x.roll = roll; const last = {}; assign.forEach(a => a.a.forEach((pid, i) => { if (pid) last[pid] = roles[i]; })); x.lastRole = last; });
+      } else {
+        const norep = w.noRepeat !== false;
+        let drawn = norep ? arr(w.drawn).filter(d => items.some(p => p.id === d)) : [], pool = items.filter(p => !drawn.includes(p.id));
+        if (!pool.length) { drawn = []; pool = items; toast('Alle waren dran – der Topf ist wieder voll.'); }
+        const got = fairPick(w, pool, clamp(Number(w.n) || 1, 1, 6)).map(p => p.id);
+        patch(id, x => { x.drawn = norep ? [...drawn, ...got] : []; x.current = got; x.roll = roll; remember(x, got); });
+      }
       if (!anim && w.sound !== false) play('tick', 0.5);
       return true;
     }
-    case 'x-pick-reset': patch(id, x => { x.drawn = []; x.current = []; x.roll = null; }); return true;
+    case 'x-pick-back': {
+      const r = arr(w.recent)[Number(b.dataset.i)]; if (!r) return true;
+      patch(id, x => {
+        x.recent = arr(x.recent).filter((_, i) => i !== Number(b.dataset.i));
+        x.drawn = arr(x.drawn).filter(d => d !== r.id);
+        if (x.hist?.[r.k]?.[r.id]) { x.hist[r.k] = { ...x.hist[r.k], [r.id]: x.hist[r.k][r.id] - 1 }; }
+      });
+      toast('Zurückgelegt – wieder im Topf.');
+      return true;
+    }
+    case 'x-pick-reset': patch(id, x => { x.drawn = []; x.current = []; x.roll = null; x.assign = null; }); return true;
     case 'x-pick-what': {
       const what = PICK_WHAT[b.dataset.what] ? b.dataset.what : 'person'; if (what === pickWhat(w) && w.what) return true;
       const [lo, hi] = numRange(w);
       patch(id, x => {
         if (x.src === 'numbers') { x.src = groups.active()?.id || 'animals'; x.lo = lo; x.hi = hi; }
-        if (what === 'group' && !groups.byId(x.src)) x.src = groups.active()?.id || x.src;
+        if ((what === 'group' || what === 'roles') && !groups.byId(x.src)) x.src = groups.active()?.id || x.src;
         x.what = what; x.drawn = []; x.current = []; x.roll = null;
       });
       return true;
@@ -778,24 +897,30 @@ export function settings(w, { durField, readDur, toneFields, readTone }) {
     case 'pick': {
       const what = pickWhat(w), [lo, hi] = numRange(w), list = groups.list(), gsel = pickGroup(w)?.id;
       const opt = (v, l, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(l)}</option>`;
-      return { body: `<label class="field">Was wird gezogen?<select name="what" class="select">${Object.entries(PICK_WHAT).map(([k, [l]]) => opt(k, { person: 'Person (ein Kind)', group: 'Gruppe bzw. Team', number: 'Zahl' }[k] || l, k === what)).join('')}</select></label>
+      return { body: `<label class="field">Was wird gezogen?<select name="what" class="select">${Object.entries(PICK_WHAT).map(([k, [l]]) => opt(k, { person: 'Person (ein Kind)', group: 'Gruppe bzw. Team', roles: 'Rollen in den Gruppen verteilen', number: 'Zahl' }[k] || l, k === what)).join('')}</select></label>
         <div data-pk="person" ${what === 'person' ? '' : 'hidden'}><div class="two"><label class="field">Aus welcher Liste?<select name="psrc" class="select">${list.map(g => opt(g.id, `${g.name} (${g.students.length})`, w.src === g.id)).join('')}${opt('animals', 'Tiere des Kartenquiz', w.src === 'animals' || w.src === 'numbers')}</select></label>
           <label class="field">Anzahl Tiere<input class="input" type="number" name="count" min="1" max="40" value="${clamp(Number(w.count) || 16, 1, 40)}"></label></div>
           <p class="muted small-text">Es zählen nur Kinder, die im Bereich Gruppen nicht als „fehlt heute“ markiert sind. Mit Tieren steht kein Name am Beamer.</p></div>
-        <div data-pk="group" ${what === 'group' ? '' : 'hidden'}><label class="field">Lerngruppe<select name="gsrc" class="select">${list.map(g => opt(g.id, `${g.name} (${g.students.length})`, gsel === g.id)).join('')}</select></label>
+        <div data-pk="group roles" ${what === 'group' || what === 'roles' ? '' : 'hidden'}><label class="field">Lerngruppe<select name="gsrc" class="select">${list.map(g => opt(g.id, `${g.name} (${g.students.length})`, gsel === g.id)).join('')}</select></label>
           <p class="muted small-text">Gelost wird unter den Gruppen bzw. Teams aus dem Bereich Gruppen – mit den anwesenden Kindern darunter. Gibt es noch keine Einteilung, stehen nur die Nummern zur Wahl.</p></div>
+        <div data-pk="roles" ${what === 'roles' ? '' : 'hidden'}><label class="field">Rollen <small class="muted">(eine Zeile je Rolle, 2–8)</small><textarea class="input" name="roles" rows="4">${esc(roleList(w).join('\n'))}</textarea></label>
+          <p class="muted small-text">Jede Gruppe bekommt jede Rolle einmal. Hat eine Gruppe mehr Kinder als Rollen, stehen die übrigen darunter; niemand bekommt dieselbe Rolle wie beim letzten Mal, wenn es sich vermeiden lässt.</p></div>
         <div data-pk="number" ${what === 'number' ? '' : 'hidden'}><div class="two"><label class="field">von<input class="input" type="number" name="lo" step="1" value="${lo}"></label><label class="field">bis<input class="input" type="number" name="hi" step="1" value="${hi}"></label></div>
           <p class="muted small-text">Höchstens 1000 Zahlen, z. B. 1 bis 1000.</p></div>
         <label class="field">Wie viele auf einmal?<select name="n" class="select">${[1, 2, 3, 4, 5, 6].map(n => `<option ${Number(w.n) === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <label class="check"><input type="checkbox" name="norep" ${w.noRepeat !== false ? 'checked' : ''}> Ohne Wiederholung – wer gezogen wurde, kommt erst wieder dran, wenn alle an der Reihe waren</label>
+        <label class="check"><input type="checkbox" name="fair" ${w.fair !== false ? 'checked' : ''}> Faire Auswahl über mehrere Stunden – wer seltener dran war, kommt eher dran</label>
+        <p class="muted small-text"><input type="hidden" name="histreset" value="0"><button type="button" class="link" data-hist-reset>Zählung und „Zuletzt“ zurücksetzen</button></p>
         <label class="check"><input type="checkbox" name="anim" ${w.anim !== false ? 'checked' : ''}> Vor dem Ergebnis kurz mischen</label>
         <label class="check"><input type="checkbox" name="sound" ${w.sound !== false ? 'checked' : ''}> Klicken beim Mischen und Ton am Ende</label>`,
-        onOpen: el => { const sel = el.querySelector('[name=what]'); sel.onchange = () => el.querySelectorAll('[data-pk]').forEach(d => { d.hidden = d.dataset.pk !== sel.value; }); },
+        onOpen: el => { const sel = el.querySelector('[name=what]'), upd = () => el.querySelectorAll('[data-pk]').forEach(d => { d.hidden = !d.dataset.pk.split(' ').includes(sel.value); }); sel.onchange = upd; upd();
+          const hr = el.querySelector('[data-hist-reset]'); hr.onclick = () => { el.querySelector('[name=histreset]').value = '1'; hr.textContent = 'Wird beim Speichern zurückgesetzt ✓'; }; },
         apply: (fd, x) => {
           const nw = PICK_WHAT[fd.get('what')] ? String(fd.get('what')) : 'person', old = pickWhat(x), [olo, ohi] = numRange(x);
           let src = x.src === 'numbers' ? groups.active()?.id || 'animals' : x.src, lo = olo, hi = ohi;
           if (nw === 'person') src = String(fd.get('psrc') || 'animals');
-          if (nw === 'group') src = String(fd.get('gsrc') || src);
+          if (nw === 'group' || nw === 'roles') src = String(fd.get('gsrc') || src);
+          if (nw === 'roles') { const rl = lines(fd.get('roles'), 8, 24); if (rl.length < 2) throw new Error('Bitte mindestens zwei Rollen eintragen – eine Zeile je Rolle.'); x.roleList = rl; }
           if (nw === 'number') {
             lo = Math.round(Number(fd.get('lo'))); hi = Math.round(Number(fd.get('hi')));
             if (String(fd.get('lo')).trim() === '' || String(fd.get('hi')).trim() === '' || !Number.isFinite(lo) || !Number.isFinite(hi)) throw new Error('Bitte bei „von“ und „bis“ ganze Zahlen eintragen.');
@@ -805,8 +930,9 @@ export function settings(w, { durField, readDur, toneFields, readTone }) {
           }
           const count = clamp(Math.round(Number(fd.get('count'))) || 16, 1, 40);
           const changed = nw !== old || src !== x.src || lo !== olo || hi !== ohi || (src === 'animals' && count !== x.count);
-          Object.assign(x, { what: nw, src, lo, hi, count, n: clamp(Number(fd.get('n')) || 1, 1, 6), noRepeat: fd.get('norep') === 'on', anim: fd.get('anim') === 'on', sound: fd.get('sound') === 'on' });
-          if (changed || !x.noRepeat) { x.drawn = []; if (changed) x.current = []; x.roll = null; }
+          Object.assign(x, { what: nw, src, lo, hi, count, n: clamp(Number(fd.get('n')) || 1, 1, 6), noRepeat: fd.get('norep') === 'on', fair: fd.get('fair') === 'on', anim: fd.get('anim') === 'on', sound: fd.get('sound') === 'on' });
+          if (changed || !x.noRepeat) { x.drawn = []; if (changed) { x.current = []; x.assign = null; } x.roll = null; }
+          if (fd.get('histreset') === '1') { x.hist = {}; x.recent = []; }
         } };
     }
     case 'mode': return { wide: true, body: `<label class="check"><input type="checkbox" name="mic" ${w.mic ? 'checked' : ''}> Lautstärke-Ampel unter der Arbeitsform zeigen</label>
@@ -830,11 +956,29 @@ export function settings(w, { durField, readDur, toneFields, readTone }) {
     case 'task': return { wide: true, body: `<div class="two">${area('must', 'Pflicht <small class="muted">(eine Zeile je Schritt)</small>', w.must, 6, 'Werkstück anreißen\nSägen\nKanten feilen')}${area('material', 'Material und Werkzeug', w.material, 6, 'Feinsäge\nSchraubzwinge')}</div>
       <div class="two">${area('extra', 'Zusatz <small class="muted">(für Schnelle)</small>', w.extra, 3)}${area('help', 'Hilfe', w.help, 3, 'Hilfeheft Seite 4\nErst Partner fragen')}</div>`,
       apply: (fd, x) => { for (const k of ['must', 'extra', 'material', 'help']) x[k] = lines(fd.get(k), 12, 80).join('\n'); } };
-    case 'agenda': return { body: `<label class="field">Beginn <small class="muted">(leer = mit „Jetzt beginnen“ starten)</small><input class="input" type="time" name="start" value="${esc(w.start || '')}"></label>
-      ${area('items', 'Phasen <small class="muted">(je Zeile: Minuten und Name)</small>', agendaText(w.items), 7, '10 Einstieg\n25 Arbeitsphase\n10 Aufräumen')}
-      <label class="field">Ton beim Phasenwechsel${toneSelect('tone', w.tone || 'none', true)}</label>`,
-      onOpen: bindToneTest,
-      apply: (fd, x) => { const items = agendaParse(fd.get('items')); if (!items.length) throw new Error('Bitte mindestens eine Phase eintragen, z. B. „10 Einstieg“.'); x.items = items; x.start = /^\d{1,2}:\d{2}$/.test(fd.get('start')) ? String(fd.get('start')) : ''; x.tone = String(fd.get('tone')); } };
+    case 'agenda': {
+      const modeOpts = v => `<option value="">–</option>${Object.entries(MODES).map(([k, m]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${m.name}</option>`).join('')}`;
+      const row = (it = {}) => `<div class="ag-row"><input class="input" type="number" name="ag_min" min="1" max="300" value="${esc(it.min || 10)}" aria-label="Minuten"><input class="input" name="ag_text" maxlength="70" value="${esc(it.text || '')}" placeholder="Name der Phase" aria-label="Name"><select class="select" name="ag_mode" aria-label="Arbeitsform">${modeOpts(it.mode)}</select><label class="check ag-tchk" title="Den ersten Timer auf dem Bildschirm auf die Länge der Phase stellen und starten"><input type="checkbox" name="ag_timer" ${it.timer ? 'checked' : ''}> Timer</label><button type="button" class="icon-btn sm" data-ag-del aria-label="Phase entfernen">${icon('trash', 14)}</button></div>`;
+      return { wide: true, body: `<label class="field">Beginn <small class="muted">(leer = mit „Jetzt beginnen“ starten)</small><input class="input" type="time" name="start" value="${esc(w.start || '')}"></label>
+        <div class="field">Phasen <small class="muted">(Minuten, Name, Arbeitsform, Timer)</small><div class="ag-rows" data-ag-rows>${arr(w.items).map(it => row(it)).join('')}</div><button type="button" class="btn ghost sm" data-ag-add>${icon('plus', 14)} Phase</button></div>
+        <p class="muted small-text">Beim Wechsel in eine Phase mit Arbeitsform stellt sich die Arbeitsform auf dem Bildschirm um; mit „Timer“ läuft der erste Timer des Bildschirms (Digital oder Kreis, sonst das Ei) bis zum Ende der Phase.</p>
+        <label class="field">Ton beim Phasenwechsel${toneSelect('tone', w.tone || 'none', true)}</label>`,
+      onOpen: el => {
+        bindToneTest(el);
+        const box = el.querySelector('[data-ag-rows]');
+        const renum = () => box.querySelectorAll('.ag-row').forEach((r, i) => { r.querySelector('[type=checkbox]').name = 'ag_timer_' + i; });
+        const bind = r => { r.querySelector('[data-ag-del]').onclick = () => { if (box.children.length > 1) { r.remove(); renum(); } }; };
+        box.querySelectorAll('.ag-row').forEach(bind); renum();
+        el.querySelector('[data-ag-add]').onclick = () => { if (box.children.length >= 14) return; box.insertAdjacentHTML('beforeend', row({ min: 10 })); bind(box.lastElementChild); renum(); box.lastElementChild.querySelector('[name=ag_text]').focus(); };
+      },
+      apply: (fd, x) => {
+        const mins = fd.getAll('ag_min'), texts = fd.getAll('ag_text'), modes = fd.getAll('ag_mode');
+        const items = mins.map((m, i) => ({ min: clamp(Math.round(Number(m)) || 0, 0, 300), text: String(texts[i] || '').trim().slice(0, 70) || 'Phase', mode: MODES[modes[i]] ? String(modes[i]) : '', timer: fd.get('ag_timer_' + i) === 'on' }))
+          .filter(i => i.min > 0).map(i => ({ min: i.min, text: i.text, ...(i.mode ? { mode: i.mode } : {}), ...(i.timer ? { timer: true } : {}) }));
+        if (!items.length) throw new Error('Bitte mindestens eine Phase mit Minuten eintragen.');
+        x.items = items; x.start = /^\d{1,2}:\d{2}$/.test(fd.get('start')) ? String(fd.get('start')) : ''; x.tone = String(fd.get('tone'));
+      } };
+    }
     case 'signal': return { body: `<label class="field">Ton${toneSelect('tone', w.tone || 'bowl')}</label>${volField(w.volume ?? 90)}`, onOpen: bindToneTest,
       apply: (fd, x) => { x.tone = String(fd.get('tone')); x.volume = clamp(Number(fd.get('volume')), 0, 100); } };
     case 'duty': return { body: `${srcField(w)}${area('duties', 'Dienste <small class="muted">(je Zeile ein Dienst; Zahl am Ende = Anzahl Kinder)</small>', dutyText(w.duties), 6, 'Kehren 2\nWerkzeug prüfen 2\nTische wischen')}

@@ -18,7 +18,7 @@ import * as importer from './importer.js';
 import { hooks } from './ui.js';
 import { MUSIC_MODES, musicMode, musicSupported, setMusicMode, testMusic } from './sound.js';
 
-export const VERSION = '2.29.1';
+export const VERSION = '2.30.0';
 // Bereiche (seit 2.0.0 nach Werkzeugen statt nach Fächern)
 const ROUTES = { '': { mod: gruppen, title: 'Gruppen', theme: '#c4501e', cls: 't-technik' },
   turniere: { mod: turniere, title: 'Turniere & Ranglisten', theme: '#2f6b55', cls: 't-sport' },
@@ -65,7 +65,7 @@ function shell() {
   </header>
   <main id="view" tabindex="-1"></main>
   ${NAV('nav nav-bottom no-present no-print')}
-  <footer class="foot no-present no-print">KlassenKompass ${VERSION} · <span id="foot-store">${footStore()}</span> · <button class="link" id="foot-help">Hilfe &amp; Datenschutz</button></footer>`;
+  <footer class="foot no-present no-print">KlassenKompass ${VERSION}<button class="link foot-update" id="foot-update" ${window.__kkUpdate ? '' : 'hidden'}> · Neue Version – jetzt laden</button> · <span id="foot-store">${footStore()}</span> · <button class="link" id="foot-help">Hilfe &amp; Datenschutz</button></footer>`;
   document.getElementById('menu-btn').onclick = menuDialog;
   document.getElementById('lock-btn').onclick = () => lock.lockNow();
   document.getElementById('foot-help').onclick = helpDialog;
@@ -546,14 +546,32 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent 
 addEventListener('appinstalled', () => { installEvent = null; markInstalled(true); refreshInstall(); toast('KlassenKompass wurde installiert.'); });
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  // Neue Version (seit 2.30.0 zuverlässiger): Hinweis auch, wenn die neue Version beim Öffnen schon bereitliegt; er bleibt stehen,
+  // kommt nach einem geschlossenen Dialog wieder (ein offener Dialog sperrt den Rest der Seite) und steht zusätzlich in der Fußzeile.
+  // „Neu laden“ aktiviert die wartende Version; greift das nicht binnen 4 s, lädt die Seite trotzdem neu.
+  let waitingSW = null;
+  const applyUpdate = () => {
+    store.saveNow();
+    const w = waitingSW; if (w) w.postMessage('skipWaiting');
+    setTimeout(() => location.reload(), w ? 4000 : 0);
+  };
+  const offerUpdate = sw => {
+    if (!sw || !navigator.serviceWorker.controller) return;
+    waitingSW = sw; window.__kkUpdate = applyUpdate;
+    toast('Eine neue Version ist bereit.', { action: 'Neu laden', onAction: applyUpdate, sticky: true });
+    const f = document.getElementById('foot-update'); if (f) f.hidden = false;
+  };
   navigator.serviceWorker.register('./sw.js').then(reg => {
+    if (reg.waiting) offerUpdate(reg.waiting);
     reg.addEventListener('updatefound', () => {
       const nw = reg.installing;
-      nw?.addEventListener('statechange', () => {
-        if (nw.state === 'installed' && navigator.serviceWorker.controller) toast('Eine neue Version ist bereit.', { action: 'Neu laden', onAction: () => { nw.postMessage('skipWaiting'); } });
-      });
+      nw?.addEventListener('statechange', () => { if (nw.state === 'installed') offerUpdate(reg.waiting || nw); });
     });
+    // länger offene App (z. B. Beamer): stündlich nach einer neuen Version sehen
+    setInterval(() => reg.update().catch(() => {}), 3600000);
   }).catch(() => {});
+  document.addEventListener('close', e => { if (waitingSW && e.target instanceof HTMLDialogElement) setTimeout(() => { if (waitingSW && !document.querySelector('dialog[open]')) offerUpdate(waitingSW); }, 300); }, true);
+  document.addEventListener('click', e => { if (e.target.closest?.('#foot-update')) applyUpdate(); });
   // Nur bei einem Update neu laden – nicht beim allerersten Besuch (sonst verschwindet z. B. die Einführung)
   let reloaded = false; const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !reloaded) { reloaded = true; store.saveNow(); location.reload(); } });
