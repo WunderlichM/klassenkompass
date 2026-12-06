@@ -74,6 +74,10 @@ export const WHEEL_PRESETS = {
 };
 const WHEEL_COLORS = ['#ff6b6b', '#ffa94d', '#ffd43b', '#69db7c', '#38d9a9', '#4dabf7', '#748ffc', '#da77f2', '#f783ac', '#a9e34b'];
 const SPIN_MS = 5200;
+// Gemeinsamer Start (seit 2.33.0): Ist ein anderes Gerät verbunden, beginnt eine Animation 0,2 s in der Zukunft
+// (nach der gemeinsamen Uhr). Die Nachricht ist bis dahin überall angekommen – alle Geräte laufen im selben Moment los.
+const LEAD = 200, CALM_LEAD = 400;
+const startAt = now => now + (account.rtReady() ? LEAD : 0);
 // Felder des Rads: Lerngruppe (ohne „fehlt heute“) oder die eingetragenen Zeilen
 function wheelAll(w) {
   if (w.preset === 'gruppe') { const g = groups.byId(w.src) || groups.active(); if (!g) return []; const off = groups.absent(g.id); return g.students.filter(p => !off.has(p.id)).map(p => p.name).slice(0, 40); }
@@ -359,21 +363,30 @@ async function sendStart() {
   remote.sending = true; remote.sendErr = ''; remote.pk = micsync.packer();
   clearInterval(remote.sampleT); clearInterval(remote.sendT);
   remote.sampleT = setInterval(() => { micRead(); remote.pk.push(mic.level); }, micsync.STEP);
+  // Seit 2.33.0: über den Funkkanal nach jedem Messwert (alle 0,1 s, etwa 0,1 s unterwegs); die Tabelle im Konto
+  // nur noch jede Sekunde als Rückfall – ohne Funkkanal wie bisher alle 0,3 s
+  let n = 0;
   remote.sendT = setInterval(async () => {
-    if (remote.sendBusy || !remote.pk.seq) return; remote.sendBusy = true;
+    if (!remote.pk?.seq) return;
+    const fast = account.rtReady(); n++;
+    if (fast) account.rtSend('m', remote.pk.packet()).catch(() => {});
+    if (remote.sendBusy || (fast ? n % 10 : n % 3)) return; remote.sendBusy = true;
     try { await account.micPut(remote.pk.packet()); remote.sendErr = ''; }
-    catch (e) { remote.sendErr = remoteErr(e); }
+    catch (e) { remote.sendErr = fast ? '' : remoteErr(e); }
     finally { remote.sendBusy = false; }
-  }, micsync.SEND_MS);
+  }, micsync.STEP);
 }
 function sendStop() { clearInterval(remote.sampleT); clearInterval(remote.sendT); remote.sending = false; remote.sendErr = ''; remote.pk = null; }
 // Empfang: läuft nur, solange ein Objekt mit „Handy als Mikrofon“ zu sehen ist
 function wantRemote(now) {
   remote.want = now;
-  remote.pl ||= micsync.player();
+  remote.pl ||= micsync.player({ delay: micsync.FAST_DELAY, reserve: micsync.FAST_RESERVE });
+  // Pakete über den Funkkanal (seit 2.33.0): kommen sofort an, die Abfrage der Tabelle ruht dann
+  remote.offRt ||= account.rtOn('m', d => { if (clockNow() - remote.want > 3000) return; remote.rtAt = performance.now(); remote.pl.add(d, performance.now()); });
   if (remote.poll) return;
   remote.poll = setInterval(async () => {
     if (clockNow() - remote.want > 3000) { clearInterval(remote.poll); remote.poll = 0; return; }
+    if (performance.now() - (remote.rtAt || -1e9) < 1500) return;
     if (remote.pollBusy || !account.loggedIn() || document.visibilityState !== 'visible') return;
     remote.pollBusy = true;
     try { const d = await account.micGet(); if (d) remote.pl.add(d, performance.now()); remote.err = ''; }
@@ -399,7 +412,8 @@ function remoteText() {
 
 function micCtrl(w, small) {
   if (usesPhone(w)) return remote.sending
-    ? `<button class="btn ghost sm" data-act="x-send-off" title="Dieses Gerät sendet die Lautstärke">${icon('x', 14)} Senden beenden</button>`
+    ? (small ? `<button class="btn ghost sm send-off" data-act="x-send-off" title="Dieses Gerät sendet die Lautstärke – tippen zum Beenden" aria-label="Senden beenden"><span class="rec-dot" aria-hidden="true"></span>Stopp</button>`
+      : `<button class="btn ghost sm send-off" data-act="x-send-off" title="Dieses Gerät sendet die Lautstärke"><span class="rec-dot" aria-hidden="true"></span>Senden beenden</button>`)
     : `<button class="btn ghost sm" data-act="x-send" title="Dieses Gerät misst und schickt die Lautstärke an die anderen Geräte">${icon('mic', 14)} ${small ? 'Hier messen' : 'Dieses Gerät als Mikrofon'}</button>`;
   return mic.state === 'on'
     ? (small ? `<button class="icon-btn xs" data-act="x-mic-off" title="Mikrofon aus" aria-label="Mikrofon aus">${icon('x', 13)}</button>` : `<button class="btn ghost sm" data-act="x-mic-off">${icon('x', 14)} Mikrofon aus</button>`)
@@ -429,32 +443,37 @@ function calmTick(w, el, q, now, { withSound = false, muted = false } = {}) {
   const st = calmState.get(w.id) || { n: Number(w.cn) || 0, seq: 0, last: now, loudSince: 0, fled: 0, seenFled: w.cfled || 0, scene: w.scene }; calmState.set(w.id, st);
   if (st.scene !== w.scene) { st.n = 0; st.seq = 0; st.scene = w.scene; life.innerHTML = ''; }
   // Aufruf beim Neuzeichnen (nicht im Zeittakt): nur die Figuren aufbauen, nichts zählen – sonst ginge eine Flucht ohne Ton verloren
-  if (!withSound) { const alive = life.querySelectorAll('.cw-c:not(.flee)').length; for (let i = alive; i < st.n; i++) life.appendChild(calmCreature(w, i, false)); life.dataset.ready = '1'; return; }
+  if (!withSound) { const alive = life.querySelectorAll('.cw-c:not(.flee)').length, n = clamp(Number(w.cn) || 0, 0, 20); for (let i = alive; i < n; i++) life.appendChild(calmCreature(w, i, false)); life.dataset.ready = '1'; return; }
   const lv = levelOf(w, now), lim = calmLimit(w), every = clamp(Number(w.every) || 8, 3, 120) * 1000, max = clamp(Number(w.max) || 14, 3, 20);
   // Gemeinsamer Stand (seit 2.31.5): Das Gerät, dessen eigenes Mikrofon misst (bei „Handy als Mikrofon“ das sendende
   // Handy), zählt und schreibt Anzahl (`cn`) und Zeitpunkt der letzten Flucht (`cfled`) ins Objekt; alle anderen Geräte
   // zeigen diesen Stand (über das Konto, meist unter 1 s später) und spielen die Flucht samt Ton nach.
   const writer = mic.state === 'on' && (!usesPhone(w) || remote.sending);
-  let fledNow = 0;
   if (writer) {
+    // Zählen (nur das messende Gerät). Eine Flucht gilt ab `cfled` – seit 2.33.0 kurz in der Zukunft, damit sie auf allen
+    // Geräten (auch hier) im selben Moment läuft; die Pegelanzeige am Beamer liegt ohnehin etwa so weit zurück.
+    let fled = 0;
     if (lv === null) st.last = now;
     else if (lv >= lim) {
       st.loudSince ||= now; st.last = now;
-      if (st.n > 0 && now - st.loudSince >= clamp(Number(w.delay) || 1, 0.5, 10) * 1000) { fledNow = w.flee === 'some' ? Math.ceil(st.n / 2) : st.n; st.n -= fledNow; st.fled = now; st.loudSince = now; }
+      if (st.n > 0 && now - st.loudSince >= clamp(Number(w.delay) || 1, 0.5, 10) * 1000) { fled = w.flee === 'some' ? Math.ceil(st.n / 2) : st.n; st.n -= fled; st.loudSince = now; }
     } else { st.loudSince = 0; if (st.n < max && now - st.last >= every) { st.n++; st.last = now; } }
-    if (st.n !== (Number(w.cn) || 0) || fledNow) { const n = st.n, f = fledNow ? now : null; st.seenFled = f || st.seenFled; patch(w.id, x => { x.cn = n; if (f) x.cfled = f; }); }
-  } else {
-    const target = clamp(Number(w.cn) || 0, 0, 20);
-    if (w.cfled && w.cfled !== st.seenFled) { st.seenFled = w.cfled; if (now - w.cfled < 10000 && st.n > target) { fledNow = st.n - target; st.fled = now; } }
-    st.n = target;
-  }
+    if (st.n !== (Number(w.cn) || 0) || fled) { const n = st.n, f = fled ? now + (account.rtReady() ? CALM_LEAD : 0) : null; patch(w.id, x => { x.cn = n; if (f) x.cfled = f; }); w = store.get().screen.widgets.find(x => x.id === w.id) || w; }
+  } else st.n = clamp(Number(w.cn) || 0, 0, 20);
+  // Anzeige – für alle Geräte gleich nach dem gemeinsamen Stand (cn, cfled)
+  const target = clamp(Number(w.cn) || 0, 0, 20), pend = Number(w.cfled) || 0;
+  const alive = [...life.querySelectorAll('.cw-c:not(.flee)')];
+  let fledNow = 0;
+  if (pend && pend !== st.seenFled && now >= pend) { st.seenFled = pend; if (now - pend < 10000 && alive.length > target) { fledNow = alive.length - target; st.fled = now; } }
+  const waiting = pend > now && pend !== st.seenFled;   // Flucht steht kurz bevor: bis dahin niemanden entfernen
   // Signalton (seit 2.31.2): einmal, wenn die Bewohner wegen Lärm verschwinden – nicht auf dem Handy, das nur misst
   if (fledNow && withSound && !muted && w.alarm !== false && !remote.sending) play(calmTone(w), clamp(Number(w.volume ?? 80), 0, 100) / 100);
   // Figuren an den Stand anpassen: neue kommen herein, beim Lärm fliehen sie
-  const alive = [...life.querySelectorAll('.cw-c:not(.flee)')];
   if (fledNow) alive.slice(-fledNow).forEach(c => { c.classList.add('flee'); setTimeout(() => c.remove(), 1100); });
-  else if (alive.length < st.n) for (let i = alive.length; i < st.n; i++) life.appendChild(calmCreature(w, i, life.dataset.ready === '1'));
-  else if (alive.length > st.n) alive.slice(st.n).forEach(c => c.remove());
+  else if (waiting) {}
+  else if (alive.length < target) for (let i = alive.length; i < target; i++) life.appendChild(calmCreature(w, i, life.dataset.ready === '1'));
+  else if (alive.length > target) alive.slice(target).forEach(c => c.remove());
+  st.n = writer ? st.n : target;
   life.dataset.ready = '1';
   const bar = q('level'); if (bar) bar.style.width = (lv ?? 0).toFixed(0) + '%';
   const m = q('cwmeter'); if (m) m.dataset.zone = lv === null ? 'off' : lv >= lim ? 'red' : lv >= lim - 10 ? 'yellow' : 'green';
@@ -850,7 +869,7 @@ export function click(act, w, b) {
       if (what === 'group' || what === 'roles') { const g = pickGroup(w); if (g) groups.ensureTeams(g); }
       const items = pickItems(w); if (!items.length) return toast(what === 'group' || what === 'roles' ? 'Keine Gruppe da.' : 'Niemand zum Ziehen da.'), true;
       const anim = w.anim !== false && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const roll = anim ? { start: now, dur: 1700 + Math.round(Math.random() * 500), seed: Math.floor(Math.random() * 1e6) } : null;
+      const roll = anim ? { start: startAt(now), dur: 1700 + Math.round(Math.random() * 500), seed: Math.floor(Math.random() * 1e6) } : null;
       if (what === 'roles') {
         if (!items.some(t => arr(t.memberIds).length)) return toast('In den Gruppen ist noch niemand eingeteilt.'), true;
         const assign = dealRoles(w, items), roles = roleList(w);
@@ -899,7 +918,7 @@ export function click(act, w, b) {
       patch(id, x => {
         let used = arr(x.used).filter(t => all.includes(t)); if (used.length >= all.length) used = [];
         x.used = x.remove ? [...used, pick] : [];
-        x.spin = { items, idx, from, to, start: now, dur: SPIN_MS + Math.round(Math.random() * 1200) }; x.rot = to % 360;
+        x.spin = { items, idx, from, to, start: startAt(now), dur: SPIN_MS + Math.round(Math.random() * 1200) }; x.rot = to % 360;
       });
       return true;
     }

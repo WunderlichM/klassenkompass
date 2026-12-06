@@ -2365,3 +2365,9 @@ body.presenting .stage-wrap.solo .widget.selected { box-shadow: none; }
 .stage-wrap.stack .widget.calm .cw { height: min(64vw, 380px); }
 body.presenting .stage-wrap.stack .widget.calm .cw { height: 100%; }
 .screen.remote .stage-wrap.stack .widget.calm .cw { height: auto; }
+
+/* Senden vom Handy (seit 2.33.0): kurzer Knopf mit rotem Aufnahmepunkt statt umbrechendem „× Senden beenden“ */
+.btn.send-off { white-space: nowrap; gap: 6px; flex: none; }
+.rec-dot { width: 9px; height: 9px; border-radius: 50%; background: #e03131; box-shadow: 0 0 0 0 rgba(224,49,49,.55); animation: rec-pulse 1.4s ease-out infinite; flex: none; }
+@keyframes rec-pulse { 70% { box-shadow: 0 0 0 7px rgba(224,49,49,0); } 100% { box-shadow: 0 0 0 0 rgba(224,49,49,0); } }
+@media (prefers-reduced-motion: reduce) { .rec-dot { animation: none; } }

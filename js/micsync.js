@@ -9,6 +9,8 @@ export const KEEP = 30;       // Messwerte je Paket (3 s) – überbrückt ausge
 export const SEND_MS = 300;   // so oft sendet das Handy
 export const POLL_MS = 300;   // so oft fragt der PC ab
 export const DELAY = 1200;    // Abstand der Wiedergabe zum neuesten Messwert (ms)
+export const FAST_DELAY = 250;   // seit 2.33.0: Startwert, wenn die Pakete über den Funkkanal kommen (wächst bei Bedarf)
+export const FAST_RESERVE = 150; // Reserve über der spätesten Ankunft der letzten Pakete
 const STALE = 4000;           // ohne neue Werte gilt das Handy als getrennt
 
 // Handy: Messwerte sammeln und Pakete bilden
@@ -26,7 +28,7 @@ export function packer(id = Math.random().toString(36).slice(2, 8)) {
 // größer, nie kleiner – der kleinste Wert der letzten 30 s ist daher der beste Bezug (schwankt kaum, folgt leicht
 // abweichenden Uhren). Die Wiedergabe läuft so weit dahinter, dass auch verspätete Pakete rechtzeitig da sind:
 // fest mindestens `delay`, bei sehr unruhigem Netz entsprechend mehr.
-export function player({ delay = DELAY } = {}) {
+export function player({ delay = DELAY, reserve = STEP * 3 } = {}) {
   const q = new Map(), offs = [], lates = [];
   let id = null, maxSeq = 0, recv = 0, lag = delay, want = delay, off = null, tick = null;
   const reset = () => { q.clear(); offs.length = 0; lates.length = 0; maxSeq = 0; lag = want = delay; off = tick = null; };
@@ -43,7 +45,7 @@ export function player({ delay = DELAY } = {}) {
       maxSeq = p.seq; recv = now;
       offs.push([now, now - p.seq * STEP]); while (offs.length && offs[0][0] < now - 30000) offs.shift();
       // Puffer: so lang wie das späteste der letzten Pakete plus Reserve (wird in level() gleitend angepasst)
-      want = Math.max(delay, Math.min(5000, Math.max(...lates) + STEP * 3));
+      want = Math.max(delay, Math.min(5000, Math.max(...lates) + reserve));
       if (off === null) off = offset();
     },
     level(now) {

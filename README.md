@@ -2,6 +2,13 @@
 
 Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung und Teams), **Turniere** (mit Einzelranglisten), **Hallenpläne**, ein **Kartenquiz** und ein **Unterrichtsbildschirm** mit Timern, Stoppuhren, Intervalltimer, QR-Codes, Hallenplänen und – seit 2.5.0 – Zufallsauswahl (seit 2.28.0 Person, Gruppe oder Zahl), Arbeitsform, Auftragskarte, Stundenablauf, Ruhezeichen, Diensten, Hilfe-Warteliste, Anzeigetafel, Stationen und Tafel – sowie seit 2.13.0 eine **Delay-Cam** (Kamerabild mit Verzögerung).
 
+## Neu in 2.33.0
+
+- **Pegel vom Handy über die Sofort-Verbindung (`js/widgets.js`, `js/micsync.js`):** Das Handy schickt jeden Messwert (alle 0,1 s) verschlüsselt über den Funkkanal statt alle 0,3 s über die Tabelle `live_mic`. Der Beamer spielt mit kleinem Puffer (Start 0,25 s, wächst bei Bedarf) ab – etwa 0,2–0,4 s hinter dem Handy statt 1,3–2 s. Die Tabelle bleibt als Rückfall (jede Sekunde). `tools/micsync-test.mjs` prüft beide Wege.
+- **Änderungen am Bildschirm sofort mitschicken (`js/account.js`):** Nach jeder Änderung geht der Bildschirm verschlüsselt über den Funkkanal an die anderen Geräte (etwa 0,1 s); gespeichert wird wie bisher im Konto. Weichen zwei Stände nur im Bildschirm ab, werden sie je Objekt zusammengeführt statt nachzufragen.
+- **Gemeinsamer Start von Animationen (`js/widgets.js`):** Ziehen, Rollen, Glücksrad und die Flucht in der Ruhe-Welt beginnen mit verbundenem zweitem Gerät kurz in der Zukunft (0,2 bzw. 0,4 s, gemeinsame Uhr) – so laufen sie überall im selben Moment.
+- **Handy: „Senden beenden“ (`styles.css`):** kurzer Knopf „Stopp“ mit rotem Aufnahmepunkt statt umbrechendem Text.
+
 ## Neu in 2.32.3
 
 - **Handy-Mikrofon: erst umstellen, wenn es läuft (`js/widgets.js`):** Beim Test im eingebauten Browser (dort ist das Mikrofon gesperrt) stellte sich das Objekt schon auf „Handy als Mikrofon“ um, bevor das Mikrofon lief – der Beamer hätte dann vergeblich gewartet. Jetzt wird erst umgestellt, wenn das Handy wirklich misst und sendet. Der Hinweis nennt den Knopf „Hier messen“.

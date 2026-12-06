@@ -1,18 +1,23 @@
 // Prüft die Übertragung Handy → PC (js/micsync.js) mit simuliertem Netz: Verzögerung, Schwankung, verlorene Abfragen,
 // leicht abweichende Uhren. Aufruf: node tools/micsync-test.mjs
-import { packer, player, STEP, SEND_MS, POLL_MS, DELAY } from '../js/micsync.js';
+import { packer, player, STEP, SEND_MS, POLL_MS, DELAY, FAST_DELAY, FAST_RESERVE } from '../js/micsync.js';
 
-function run({ jitter = 250, loss = 0.15, drift = 1.0, seconds = 300, seed = 7 } = {}) {
+// fast: Pakete über den Funkkanal (seit 2.33.0) – nach jedem Messwert gesendet, kommen direkt an (ohne Tabelle und Abfrage)
+function run({ jitter = 250, loss = 0.15, drift = 1.0, seconds = 300, seed = 7, fast = false } = {}) {
   let r = seed; const rnd = () => ((r = (r * 1103515245 + 12345) % 2147483648) / 2147483648);
-  const pk = packer('A'), pl = player(); const sent = [], inbox = []; let row = null;
+  const pk = packer('A'), pl = fast ? player({ delay: FAST_DELAY, reserve: FAST_RESERVE }) : player(); const sent = [], inbox = []; let row = null;
   const vals = [];                     // Messwerte des Handys nach Nummer
   let n = 0, holds = 0, wrong = 0, last = null, warps = 0, delaySum = 0;
-  let nextSample = 0, nextSend = SEND_MS;
+  let nextSample = 0, nextSend = fast ? STEP : SEND_MS;
   for (let t = 0; t < seconds * 1000; t += 10) {
     const tp = t * drift;   // Uhr des Handys (läuft bei drift ≠ 1 etwas anders)
     if (tp >= nextSample) { nextSample += STEP; const v = Math.round(50 + 45 * Math.sin(tp / 700) * Math.sin(tp / 173)); pk.push(v); vals[pk.seq] = v; }
     // Das Handy lädt hoch (mit Verzögerung); der Server behält die zuletzt eingetroffene Zeile
-    if (tp >= nextSend) { nextSend += SEND_MS; sent.push({ at: t + 80 + rnd() * jitter, p: pk.packet() }); }
+    if (tp >= nextSend) {
+      nextSend += fast ? STEP : SEND_MS;
+      if (fast) { if (rnd() > loss) inbox.push({ at: t + 30 + rnd() * jitter, p: pk.packet() }); }
+      else sent.push({ at: t + 80 + rnd() * jitter, p: pk.packet() });
+    }
     sent.sort((a, b) => a.at - b.at);
     while (sent.length && sent[0].at <= t) row = sent.shift().p;
     // Abfrage des PCs: liest die Zeile jetzt, die Antwort kommt nach einer Netzverzögerung an (oder geht verloren)
@@ -31,7 +36,7 @@ function run({ jitter = 250, loss = 0.15, drift = 1.0, seconds = 300, seed = 7 }
   }
   return { holds: (holds / n * 100).toFixed(2), wrong: (wrong / n * 100).toFixed(2), warps, delay: Math.round(delaySum / n) };
 }
-const cases = [['ruhiges WLAN', { jitter: 60, loss: 0 }], ['normales WLAN', {}], ['wackeliges WLAN', { jitter: 600, loss: 0.35 }], ['Handy-Uhr 1 % schneller', { drift: 1.01 }]];
+const cases = [['Funkkanal, ruhig', { fast: true, jitter: 40, loss: 0 }], ['Funkkanal, normal', { fast: true, jitter: 120, loss: 0.05 }], ['Funkkanal, wackelig', { fast: true, jitter: 400, loss: 0.2 }], ['ruhiges WLAN', { jitter: 60, loss: 0 }], ['normales WLAN', {}], ['wackeliges WLAN', { jitter: 600, loss: 0.35 }], ['Handy-Uhr 1 % schneller', { drift: 1.01 }]];
 let ok = true;
 for (const [name, o] of cases) {
   const res = run(o); const pass = Number(res.holds) < 1 && Number(res.wrong) < 1 && res.warps < 5;
