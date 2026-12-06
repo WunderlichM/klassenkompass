@@ -2,6 +2,12 @@
 
 Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung und Teams), **Turniere** (mit Einzelranglisten), **Hallenpläne**, ein **Kartenquiz** und ein **Unterrichtsbildschirm** mit Timern, Stoppuhren, Intervalltimer, QR-Codes, Hallenplänen und – seit 2.5.0 – Zufallsauswahl (seit 2.28.0 Person, Gruppe oder Zahl), Arbeitsform, Auftragskarte, Stundenablauf, Ruhezeichen, Diensten, Hilfe-Warteliste, Anzeigetafel, Stationen und Tafel – sowie seit 2.13.0 eine **Delay-Cam** (Kamerabild mit Verzögerung).
 
+## Neu in 2.31.8
+
+**Neuer Datenstand 19:** Ältere Fassungen würden eine Ruhe-Welt beim Speichern löschen; sie speichern deshalb nichts mehr, bis sie aktualisiert sind.
+
+- **Fehler behoben: Ruhe-Welt wurde nicht abgeglichen (`js/store.js`):** Die Objekt-Art `calm` fehlte in der Liste der bekannten Objekte (`WIDGET_TYPES`). Folgen: Beim Senden ergab der Fingerabdruck „keine Änderung“ (die Ruhe-Welt wurde dabei aussortiert), also ging nichts ans Konto; beim Empfangen und Neuladen verschwand sie, und als Favorit ließ sie sich nicht speichern. Geprüft: Alle 23 Objekt-Arten der Leiste überstehen jetzt Laden, Abgleich und Favoriten.
+
 ## Neu in 2.31.7
 
 - **„Psst“ natürlicher (`js/sound.js`):** Neu aufgebaut wie ein geflüstertes „Psst“: „P“ als kurzer, weicher Luftstoß, dann ein helles „sss“ aus reinem weißem Rauschen (Hochpass, Betonung um 6,8 kHz, leicht abwärts wandernd, mit unruhigem Atem), eine kurze Pause und ein knackiges „t“. Keine tiefen Rauschanteile mehr (die klangen nach Wind), kaum Hall, Lautstärke so, dass nichts übersteuert.
