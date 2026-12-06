@@ -131,7 +131,7 @@ function shellHtml(s, presenting) {
       <div class="stage" id="stage" style="height:${SCREEN_H}px"><!--stage--></div>
     </div>
     <div class="dock no-present">
-      ${ADD_GROUPS.map(([cat, kinds]) => `<div class="add-row" role="group" aria-label="${cat}"><span class="add-cat">${cat}</span>${kinds.map(k => allAdd.find(a => a.kind === k)).filter(Boolean).map(a => `<button class="add-btn" data-act="add" data-kind="${a.kind}">${icon(a.ic, 18)}<span>${a.label}</span></button>`).join('')}</div>`).join('')}
+      ${favRow(s)}${ADD_GROUPS.map(([cat, kinds]) => `<div class="add-row" role="group" aria-label="${cat}"><span class="add-cat">${cat}</span>${kinds.map(k => allAdd.find(a => a.kind === k)).filter(Boolean).map(a => `<button class="add-btn" data-act="add" data-kind="${a.kind}">${icon(a.ic, 18)}<span>${a.label}</span></button>`).join('')}</div>`).join('')}
       <div class="dock-row">
         <span class="muted small-text dock-hint">Objekte an freien Stellen ziehen · Ecke für die Größe · Pfeiltasten zum Verschieben</span><span class="muted small-text stack-hint">Auf dem Handy stehen alle Objekte groß untereinander; „Große Ansicht“ füllt den ganzen Bildschirm. Die freie Anordnung zeigen PC und Tablet.</span>
         <button class="btn ghost sm" data-act="layouts" title="Anordnungen speichern und wieder laden, z. B. Ankommen, Arbeitsphase, Aufräumen">${icon('layers', 15)} Vorlagen${s.layouts?.length ? ` <span class="badge">${s.layouts.length}</span>` : ''}</button>
@@ -158,6 +158,18 @@ function fit() {
   const wrap = root?.querySelector('#stage-wrap'), stage = root?.querySelector('#stage'); if (!wrap || !stage) return;
   const z = zoom, availW = wrap.clientWidth;
   const presenting = document.body.classList.contains('presenting');
+  // Große Ansicht mit nur einem Objekt (seit 2.31.1): Es füllt ohne Rahmen den ganzen Bildschirm
+  const solo = presenting && scr().widgets.length === 1;
+  wrap.classList.toggle('solo', solo);
+  if (solo) {
+    const vh0 = window.visualViewport?.height || innerHeight;
+    scale = 1; stage.style.transform = 'none'; stage.style.marginLeft = '0'; wrap.classList.remove('scroll-x', 'stack');
+    root.querySelector('.screen')?.classList.remove('stacked');
+    // die Bühne liegt fest über dem ganzen Fenster (CSS .stage-wrap.solo)
+    stage.style.width = (window.visualViewport?.width || innerWidth) + 'px'; stage.style.height = vh0 + 'px'; wrap.style.height = '';
+    return;
+  }
+  stage.style.width = W() + 'px'; stage.style.height = SCREEN_H + 'px';
   // Tablett hochkant in der großen Ansicht: Objekte groß untereinander statt einer kleinen 16:9-Bühne
   const stack = isPhone() || (availW < 640 && (z === 'auto' || presenting)) || (presenting && isTouch() && innerHeight > innerWidth);
   wrap.classList.toggle('stack', stack);
@@ -192,9 +204,11 @@ function fit() {
 
 // ---------- Widgets ----------
 function frame(w, inner, cls = '') {
-  return `<div class="widget ${cls} ${selected === w.id ? 'selected' : ''}" data-wid="${esc(w.id)}" tabindex="0" style="left:${w.x}px;top:${w.y}px;width:${w.width}px;height:${w.height}px;order:${Math.round(w.y / 20) * 10000 + Math.round(w.x)}">
-    <div class="w-head" data-drag><span class="w-title">${esc(w.label || '')}</span>
-      <span class="w-tools"><button class="icon-btn xs" data-act="settings" title="Einstellungen">${icon('gear', 15)}</button><button class="icon-btn xs" data-act="remove" title="Entfernen">${icon('trash', 15)}</button></span></div>
+  // seit 2.31.1: ohne Titelzeile – Zahnrad und Papierkorb schweben oben rechts und erscheinen beim Darüberfahren bzw.
+  // Antippen; der Titel bleibt als Name für Vorleseprogramme (aria-label)
+  return `<div class="widget ${cls} ${selected === w.id ? 'selected' : ''}" data-wid="${esc(w.id)}" tabindex="0" aria-label="${esc(w.label || '')}" style="left:${w.x}px;top:${w.y}px;width:${w.width}px;height:${w.height}px;order:${Math.round(w.y / 20) * 10000 + Math.round(w.x)}">
+    <div class="w-head" data-drag>
+      <span class="w-tools"><button class="icon-btn xs" data-act="fav" title="Als Favorit speichern – steht dann oben in der Leiste">${icon('star', 15)}</button><button class="icon-btn xs" data-act="settings" title="Einstellungen">${icon('gear', 15)}</button><button class="icon-btn xs" data-act="remove" title="Entfernen">${icon('trash', 15)}</button></span></div>
     <div class="w-body">${inner}</div><div class="w-resize" data-resize title="Größe ändern"></div></div>`;
 }
 const ctrl = (w, running, extra = '') => `<div class="w-ctrl">
@@ -591,6 +605,9 @@ async function onClick(e) {
       break;
     }
     case 'add': addWidget(b.dataset.kind); break;
+    case 'add-fav': addFav(b.dataset.fav); break;
+    case 'fav': if (w) saveFav(w); break;
+    case 'fav-del': { const f = (scr().favs || []).find(x => x.id === b.dataset.fav); if (f && await confirmDialog('Favorit entfernen', `„${f.name}“ aus den Favoriten entfernen? Objekte auf dem Bildschirm bleiben.`)) store.update(s => { s.screen.favs = (s.screen.favs || []).filter(x => x.id !== f.id); }); break; }
     case 'bg': store.update(s => { s.screen.background = b.dataset.bg; }); break;
     case 'present': toggleFullscreen(); draw(); break;
     case 'mute': muted = !muted; draw(); break;
@@ -769,6 +786,41 @@ function bindTone(el) {
 
 // ---------- Vorlagen: Anordnungen des Bildschirms speichern und wieder laden ----------
 // Beim Laden beginnen Timer, Stoppuhren und Intervalle von vorn; Inhalte (Aufträge, Dienste, Punkte) bleiben wie gespeichert.
+// ---------- Favoriten (seit 2.31.1) ----------
+// Ein Objekt samt Einstellungen unter einem Namen merken (Stern am Objekt); Favoriten stehen ganz oben in der Leiste,
+// ein Klick setzt eine frische Kopie auf den Bildschirm (Zeit zurückgesetzt, nichts gezogen). Mit dem Konto auf allen Geräten.
+const MAX_FAVS = 24;
+const kindOf = w => (w.type === 'timer' ? w.style : w.type === 'stopwatch' && w.mode === 'people' ? 'people' : w.type);
+function favCopy(w) {
+  const x = freshCopy(w);
+  for (const k of ['roll', 'spin', 'assign']) if (k in x) x[k] = null;
+  for (const k of ['current', 'drawn']) if (k in x) x[k] = [];
+  return x;
+}
+function favRow(s) {
+  const favs = s.favs || [];
+  return `<div class="add-row fav-row" role="group" aria-label="Favoriten"><span class="add-cat">${icon('star', 13)} Favoriten</span>${favs.length ? favs.map(f => { const a = allAdd.find(x => x.kind === kindOf(f.w));
+    return `<span class="fav-chip"><button class="add-btn" data-act="add-fav" data-fav="${esc(f.id)}" title="${esc(f.name)} hinzufügen">${icon(a?.ic || 'star', 18)}<span>${esc(f.name)}</span></button><button class="fav-x" data-act="fav-del" data-fav="${esc(f.id)}" title="Favorit „${esc(f.name)}“ entfernen" aria-label="Favorit entfernen">${icon('x', 12)}</button></span>`; }).join('')
+    : `<span class="fav-empty muted small-text">Mit dem Stern ${icon('star', 13)} oben rechts an einem Objekt speicherst du es samt Einstellungen als Favorit – dann steht es hier.</span>`}</div>`;
+}
+async function saveFav(w) {
+  const favs = scr().favs || [];
+  if (favs.length >= MAX_FAVS) return toast(`Höchstens ${MAX_FAVS} Favoriten – entferne zuerst einen.`);
+  const def = w.label || allAdd.find(a => a.kind === kindOf(w))?.label || 'Favorit';
+  dialog({ title: 'Als Favorit speichern', submit: 'Speichern', body: `<label class="field">Name<input class="input" name="name" maxlength="40" value="${esc(def)}" required></label><p class="muted small-text">Der Favorit steht oben in der Leiste. Gespeichert werden alle Einstellungen dieses Objekts und seine Größe – z. B. „Mochi 5 Minuten mit Ziehung“.</p>`,
+    onSubmit: fd => { const name = String(fd.get('name') || '').trim().slice(0, 40); if (!name) throw new Error('Bitte einen Namen eintragen.');
+      const copy = favCopy(w); delete copy.x; delete copy.y;
+      store.update(s => { s.screen.favs = [...(s.screen.favs || []), { id: uid(), name, w: copy }]; });
+      toast(`„${name}“ steht jetzt oben bei den Favoriten.`); } });
+}
+function addFav(id) {
+  const f = (scr().favs || []).find(x => x.id === id); if (!f) return;
+  if (scr().widgets.length >= MAX_WIDGETS) return toast(`Höchstens ${MAX_WIDGETS} Objekte pro Bildschirm.`);
+  const w = favCopy(f.w); w.label = w.label || f.name;
+  Object.assign(w, freeSpot(w.width, w.height));
+  selected = w.id; store.update(s => { s.screen.widgets.push(w); });
+  if (isStack()) requestAnimationFrame(() => root?.querySelector(`[data-wid="${CSS.escape(w.id)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+}
 function freshCopy(w) {
   const x = { ...structuredClone(w), id: uid() };
   if ('endsAt' in x) { x.endsAt = null; x.remainingMs = x.durationMs; }
@@ -828,6 +880,8 @@ function helpDialog() {
       <li><b>Stationen:</b> Zeit je Station und Wechselzeit; die Tabelle zeigt, welche Gruppe an welcher Station ist und wohin sie wechselt – auf Wunsch mit Hallenplan daneben.</li>
       <li><b>Tafel:</b> Schreiben und Malen mit Stift, Finger oder Maus – fünf Farben, drei Strichstärken, Radierer (Striche antippen), „zurück“ und „wischen“. Hintergrund am Zahnrad: Weiß, Tafelgrün, liniert oder kariert. Verschieben an der Kopfzeile.</li>
       <li><b>Vorlagen:</b> Unten „Vorlagen“ speichert die jetzige Anordnung unter einem Namen (z. B. Ankommen, Arbeitsphase, Aufräumen) und lädt sie wieder.</li>
+      <li><b>Favoriten:</b> Der Stern oben rechts an einem Objekt speichert es samt Einstellungen und Größe unter einem Namen (z. B. „Mochi 5 Minuten mit Ziehung“). Favoriten stehen ganz oben in der Leiste; ein Klick setzt eine frische Kopie auf den Bildschirm, das × entfernt den Favoriten.</li>
+      <li><b>Werkzeuge am Objekt:</b> Stern, Zahnrad und Papierkorb erscheinen oben rechts, wenn du mit der Maus über das Objekt fährst oder es antippst. Ist in der Großen Ansicht nur ein Objekt da, füllt es ohne Rahmen den ganzen Bildschirm.</li>
       <li><b>Hallenplan:</b> Zeigt einen Plan aus dem Bereich Hallenpläne, z. B. neben dem Intervalltimer. Am Zahnrad den Plan wählen.</li>
       <li><b>Intervalltimer:</b> Trainingszeit, Satzpause, Sätze, Runden, Rundenpause, Lautstärke und Töne einstellen. Die Phasen wechseln automatisch.</li>
       <li><b>Töne:</b> Der Browser spielt Töne nur, solange die Seite geöffnet und das Gerät nicht gesperrt ist. Mit „Töne an/aus“ schaltest du alle Signale stumm. Läuft auf dem Gerät Musik (Spotify, YouTube), kann die App sie bei Signalen leiser stellen oder kurz anhalten: Zahnrad oben rechts → „Musik bei Signalen“.</li>

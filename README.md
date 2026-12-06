@@ -2,6 +2,15 @@
 
 Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung und Teams), **Turniere** (mit Einzelranglisten), **Hallenpläne**, ein **Kartenquiz** und ein **Unterrichtsbildschirm** mit Timern, Stoppuhren, Intervalltimer, QR-Codes, Hallenplänen und – seit 2.5.0 – Zufallsauswahl (seit 2.28.0 Person, Gruppe oder Zahl), Arbeitsform, Auftragskarte, Stundenablauf, Ruhezeichen, Diensten, Hilfe-Warteliste, Anzeigetafel, Stationen und Tafel – sowie seit 2.13.0 eine **Delay-Cam** (Kamerabild mit Verzögerung).
 
+## Neu in 2.31.1
+
+**Neuer Datenstand 18** (Favoriten): Ältere Fassungen speichern danach nichts mehr ins Konto, bis sie aktualisiert sind.
+
+- **Objekte ohne Titelzeile (`js/screen.js`, `styles.css`):** Die Kopfzeile mit Titel entfällt; Stern, Zahnrad und Papierkorb schweben klein oben rechts und erscheinen beim Darüberfahren, beim Antippen bzw. wenn das Objekt ausgewählt ist (auf dem Handy immer). Der Inhalt hat dadurch mehr Platz; der Titel bleibt als Name für Vorleseprogramme (`aria-label`).
+- **Ein Objekt füllt die Große Ansicht:** Ist in der Großen Ansicht nur ein Objekt auf dem Bildschirm, füllt es ohne Rahmen, Schatten und Ecken das ganze Fenster (`.stage-wrap.solo`, Bühne fest über dem Fenster); Inhalt wächst über die Containergrößen mit.
+- **Favoriten (`screen.favs`):** Der Stern an einem Objekt speichert es samt Einstellungen und Größe unter einem Namen (höchstens 24). Favoriten stehen ganz oben in der Leiste („Favoriten“); ein Klick setzt eine frische Kopie auf den Bildschirm (Zeit zurückgesetzt, nichts gezogen), × entfernt den Favoriten nach Rückfrage. Mit Konto auf allen Geräten.
+- **Fehler behoben:** Bei Timern mit „Am Ende ziehen“ stand vor dem Ende ein leeres Kästchen.
+
 ## Neu in 2.31.0
 
 **Neuer Datenstand 17** (Ordnungsdienste je Lerngruppe): Ältere Fassungen speichern danach nichts mehr ins Konto, bis sie aktualisiert sind.

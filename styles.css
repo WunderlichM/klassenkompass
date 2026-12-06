@@ -217,10 +217,12 @@ textarea.input { resize: vertical; min-height: 80px; }
 .widget:focus-visible { outline: none; }
 .widget.selected { box-shadow: 0 0 0 2.5px var(--accent), 0 10px 34px rgba(30,40,60,.18); }
 .widget.dragging { opacity: .92; cursor: grabbing; }
-.w-head { display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 14px; border-bottom: 1px solid #efefea; cursor: grab; min-height: 38px; }
-.w-title { flex: 1; font-size: 14px; font-weight: 600; color: #555661; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.w-tools { display: flex; gap: 2px; opacity: .55; } .widget:hover .w-tools, .widget.selected .w-tools { opacity: 1; }
-.w-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 10px 14px 14px; min-height: 0; cursor: grab; }
+/* seit 2.31.1: keine Titelzeile – Werkzeuge schweben oben rechts, nur beim Darüberfahren bzw. ausgewählt sichtbar */
+.w-head { position: absolute; top: 6px; right: 6px; z-index: 6; display: flex; padding: 2px; border-radius: 10px; background: rgba(255,255,255,.88); box-shadow: 0 1px 6px rgba(0,0,0,.12); cursor: grab; opacity: 0; pointer-events: none; transition: opacity .15s; }
+.widget:hover .w-head, .widget.selected .w-head, .widget:focus-within .w-head { opacity: 1; pointer-events: auto; }
+.w-title { display: none; }
+.w-tools { display: flex; gap: 2px; }
+.w-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 14px; min-height: 0; cursor: grab; }
 .w-resize { position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; cursor: nwse-resize; background: linear-gradient(135deg, transparent 50%, rgba(0,0,0,.18) 50% 58%, transparent 58% 70%, rgba(0,0,0,.18) 70% 78%, transparent 78%); }
 .time { font-variant-numeric: tabular-nums; font-weight: 700; letter-spacing: -.02em; color: #2c2e36; line-height: 1; font-size: 54px; }
 .time.big { font-size: clamp(48px, 9cqw, 120px); }
@@ -780,14 +782,13 @@ body.presenting .stage-wrap.stack .qr-box { width: min(88cqw, 66cqh); }
   .swatch { width: 34px; height: 34px; }
   .round-btn { width: 52px; height: 52px; }
   .stage { --ctl: 52px; }
-  .w-tools { opacity: 1; }
-  .w-head { min-height: 48px; }
+  .w-head { padding: 4px; }
   .w-resize { width: 36px; height: 36px; }
   .student-list li, .team li { min-height: 40px; }
   details summary { padding: 8px 0; }
   .link { min-height: 32px; }
 }
-@media (hover: none) { .w-tools { opacity: 1; } }
+@media (hover: none) { .stage-wrap.stack .w-head { opacity: .9; pointer-events: auto; } }
 
 /* Tablett */
 @media (max-width: 1100px) {
@@ -2227,7 +2228,7 @@ body.presenting .jeo-run .run-head { margin-bottom: 10px; }
 [data-theme="dark"] .album-tile.got .pet-card { filter: none; }
 .danger-link { color: #b23b3b; }
 /* Ruhe-Welt (seit 2.31.0): Ozean oder Weltall; Bewohner schwimmen bzw. treiben quer durchs Bild */
-.widget.calm .w-body { padding: 0; overflow: hidden; border-radius: 0 0 inherit inherit; }
+.widget.calm .w-body { padding: 0; overflow: hidden; border-radius: inherit; }
 .cw { position: relative; width: 100%; height: 100%; overflow: hidden; container-type: size; }
 .cw-bg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .cw-life { position: absolute; inset: 0; pointer-events: none; }
@@ -2333,3 +2334,19 @@ body.presenting .cw-hud .w-ctrl { display: none; }
 .timer:has(.t-endpick:not([hidden])) .time { font-size: min(10cqw, 7cqh) !important; }
 .timer:has(.t-endpick:not([hidden])) .circle-timer { width: min(55cqw, 34cqh); }
 .timer:has(.t-endpick:not([hidden])) .w-ctrl { display: none; }
+
+/* Große Ansicht mit nur einem Objekt (seit 2.31.1): ganzer Bildschirm, kein Rahmen */
+body.presenting .stage-wrap.solo { position: fixed; inset: 0; z-index: 30; margin: 0; border: 0; border-radius: 0; }
+body.presenting .stage-wrap.solo .widget { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+body.presenting .stage-wrap.solo .w-resize, body.presenting .stage-wrap.solo .w-head { display: none; }
+body.presenting .stage-wrap.solo .widget.selected { box-shadow: none; }
+/* Favoriten (seit 2.31.1): ganz oben in der Leiste */
+.fav-row .add-cat { color: #b07a00; background: color-mix(in srgb, #ffd43b 18%, var(--surface)); gap: 5px; }
+.fav-chip { position: relative; flex: 1 0 auto; display: flex; }
+.fav-chip .add-btn { flex: 1 0 auto; padding-right: 30px; }
+.fav-x { position: absolute; right: 6px; top: 50%; translate: 0 -50%; width: 20px; height: 20px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--muted); opacity: 0; cursor: pointer; }
+.fav-chip:hover .fav-x, .fav-x:focus-visible { opacity: 1; }
+.fav-x:hover { background: #d0453a; color: #fff; }
+@media (hover: none) { .fav-x { opacity: .7; } }
+.fav-empty { display: flex; align-items: center; gap: 5px; padding: 10px 16px; }
+.t-endpick[hidden] { display: none; }
