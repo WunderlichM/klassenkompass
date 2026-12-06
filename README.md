@@ -2,6 +2,10 @@
 
 Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung und Teams), **Turniere** (mit Einzelranglisten), **Hallenpläne**, ein **Kartenquiz** und ein **Unterrichtsbildschirm** mit Timern, Stoppuhren, Intervalltimer, QR-Codes, Hallenplänen und – seit 2.5.0 – Zufallsauswahl (seit 2.28.0 Person, Gruppe oder Zahl), Arbeitsform, Auftragskarte, Stundenablauf, Ruhezeichen, Diensten, Hilfe-Warteliste, Anzeigetafel, Stationen und Tafel – sowie seit 2.13.0 eine **Delay-Cam** (Kamerabild mit Verzögerung).
 
+## Neu in 2.31.4
+
+- **Ruhe-Welt im Dunkelmodus lesbar (`styles.css`):** Die Leiste unten erbte im Dunkelmodus die helle Textfarbe (hell auf hell). Jetzt feste Farben: im Ozean dunkle Schrift auf heller Leiste, im Weltall helle Schrift auf dunkler Leiste – auch Knöpfe, Pegel und Handy-Hinweis. Längere Hinweise dürfen zwei Zeilen lang sein statt abgeschnitten zu werden.
+
 ## Neu in 2.31.3
 
 - **Mochi-Timer neu (`js/timerart.js`, `js/screen.js`):** Das Mochi wird jetzt von einer Seite her gegessen (schräg von rechts oben nach links unten), in 12 Bissen mit gezackter Bisskante – es bleibt immer ein zusammenhängendes Stück übrig, nichts schwebt mehr in der Luft. Jeder neue Durchlauf (Start nach dem Zurücksetzen bzw. nach Ablauf, oder „Zurücksetzen“) zeigt eine zufällige Variante: 8 Farben (Sakura, Matcha, Klassisch, Mango, Ube, Schoko, Pfirsich, Himmel), 8 Gesichter (fröhlich, große Augen, müde, staunend, zwinkernd, Katzenmund, lachend, Sternenaugen) und manchmal eine Verzierung (Blatt, Erdbeere, Sesam, Blüte). Pause und Weiterlaufen behalten die Variante (`vseed` am Timer, auf allen Geräten gleich).
