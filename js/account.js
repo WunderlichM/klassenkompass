@@ -121,7 +121,7 @@ export async function init({ conflict, changed }) {
   store.subscribe(() => {
     if (applying || !loggedIn()) return;
     dirty = true; meta.dirty = true; saveMeta();
-    clearTimeout(timer); timer = setTimeout(syncNow, watchTimer ? 300 : 1500);
+    clearTimeout(timer); timer = setTimeout(syncNow, watching ? 80 : 1500);
     onChange(status());
   });
   addEventListener('focus', () => syncNow());
@@ -214,20 +214,53 @@ export async function micPut(obj) {
 // ---------- Schneller Abgleich am Bildschirm (seit 2.30.0, „Handy als Fernbedienung“) ----------
 // Solange der Bildschirm offen ist, sendet das Gerät Änderungen nach 0,3 s (statt 1,5 s) und fragt alle 2 s nur die
 // Versionsnummer im Konto ab (winzige Anfrage). Hat ein anderes Gerät – z. B. das Handy – etwas geändert, wird der neue
-// Stand sofort geholt. So steuert das Handy den Bildschirm am Beamer mit etwa 1–3 s Verzögerung.
-let watchTimer = null;
+// Stand sofort geholt. So steuert das Handy den Bildschirm am Beamer mit etwa 1–3 s Verzögerung (seit 2.32.0 mit Sofort-Meldung meist unter 1 s).
+let watchTimer = null, watching = false;
 export function watchRemote(on) {
-  clearInterval(watchTimer); watchTimer = null;
-  if (!on || !enabled) return;
-  watchTimer = setInterval(async () => {
-    if (document.visibilityState !== 'visible' || !loggedIn() || busy || state === 'conflict' || state === 'login' || !navigator.onLine) return;
-    try {
-      const rows = await call(`/rest/v1/vaults?select=version&user_id=eq.${session.user.id}`);
-      const v = rows?.[0]?.version;
-      if (v != null && v !== meta.version) syncNow();
-    } catch {}
-  }, 2000);
+  watching = !!on; clearTimeout(watchTimer); watchTimer = null;
+  if (!on || !enabled) { rtClose(); return; }
+  rtOpen();
+  // Rückfall: Versionsnummer abfragen – alle 2 s ohne Funkkanal, alle 15 s mit (falls einmal eine Meldung verloren geht)
+  const loop = async () => {
+    if (!watching) return;
+    if (document.visibilityState === 'visible' && loggedIn() && !busy && state !== 'conflict' && state !== 'login' && navigator.onLine) {
+      try { const rows = await call(`/rest/v1/vaults?select=version&user_id=eq.${session.user.id}`); const v = rows?.[0]?.version; if (v != null && v !== meta.version) syncNow(); } catch {}
+    }
+    if (watching) watchTimer = setTimeout(loop, rt?.joined ? 15000 : 2000);
+  };
+  watchTimer = setTimeout(loop, 2000);
 }
+
+// ---------- Sofort-Benachrichtigung (seit 2.32.0) ----------
+// Über den Funkkanal von Supabase (Realtime „Broadcast“, WebSocket) meldet ein Gerät nach jedem Speichern nur die neue
+// Versionsnummer an die anderen Geräte desselben Kontos; die holen den Stand sofort (statt bis zu 2 s auf die nächste
+// Abfrage zu warten). Keine Inhalte im Kanal – die Daten laufen weiter verschlüsselt über das Konto. Kanalname aus der
+// Kontokennung; ohne Funkkanal (z. B. gesperrtes Netz) bleibt es bei der Abfrage alle 2 s.
+const deviceId = Math.random().toString(36).slice(2);
+let rt = null, rtBackoff = 1000;
+function rtOpen() {
+  if (rt || !loggedIn() || !enabled || typeof WebSocket === 'undefined') return;
+  let ws; try { ws = new WebSocket(SUPABASE_URL.replace(/^http/, 'ws') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(SUPABASE_KEY) + '&vsn=1.0.0'); } catch { return; }
+  const me = rt = { ws, joined: false, ref: 1, hb: 0, topic: 'realtime:kk-' + session.user.id };
+  me.send = (event, payload, topic = me.topic) => { if (ws.readyState !== 1) return; try { ws.send(JSON.stringify({ topic, event, payload, ref: String(++me.ref), join_ref: topic === 'phoenix' ? null : '1' })); } catch {} };
+  ws.onopen = () => {
+    ws.send(JSON.stringify({ topic: me.topic, event: 'phx_join', payload: { config: { broadcast: { self: false, ack: false }, presence: { key: '' }, private: false } }, ref: '1', join_ref: '1' }));
+    me.hb = setInterval(() => me.send('heartbeat', {}, 'phoenix'), 25000);
+  };
+  ws.onmessage = m => {
+    let d; try { d = JSON.parse(m.data); } catch { return; }
+    if (d.event === 'phx_reply' && d.ref === '1') { me.joined = d.payload?.status === 'ok'; if (me.joined) rtBackoff = 1000; return; }
+    if (d.event === 'broadcast' && d.payload?.event === 'v') {
+      const p = d.payload.payload || {};
+      if (p.from !== deviceId && p.v !== meta.version) { clearTimeout(timer); syncNow(); }
+    }
+  };
+  ws.onerror = () => {};
+  ws.onclose = () => { clearInterval(me.hb); if (rt === me) rt = null; if (watching) setTimeout(rtOpen, rtBackoff = Math.min(30000, rtBackoff * 2)); };
+}
+function rtClose() { const r = rt; rt = null; if (!r) return; clearInterval(r.hb); try { r.ws.close(); } catch {} }
+const rtPing = v => { if (rt?.joined) rt.send('broadcast', { type: 'broadcast', event: 'v', payload: { v, from: deviceId } }); };
+export const liveLink = () => (rt?.joined ? 'sofort' : watching ? 'abfrage' : 'aus');
 
 // ---------- Abgleich ----------
 async function pull() {
@@ -239,6 +272,7 @@ async function push() {
   const payload = await encrypt(store.get());
   const v = await call('/rest/v1/rpc/save_vault', { method: 'POST', body: { p_ciphertext: payload.ciphertext, p_iv: payload.iv, p_expected: meta.version || 0 } });
   meta.version = v; meta.base = localPrint(); meta.lastSyncAt = new Date().toISOString(); meta.dirty = false; dirty = false; saveMeta();
+  rtPing(v);
 }
 function apply(data, version) {
   if (store.checkNewer(data)) throw new Error('Im Konto liegt ein Stand einer neueren App-Fassung. Bitte die App neu laden („Neue Version“).');
@@ -247,8 +281,11 @@ function apply(data, version) {
   meta.version = version; meta.base = localPrint(); meta.lastSyncAt = new Date().toISOString(); meta.dirty = false; dirty = false; saveMeta();
 }
 
+// Kommt während eines Abgleichs eine Meldung oder Änderung, läuft danach gleich noch einer (seit 2.32.0) – nichts geht verloren
+let again = false;
 export async function syncNow() {
-  if (!enabled || !loggedIn() || busy || state === 'conflict' || state === 'login') return;
+  if (busy) { again = true; return; }
+  if (!enabled || !loggedIn() || state === 'conflict' || state === 'login') return;
   if (!navigator.onLine) { set('offline'); return; }
   busy = true;
   try {
@@ -277,6 +314,7 @@ export async function syncNow() {
     else set(navigator.onLine ? 'error' : 'offline', friendly(e));
   }
   busy = false;
+  if (again) { again = false; syncNow(); }
 }
 async function resolveConflict(data, version) {
   set('conflict');

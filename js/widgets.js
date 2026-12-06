@@ -431,7 +431,7 @@ function calmTick(w, el, q, now, { withSound = false, muted = false } = {}) {
   const lv = levelOf(w, now), lim = calmLimit(w), every = clamp(Number(w.every) || 8, 3, 120) * 1000, max = clamp(Number(w.max) || 14, 3, 20);
   // Gemeinsamer Stand (seit 2.31.5): Das Gerät, dessen eigenes Mikrofon misst (bei „Handy als Mikrofon“ das sendende
   // Handy), zählt und schreibt Anzahl (`cn`) und Zeitpunkt der letzten Flucht (`cfled`) ins Objekt; alle anderen Geräte
-  // zeigen diesen Stand (über das Konto, etwa 1–3 s später) und spielen die Flucht samt Ton nach.
+  // zeigen diesen Stand (über das Konto, meist unter 1 s später) und spielen die Flucht samt Ton nach.
   const writer = mic.state === 'on' && (!usesPhone(w) || remote.sending);
   let fledNow = 0;
   if (writer) {
@@ -1081,7 +1081,7 @@ export function settings(w, { durField, readDur, toneFields, readTone }) {
       <fieldset class="nz-set"><legend>Signalton</legend><label class="check"><input type="checkbox" name="alarm" ${w.alarm !== false ? 'checked' : ''}> Ton spielen, wenn sie wegen Lärm verschwinden</label>
         <div class="two"><label class="field">Ton${toneSelect('tone', calmTone(w))}</label>${volField(Number(w.volume ?? 80))}</div>
         <p class="muted small-text">Eigene Leise-Töne, anders als Timer-Ende und Ruhezeichen: „Leiser bitte (Kalimba)“, „Psst“, „Sonar mit Echo“, „Weltraum-Schimmer“.</p></fieldset>
-      <p class="muted small-text">Das Mikrofon wird nur ausgewertet – nichts wird aufgenommen oder gespeichert. Das Gerät, das misst, zählt die Bewohner; alle anderen Geräte mit demselben Konto zeigen denselben Stand (etwa 1–3 s später). „Handy als Mikrofon“: Auf dem Handy dieses Objekt öffnen und „Hier messen“ tippen. Der Ton erklingt auf den anzeigenden Geräten, wenn dort „Töne an“ eingeschaltet ist.</p>`,
+      <p class="muted small-text">Das Mikrofon wird nur ausgewertet – nichts wird aufgenommen oder gespeichert. Das Gerät, das misst, zählt die Bewohner; alle anderen Geräte mit demselben Konto zeigen denselben Stand (meist unter 1 s später). „Handy als Mikrofon“: Auf dem Handy dieses Objekt öffnen und „Hier messen“ tippen. Der Ton erklingt auf den anzeigenden Geräten, wenn dort „Töne an“ eingeschaltet ist.</p>`,
       onOpen: noiseDialog,
       apply: (fd, x) => { if ((fd.get('scene') === 'space' ? 'space' : 'ocean') !== (x.scene === 'space' ? 'space' : 'ocean')) { x.cn = 0; x.cfled = null; } x.scene = fd.get('scene') === 'space' ? 'space' : 'ocean'; x.src = fd.get('src') === 'phone' ? 'phone' : 'here'; x.limit = clamp(Number(fd.get('limit')) || 55, 10, 95);
         x.every = clamp(Number(fd.get('every')) || 8, 3, 120); x.max = clamp(Number(fd.get('max')) || 14, 3, 20); x.flee = fd.get('flee') === 'some' ? 'some' : 'all'; x.delay = clamp(Number(fd.get('delay')) || 1, 0.5, 10);
