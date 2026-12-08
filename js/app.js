@@ -20,7 +20,7 @@ import * as links from './links.js';
 import { hooks } from './ui.js';
 import { MUSIC_MODES, musicMode, musicSupported, setMusicMode, testMusic } from './sound.js';
 
-export const VERSION = '2.36.0';
+export const VERSION = '2.37.0';
 // Bereiche (seit 2.0.0 nach Werkzeugen statt nach Fächern)
 const ROUTES = { '': { mod: gruppen, title: 'Gruppen', theme: '#c4501e', cls: 't-technik' },
   turniere: { mod: turniere, title: 'Turniere & Ranglisten', theme: '#2f6b55', cls: 't-sport' },
@@ -421,6 +421,7 @@ function tour({ force = false } = {}) {
 shell();
 theme.init(() => { if (document.querySelector('meta[name=theme-color]')) setThemeColor(); });
 addEventListener('hashchange', navigate);
+links.listenLaunches();
 navigate();
 tour();
 lock.startAutoLock(() => screen.busy() || quiz.busy() || jeopardy.busy() || delaycam.busy());

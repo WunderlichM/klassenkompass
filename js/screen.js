@@ -81,6 +81,17 @@ export function mount(el) {
 export function openLink(p) {
   const name = p.get('vorlage'), big = /^(gross|groß|1|ja)$/i.test(p.get('ansicht') || ''), go = /^(1|ja)$/i.test(p.get('start') || '');
   const show = () => { if (big && !document.body.classList.contains('presenting')) { document.body.classList.add('presenting'); draw(); } };
+  if (!name && (p.has('a') || p.has('pflicht'))) {   // seit 2.37.0: Auftrag direkt im Link
+    links.clear();
+    links.taskFrom(p).then(t => {
+      const now = clockNow(), before = { background: scr().background, widgets: scr().widgets };
+      const timer = t.ms ? [{ id: uid(), label: 'Kreis', type: 'timer', style: 'circle', durationMs: t.ms, remainingMs: t.ms, endsAt: go ? now + t.ms : null, sound: true, x: 940, y: 20, width: 320, height: 400 }] : [];
+      store.update(s => { s.screen.background = 'paper'; s.screen.widgets = [{ id: uid(), label: t.title || 'Auftragskarte', type: 'task', must: t.must, extra: t.extra, material: t.material, help: t.help, x: 20, y: 20, width: t.ms ? 900 : 1240, height: 680 }, ...timer]; });
+      show();
+      toast(`${t.title || 'Auftrag'} geöffnet.`, { action: 'Rückgängig', onAction: () => store.update(s => { s.screen.background = before.background; s.screen.widgets = before.widgets; }) });
+    }).catch(() => toast('Der Auftrag im Link ist beschädigt oder unvollständig.', { kind: 'warn', action: 'OK', onAction: () => {} }));
+    return;
+  }
   if (!name) { links.clear(); show(); return; }
   links.resolve(() => links.byName(scr().layouts || [], name, 'name'), l => {
     const now = clockNow();
