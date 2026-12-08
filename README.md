@@ -2,6 +2,13 @@
 
 Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung und Teams), **Turniere** (mit Einzelranglisten), **Hallenpläne**, ein **Kartenquiz** und ein **Unterrichtsbildschirm** mit Timern, Stoppuhren, Intervalltimer, QR-Codes, Hallenplänen und – seit 2.5.0 – Zufallsauswahl (seit 2.28.0 Person, Gruppe oder Zahl), Arbeitsform, Auftragskarte, Stundenablauf, Ruhezeichen, Diensten, Hilfe-Warteliste, Anzeigetafel, Stationen und Tafel – sowie seit 2.13.0 eine **Delay-Cam** (Kamerabild mit Verzögerung).
 
+## Neu in 2.38.0
+
+**Neuer Datenstand 21:** Ältere Fassungen würden überzählige Vorlagen beim Speichern löschen; sie speichern deshalb nichts mehr, bis sie aktualisiert sind.
+
+- **Bis zu 100 Bildschirm-Vorlagen (`js/screen.js`, `js/store.js`):** statt 40 – Stunden werden jetzt je Phase vorbereitet (Ablauf, Arbeitsphase, Aufräumen und Dienste …), die Arbeitsphasen laufen nicht mehr über PowerPoint.
+- **Auftragskarte (`js/widgets.js`):** Zeilen bis 160 Zeichen statt 80 – längere Arbeitsschritte wurden bisher ohne Hinweis abgeschnitten. Neu `heads` (`{ must, extra, material, help }`): eigene Überschriften statt „Pflicht / Zusatz / Material / Hilfe“, z. B. „Aufräumen“ und „Dienste“ (über Import oder Vorlage; das Bearbeiten-Fenster lässt sie stehen).
+
 ## Neu in 2.37.0
 
 - **Auftrag direkt im Link (`js/links.js`, `js/screen.js`):** `#/bildschirm?a=…&ansicht=gross&start=1` zeigt Auftragskarte (Pflicht, Zusatz, Material, Hilfe) und Kreis-Timer, ohne dass vorher eine Vorlage angelegt sein muss – und ohne Anmeldung. `a` ist ein kleines JSON (`t` Titel, `p` Pflicht, `z` Zusatz, `m` Material, `h` Hilfe – Zeilen mit `\n` –, `s` Sekunden), mit deflate-raw gepackt und base64url-kodiert; so bleibt der Link auch bei langen Aufträgen etwa 500 Zeichen kurz. Lesbar geht es auch: `pflicht=`, `zusatz=`, `material=`, `hilfe=`, `timer=` (Minuten oder mm:ss), `titel=`. Der bisherige Bildschirm lässt sich über „Rückgängig“ zurückholen. In KWS erzeugt `KlassenKompass-Link einbauen.py` diese Links aus der Arbeitsfolie der PowerPoint-Präsentation.

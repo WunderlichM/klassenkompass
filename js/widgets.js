@@ -703,11 +703,13 @@ export function html(w, { ctrl }) {
           <span class="w-ctrl no-present">${micCtrl(w, true)}</span></div>${usesPhone(w) ? '<p class="w-state no-present cw-remote" data-live="remote"></p>' : ''}</div>`, `calm calm-${sc}`];
     }
     case 'task': {
-      const must = lines(w.must), extra = lines(w.extra), mat = lines(w.material), help = lines(w.help);
+      // seit 2.38.0: Zeilen bis 160 Zeichen (vorher 80, lange Schritte wurden ohne Hinweis abgeschnitten) und eigene Überschriften (w.heads)
+      const must = lines(w.must, 12, 160), extra = lines(w.extra, 12, 160), mat = lines(w.material, 12, 160), help = lines(w.help, 12, 160);
+      const hd = k => esc(String(w.heads?.[k] || '').slice(0, 30) || { must: 'Pflicht', extra: 'Zusatz', material: 'Material', help: 'Hilfe' }[k]);
       if (!must.length && !extra.length && !mat.length && !help.length) return [emptyBtn('Pflicht, Zusatz, Material und Hilfe – dauerhaft sichtbar für die ganze Arbeitsphase.', 'Auftrag eintragen'), 'task'];
       const side = mat.length || help.length;
-      return [`<div class="tk ${side ? 'two-col' : ''}"><div class="tk-main">${must.length ? `<h4>Pflicht</h4><ol>${must.map(l => `<li>${esc(l)}</li>`).join('')}</ol>` : ''}${extra.length ? `<h4 class="tk-extra">Zusatz</h4><ul>${extra.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}</div>
-        ${side ? `<div class="tk-side">${mat.length ? `<h4>Material</h4><ul>${mat.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}${help.length ? `<h4>Hilfe</h4><ul>${help.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}</div>` : ''}</div>`, 'task'];
+      return [`<div class="tk ${side ? 'two-col' : ''}"><div class="tk-main">${must.length ? `<h4>${hd('must')}</h4><ol>${must.map(l => `<li>${esc(l)}</li>`).join('')}</ol>` : ''}${extra.length ? `<h4 class="tk-extra">${hd('extra')}</h4><ul>${extra.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}</div>
+        ${side ? `<div class="tk-side">${mat.length ? `<h4>${hd('material')}</h4><ul>${mat.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}${help.length ? `<h4>${hd('help')}</h4><ul>${help.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}</div>` : ''}</div>`, 'task'];
     }
     case 'agenda': {
       const st = agendaState(w, clockNow());
