@@ -16,10 +16,11 @@ import * as images from './images.js';
 import * as theme from './theme.js';
 import * as lock from './lock.js';
 import * as importer from './importer.js';
+import * as links from './links.js';
 import { hooks } from './ui.js';
 import { MUSIC_MODES, musicMode, musicSupported, setMusicMode, testMusic } from './sound.js';
 
-export const VERSION = '2.34.0';
+export const VERSION = '2.35.0';
 // Bereiche (seit 2.0.0 nach Werkzeugen statt nach Fächern)
 const ROUTES = { '': { mod: gruppen, title: 'Gruppen', theme: '#c4501e', cls: 't-technik' },
   turniere: { mod: turniere, title: 'Turniere & Ranglisten', theme: '#2f6b55', cls: 't-sport' },
@@ -84,6 +85,8 @@ function navigate() {
   setThemeColor();
   const view = document.getElementById('view');
   unmount = r.mod.mount(view);
+  const lp = links.params();   // Direktlink (seit 2.35.0), z. B. #/bildschirm?vorlage=Arbeitsphase
+  if (lp && r.mod.openLink) r.mod.openLink(lp);
   view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter');   // kurzer Einblend-Effekt beim Bereichswechsel
   clearTimeout(navigate.t); navigate.t = setTimeout(() => view.classList.remove('enter'), 450);                    // danach weg, sonst spielt er bei jedem Neuzeichnen
   view.focus({ preventScroll: true });

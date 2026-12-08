@@ -4,6 +4,7 @@ import * as store from './store.js';
 import { SCREEN_H, SCREEN_W, SCREEN_W_WIDE } from './store.js';
 import { uid } from './engine.js';
 import { esc, icon, dialog, confirmDialog, toast, palStyle, toggleFullscreen, downloadFile, todayISO, onViewportChange } from './ui.js';
+import * as links from './links.js';
 import { qrSvg } from './qr.js';
 import * as hall from './hall.js';
 import { petIndex, petSvg, petText, petName, petCount, petCard } from './hatch.js';
@@ -74,6 +75,19 @@ export function mount(el) {
   raf = requestAnimationFrame(tick);
   account.watchRemote(true);
   return () => { off(); cancelAnimationFrame(raf); keepAwake(false); offView(); account.watchRemote(false); el.onclick = el.onchange = el.onpointerdown = el.onkeydown = null; root = null; };
+}
+
+// Direktlink (seit 2.35.0): #/bildschirm?vorlage=Name[&ansicht=gross][&start=1] – siehe js/links.js
+export function openLink(p) {
+  const name = p.get('vorlage'), big = /^(gross|groß|1|ja)$/i.test(p.get('ansicht') || ''), go = /^(1|ja)$/i.test(p.get('start') || '');
+  const show = () => { if (big && !document.body.classList.contains('presenting')) { document.body.classList.add('presenting'); draw(); } };
+  if (!name) { links.clear(); show(); return; }
+  links.resolve(() => links.byName(scr().layouts || [], name, 'name'), l => {
+    const now = clockNow();
+    store.update(s => { s.screen.background = l.background; s.screen.widgets = l.widgets.map(freshCopy); if (go) s.screen.widgets.forEach(w => { if (w.type === 'timer') w.endsAt = now + w.remainingMs; }); });
+    show();
+    toast(`Vorlage „${l.name}“ geladen.`);
+  }, `Keine Bildschirm-Vorlage „${name}“ gefunden. Unten unter „Vorlagen“ den Namen prüfen.`);
 }
 
 // Zeichnen (seit 2.30.0 schonend): Ändert sich nur ein Objekt, wird nur dieses ersetzt – die anderen bleiben stehen,
@@ -830,15 +844,16 @@ function freshCopy(w) {
 function layoutsDialog() {
   const list = () => scr().layouts || [];
   const rows = () => list().map(l => `<li><span class="name"><b>${esc(l.name)}</b> <small class="muted">${l.widgets.length} ${l.widgets.length === 1 ? 'Objekt' : 'Objekte'}</small></span>
-    <button type="button" class="btn primary sm" data-l="load" data-id="${esc(l.id)}">Laden</button><button type="button" class="icon-btn sm" data-l="save" data-id="${esc(l.id)}" title="Mit der jetzigen Anordnung überschreiben" aria-label="Überschreiben">${icon('download', 15)}</button><button type="button" class="icon-btn sm" data-l="del" data-id="${esc(l.id)}" title="Löschen" aria-label="Löschen">${icon('trash', 15)}</button></li>`).join('') || '<li class="muted">Noch keine Vorlage gespeichert.</li>';
+    <button type="button" class="btn primary sm" data-l="load" data-id="${esc(l.id)}">Laden</button><button type="button" class="icon-btn sm" data-l="link" data-id="${esc(l.id)}" title="Direktlink kopieren (z. B. für PowerPoint): öffnet diese Vorlage in der Großen Ansicht" aria-label="Link kopieren">${icon('link', 15)}</button><button type="button" class="icon-btn sm" data-l="save" data-id="${esc(l.id)}" title="Mit der jetzigen Anordnung überschreiben" aria-label="Überschreiben">${icon('download', 15)}</button><button type="button" class="icon-btn sm" data-l="del" data-id="${esc(l.id)}" title="Löschen" aria-label="Löschen">${icon('trash', 15)}</button></li>`).join('') || '<li class="muted">Noch keine Vorlage gespeichert.</li>';
   const snap = () => ({ background: scr().background, widgets: scr().widgets.map(freshCopy) });
   dialog({ title: 'Vorlagen für den Bildschirm', submit: 'Speichern', cancel: 'Schließen', body: `
     <ul class="manage-list" data-list>${rows()}</ul>
     <label class="field">Jetzige Anordnung speichern als<input name="name" class="input" maxlength="40" placeholder="z. B. Arbeitsphase Technik"></label>
-    <p class="muted small-text">Eine Vorlage merkt sich alle Objekte mit Platz, Größe und Einstellungen. „Laden“ ersetzt den jetzigen Bildschirm; Timer beginnen dabei von vorn.</p>`,
+    <p class="muted small-text">Eine Vorlage merkt sich alle Objekte mit Platz, Größe und Einstellungen. „Laden“ ersetzt den jetzigen Bildschirm; Timer beginnen dabei von vorn. Der Ketten-Knopf kopiert einen <b>Direktlink</b> – in PowerPoint eingefügt, öffnet ein Klick die Vorlage gleich in der Großen Ansicht (Zusatz <code>&amp;start=1</code>: Timer laufen sofort).</p>`,
     onOpen: (el, close) => el.addEventListener('click', async e => {
       const b = e.target.closest('[data-l]'); if (!b) return;
       const l = list().find(x => x.id === b.dataset.id); if (!l) return;
+      if (b.dataset.l === 'link') return links.copyLink('bildschirm', { vorlage: l.name, ansicht: 'gross' });
       if (b.dataset.l === 'load') {
         close();
         const before = { background: scr().background, widgets: scr().widgets };
@@ -879,7 +894,7 @@ function helpDialog() {
       <li><b>Anzeigetafel:</b> Spielstand für zwei Teams, auf Wunsch mit Spielzeit und Schlusspfiff.</li>
       <li><b>Stationen:</b> Zeit je Station und Wechselzeit; die Tabelle zeigt, welche Gruppe an welcher Station ist und wohin sie wechselt – auf Wunsch mit Hallenplan daneben.</li>
       <li><b>Tafel:</b> Schreiben und Malen mit Stift, Finger oder Maus – fünf Farben, drei Strichstärken, Radierer (Striche antippen), „zurück“ und „wischen“. Hintergrund am Zahnrad: Weiß, Tafelgrün, liniert oder kariert. Verschieben an der Kopfzeile.</li>
-      <li><b>Vorlagen:</b> Unten „Vorlagen“ speichert die jetzige Anordnung unter einem Namen (z. B. Ankommen, Arbeitsphase, Aufräumen) und lädt sie wieder.</li>
+      <li><b>Vorlagen:</b> Unten „Vorlagen“ speichert die jetzige Anordnung unter einem Namen (z. B. Ankommen, Arbeitsphase, Aufräumen) und lädt sie wieder. Der Ketten-Knopf neben einer Vorlage kopiert einen <b>Direktlink</b> (…#/bildschirm?vorlage=Name&amp;ansicht=gross) – z. B. für eine PowerPoint-Folie; der Klick darauf öffnet die Vorlage gleich groß.</li>
       <li><b>Favoriten:</b> Der Stern oben rechts an einem Objekt speichert es samt Einstellungen und Größe unter einem Namen (z. B. „Mochi 5 Minuten mit Ziehung“). Favoriten stehen ganz oben in der Leiste; ein Klick setzt eine frische Kopie auf den Bildschirm, das × entfernt den Favoriten.</li>
       <li><b>Werkzeuge am Objekt:</b> Stern, Zahnrad und Papierkorb erscheinen oben rechts, wenn du mit der Maus über das Objekt fährst oder es antippst. Ist in der Großen Ansicht nur ein Objekt da, füllt es ohne Rahmen den ganzen Bildschirm.</li>
       <li><b>Hallenplan:</b> Zeigt einen Plan aus dem Bereich Hallenpläne, z. B. neben dem Intervalltimer. Am Zahnrad den Plan wählen.</li>

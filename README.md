@@ -2,6 +2,16 @@
 
 Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung und Teams), **Turniere** (mit Einzelranglisten), **Hallenpläne**, ein **Kartenquiz** und ein **Unterrichtsbildschirm** mit Timern, Stoppuhren, Intervalltimer, QR-Codes, Hallenplänen und – seit 2.5.0 – Zufallsauswahl (seit 2.28.0 Person, Gruppe oder Zahl), Arbeitsform, Auftragskarte, Stundenablauf, Ruhezeichen, Diensten, Hilfe-Warteliste, Anzeigetafel, Stationen und Tafel – sowie seit 2.13.0 eine **Delay-Cam** (Kamerabild mit Verzögerung).
 
+## Neu in 2.35.0
+
+- **Direktlinks (`js/links.js`, neu):** Ein Link öffnet gleich das Richtige – gedacht für PowerPoint-Folien (Text markieren, Strg+K, Link einfügen; in der Bildschirmpräsentation genügt ein Klick).
+  - `…/klassenkompass/#/bildschirm?vorlage=Arbeitsphase&ansicht=gross` lädt die Bildschirm-Vorlage (Auftragskarte, Timer, Anordnung …) und zeigt sie in der Großen Ansicht; mit `&start=1` laufen ihre Timer sofort los.
+  - `#/quiz?satz=Werkzeugkunde` wählt den Fragensatz samt Quiz-Klasse und verknüpfter Lerngruppe (gestartet wird nicht von selbst, damit Fehlende markiert werden können).
+  - `#/jeopardy?brett=Holz` wählt das Spielbrett.
+  - Gefunden wird nach Name (Groß-/Kleinschreibung egal) oder Kennung. Auf einem frisch geöffneten Gerät mit Konto wartet die App bis zu 12 s auf den Abgleich; fehlt das Ziel dann noch, erscheint ein Hinweis. Danach verschwindet der Zusatz aus der Adresse, damit Neuladen nichts zurücksetzt. Wird eine Vorlage oder ein Fragensatz umbenannt, passt der alte Link nicht mehr.
+- **Link kopieren:** Ketten-Knopf neben jeder Vorlage (Bildschirm → Vorlagen) sowie „Link“ neben dem Fragensatz (Quiz) und dem Spielbrett (Jeopardy). Der kopierte Bildschirm-Link enthält `&ansicht=gross`.
+- Hinweis: Der Link öffnet sich im Standardbrowser des Präsentationsrechners – dort muss man mit dem Konto angemeldet sein, sonst fehlen Vorlagen und Fragensätze. Echter Vollbild braucht einen Klick (Browser-Regel); die Große Ansicht füllt das Fenster, F11 macht es ganz groß.
+
 ## Neu in 2.34.0
 
 - **Kein Sync-Konflikt mehr bei der Ruhe-Welt (`js/widgets.js`, `js/account.js`):** Das messende Gerät schrieb bei jedem neuen Bewohner (alle paar Sekunden) die Anzahl ins Konto – hatte das andere Gerät gleichzeitig etwas geändert, kam der Konflikt-Dialog. Anzahl und Flucht laufen jetzt über den Funkkanal (alle 5 s und bei jeder Änderung, mit Zeitstempel `cat`; der neueste Stand gilt) und gehen erst mit der nächsten echten Änderung ins Konto. Ohne Funkkanal wie bisher über das Konto.

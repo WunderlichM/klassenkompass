@@ -10,6 +10,7 @@ import * as images from './images.js';
 import * as sound from './sound.js';
 import * as groups from './groups.js';
 import { modeSeg } from './jeopardy.js';
+import * as links from './links.js';
 
 // Jedes Gerät bekommt eine zufällige Kennung, damit klar ist, wo ein Quiz läuft
 const DEVICE = (() => { const k = 'klassenkompass.device'; try { let d = localStorage.getItem(k); if (!d) { d = uid(); localStorage.setItem(k, d); } return d; } catch { return uid(); } })();
@@ -93,6 +94,22 @@ export function mount(el) {
   homeTimer = setInterval(pollHome, 4000); pollHome();
   document.addEventListener('visibilitychange', onVisible);
   return () => { off(); offView(); removeEventListener('kk-images', onImages); document.removeEventListener('visibilitychange', onVisible); clearInterval(homeTimer); stopScanPoll(); scanner?.close(); podiumId = null; keepAwake(false); sound.quizMusic(false); root.onclick = root.onchange = null; root = null; };
+}
+
+// Direktlink (seit 2.35.0): #/quiz?satz=Titel – wählt den Fragensatz und seine Quiz-Klasse (samt verknüpfter Lerngruppe).
+// Gestartet wird nicht von selbst: Vorher lassen sich Fehlende markieren.
+export function openLink(p) {
+  const title = p.get('satz'); if (!title) return links.clear();
+  links.resolve(() => links.byName(Q().sets, title, 'title'), t => {
+    store.update(s => {
+      if (t.classId && t.classId !== ALL && s.quiz.classes.some(c => c.id === t.classId)) {
+        s.quiz.activeClassId = t.classId;
+        const g = groups.groupOfQuiz(s.quiz.classes.find(c => c.id === t.classId), s); if (g) s.active = g.id;
+      }
+      s.quiz.activeSetId = t.id;
+    });
+    toast(`Fragensatz „${t.title}“ gewählt.`);
+  }, `Kein Fragensatz „${title}“ gefunden. Den Titel im Quiz prüfen.`);
 }
 
 function draw() {
@@ -219,6 +236,7 @@ function drawHome() {
             <div><p class="eyebrow">Fragensatz</p>
               <div class="picker-row"><select id="quiz-set" class="select">${sets.map(x => `<option value="${esc(x.id)}" ${x.id === t?.id ? 'selected' : ''}>${esc(x.title)} (${x.questions.length})${setTag(x)}</option>`).join('')}${sets.length ? '' : `<option>${c ? 'Noch kein Fragensatz für diese Klasse' : 'Noch kein Fragensatz'}</option>`}</select>
               ${t ? `<button class="btn ghost sm" data-act="set-edit" title="Umbenennen, Klasse ändern, kopieren, exportieren oder löschen">${icon('edit', 15)} Bearbeiten</button>` : ''}
+              ${t ? `<button class="btn ghost sm" data-act="set-link" title="Direktlink kopieren (z. B. für PowerPoint): öffnet das Quiz mit diesem Fragensatz">${icon('link', 15)} Link</button>` : ''}
               <button class="btn ghost sm" data-act="set-new" title="Neuen Fragensatz anlegen">${icon('plus', 15)} Neu</button>
               <button class="btn ghost sm" data-act="set-import" title="Fragensätze aus einer Datei oder eingefügtem Text übernehmen">${icon('upload', 15)} Importieren</button></div>
             </div>
@@ -474,6 +492,7 @@ function onClick(e) {
     case 'set-new': return setDialog();
     case 'set-import': return hooks.importDialog?.();
     case 'set-edit': return setDialog(qset());
+    case 'set-link': return qset() && links.copyLink('quiz', { satz: qset().title });
     case 'q-add': return questionDialog(qset());
     case 'q-edit': return questionDialog(qset(), i);
     case 'set-assign': { const t = qset(), c = cls(); if (t && c) store.update(s => { const x = s.quiz.sets.find(y => y.id === t.id); if (x) x.classId = c.id; }); return; }

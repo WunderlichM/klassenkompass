@@ -11,6 +11,7 @@ import { uid, mixGroups } from './engine.js';
 import { esc, icon, dialog, confirmDialog, toast, displayDate, downloadFile, toggleFullscreen, hooks, helpCard, onViewportChange, fitZoom, palStyle } from './ui.js';
 import * as sound from './sound.js';
 import * as images from './images.js';
+import * as links from './links.js';
 
 const ROWS = store.ROW_MAX, POINTS = Array.from({ length: ROWS }, (_, r) => (r + 1) * 20);
 const Q = () => store.get().quiz;
@@ -39,6 +40,13 @@ export function mount(el) {
 }
 // Läuft ein Spiel? (für die automatische App-Sperre)
 export const busy = () => !!(root && game());
+
+// Direktlink (seit 2.35.0): #/jeopardy?brett=Titel (auch ?satz=) – wählt das Spielbrett
+export function openLink(p) {
+  const title = p.get('brett') || p.get('satz'); if (!title) return links.clear();
+  links.resolve(() => links.byName(boards(), title, 'title'), b => { pickBoard(b.id); draw(); toast(`Spielbrett „${b.title}“ gewählt.`); },
+    `Kein Spielbrett „${title}“ gefunden. Den Titel bei Jeopardy prüfen.`);
+}
 
 function draw() {
   if (!root) return;
@@ -94,6 +102,7 @@ function drawHome() {
             <div><p class="eyebrow">Spielbrett</p>
               <div class="picker-row"><select id="jeo-board" class="select">${boards().map(x => `<option value="${esc(x.id)}" ${x.id === b?.id ? 'selected' : ''}>${esc(x.title)}</option>`).join('') || '<option>Noch kein Spielbrett</option>'}</select>
               ${b ? `<button class="btn ghost sm" data-act="edit">${icon('edit', 15)} Bearbeiten</button>` : ''}
+              ${b ? `<button class="btn ghost sm" data-act="link" title="Direktlink kopieren (z. B. für PowerPoint): öffnet Jeopardy mit diesem Spielbrett">${icon('link', 15)} Link</button>` : ''}
               ${b ? `<button class="btn ghost sm" data-act="solution" title="Lösungsblatt für die Lehrkraft drucken oder als PDF speichern">${icon('print', 15)} Lösungsblatt</button>` : ''}
               <button class="btn ghost sm" data-act="new">${icon('plus', 15)} Neu</button>
               <button class="btn ghost sm" data-act="import" title="Spielbretter aus einer Datei oder eingefügtem Text übernehmen">${icon('upload', 15)} Importieren</button></div>
@@ -286,6 +295,7 @@ async function onClick(e) {
   switch (act) {
     case 'new': return editDialog(null);
     case 'edit': return curBoard() && editDialog(curBoard());
+    case 'link': return curBoard() && links.copyLink('jeopardy', { brett: curBoard().title });
     case 'import': return hooks.importDialog?.();
     case 'solution': return curBoard() && printSolution(curBoard());
     case 'four': { const lg = groups.active(); if (lg) store.update(s => { groups.sportPart(s, lg.id).teamCount = 4; }); return; }
