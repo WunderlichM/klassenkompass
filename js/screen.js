@@ -14,7 +14,7 @@ import { play, scheduleEnd, endToneSeconds, endToneId, previewEnd, stopPreview, 
 import * as extra from './widgets.js';
 import * as account from './account.js';
 
-const MAX_WIDGETS = 30, MAX_RESULTS = 200, MAX_LAYOUTS = 12;
+const MAX_WIDGETS = 30, MAX_RESULTS = 200, MAX_LAYOUTS = 40;   // seit 2.36.0 (vorher 12): je Stunde eine Vorlage für Direktlinks
 const ADD = [
   { kind: 'digital', label: 'Digitaler Timer', ic: 'clock' },
   { kind: 'circle', label: 'Kreistimer', ic: 'reset' },

@@ -2,6 +2,12 @@
 
 Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung und Teams), **Turniere** (mit Einzelranglisten), **Hallenpläne**, ein **Kartenquiz** und ein **Unterrichtsbildschirm** mit Timern, Stoppuhren, Intervalltimer, QR-Codes, Hallenplänen und – seit 2.5.0 – Zufallsauswahl (seit 2.28.0 Person, Gruppe oder Zahl), Arbeitsform, Auftragskarte, Stundenablauf, Ruhezeichen, Diensten, Hilfe-Warteliste, Anzeigetafel, Stationen und Tafel – sowie seit 2.13.0 eine **Delay-Cam** (Kamerabild mit Verzögerung).
 
+## Neu in 2.36.0
+
+**Neuer Datenstand 20:** Ältere Fassungen würden überzählige Vorlagen beim Speichern löschen; sie speichern deshalb nichts mehr, bis sie aktualisiert sind.
+
+- **Bis zu 40 Bildschirm-Vorlagen (`js/screen.js`, `js/store.js`):** statt 12 – damit jede Stunde eine eigene Vorlage für ihren Direktlink haben kann (z. B. „T7 10.12. Arbeitsphase“). Alte Vorlagen nach der Stunde löschen.
+
 ## Neu in 2.35.0
 
 - **Direktlinks (`js/links.js`, neu):** Ein Link öffnet gleich das Richtige – gedacht für PowerPoint-Folien (Text markieren, Strg+K, Link einfügen; in der Bildschirmpräsentation genügt ein Klick).
@@ -351,7 +357,7 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
   - *Anzeigetafel* – Spielstand für zwei Teams, auf Wunsch mit Spielzeit und Schlusspfiff.
   - *Tafel* – Schreiben und Malen mit Stift, Finger oder Maus: fünf Farben, drei Strichstärken, Radierer (entfernt ganze Striche), „zurück“ und „wischen“; Hintergrund Weiß, Tafelgrün, liniert oder kariert. Das Tafelbild wird als Strichliste im Objekt gespeichert (höchstens 500 Striche; die ältesten weichen).
   - *Stationen* – Zeit je Station und Wechselzeit; die Tabelle zeigt, welche Gruppe wo ist und wohin sie wechselt, auf Wunsch mit Hallenplan daneben. Töne wie beim Intervalltimer.
-- **Vorlagen für den Bildschirm:** „Vorlagen“ in der unteren Leiste speichert die jetzige Anordnung unter einem Namen (bis zu 12, z. B. Ankommen, Arbeitsphase, Aufräumen) und lädt sie wieder; Timer beginnen dabei von vorn.
+- **Vorlagen für den Bildschirm:** „Vorlagen“ in der unteren Leiste speichert die jetzige Anordnung unter einem Namen (bis zu 40, seit 2.36.0; z. B. Ankommen, Arbeitsphase, Aufräumen) und lädt sie wieder; Timer beginnen dabei von vorn.
 - **Mehrpersonen-Stoppuhr:** Zeiten als Tabelle (CSV).
 - **Kartenquiz – Differenzierung (alles freiwillig, Standard: aus; Quiz → „Differenzierung“):**
   - *Zweite Chance* – nach dem ersten Scannen zeigt „Zweite Chance“ nur die Verteilung ohne Lösung; die Kinder beraten sich und zeigen ihre Karten noch einmal. Gewertet wird die zweite Antwort; wer beim zweiten Scannen fehlt, behält die erste. Beim Auflösen steht dabei, wie viele in der ersten Runde richtig lagen. Solange die zweite Chance möglich ist, wird nicht automatisch aufgelöst.
@@ -465,7 +471,7 @@ Einfach den Link öffnen. Beim ersten Start erklärt eine kurze Einführung die 
 
 - Objekte liegen in `screen.widgets` (höchstens 30). Typen: `timer`, `qr`, `stopwatch`, `interval`, `hall` sowie aus `js/widgets.js` `pick`, `mode`, `task`, `agenda`, `signal`, `duty`, `queue`, `score`, `stations`, `board`. Unbekannte Typen verwirft `normScreen` in `js/store.js` – deshalb der Datenstand 5.
 - Timer (und die Anzeigetafel mit Spielzeit): `tone` (`bowl`, `chimes`, `wind`, `gong`, `alarm`, `whistle`; ohne Angabe `bowl`), `volume` (10–100), `repeats` (1–3), `warn` (Sekunden vor dem Ende, 0 = aus), `sound` (Ton an/aus).
-- Vorlagen liegen in `screen.layouts` (höchstens 12): `{ id, name, background, widgets }`.
+- Vorlagen liegen in `screen.layouts` (höchstens 40, seit 2.36.0): `{ id, name, background, widgets }`.
 - Die Tafel speichert Striche als `{ c, w, p: [x, y, …] }` in Pixeln der Zeichenfläche (höchstens 500 Striche bzw. 60 000 Zahlen; die ältesten weichen).
 - Das Mikrofon der Lautstärke-Ampel wird nur im geöffneten Tab ausgewertet; gespeichert werden nur die Einstellungen (`mic`, `adj`, `alarm`).
 
