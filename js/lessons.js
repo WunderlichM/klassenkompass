@@ -198,7 +198,11 @@ function buildPhase0(l, idx, now) {
         ws.push({ ...tm, ov: true, x: 760, y: 106, width: 500, height: 230 });
         ws.push({ id: uid(), label: 'Dienste', ...createWidget('duty'), src: l.gid, ...look('Dienste', 'allg'), ov: true, x: 760, y: 352, width: 500, height: 348 });
       } else { ws[0].ovt = 280; ws.push({ ...tm, ov: true, x: 990, y: 106, width: 270, height: 260 }); }
-    } else ws.push({ ...tm, x: 900, y: 20, width: 360, height: 680 });
+    } else {
+      // seit 2.55.1 auch Pause, Check-in usw.: Folie über den ganzen Bildschirm, Timer klein oben rechts darüber
+      Object.assign(ws[0], { x: 0, y: 0, width: 1280, height: 720, ovr: 290 });
+      ws.push({ ...tm, ov: true, x: 990, y: 106, width: 270, height: 260 });
+    }
   } else if (ws[0].type === 'task') Object.assign(ws[0], { x: 0, y: 0, width: 1280, height: 720 });
   else ws[0].width = 1240;
   return ws;

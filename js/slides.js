@@ -16,6 +16,8 @@ const LETTERS = 'ABCD';
 export function html(w) {
   const items = arr(w.items).slice(0, w.layout === 'abcd' || w.layout === 'two' ? 4 : 16), fam = ['info', 'allg', 'auftrag'].includes(w.fam) ? w.fam : 'info';
   const head = String(w.head || '').trim();
+  // Platz rechts für den Timer darüber (seit 2.55.1)
+  const ov = Number(w.ovr) > 0 ? Math.min(600, Number(w.ovr)) : 0, ovr = ov ? ' ovr' : '', ovs = ov ? ` style="--ovr:${ov}px"` : '';
   const pic = (id, cls = '') => (id ? `<span class="sl-imgbox ${cls}">${imgTag(id, 'sl-img')}</span>` : '');
   let body = '';
   if (w.layout === 'abcd') {
@@ -69,13 +71,13 @@ export function html(w) {
     // Bildfolge (POTM 08): gleich viele Bilder und Zeilen (2–4) → nummerierte Bilder mit Unterschrift
     if (imgs.length >= 2 && imgs.length === text.length && !w.grid) {
       body = `<div class="sl-seq n${imgs.length}">${imgs.map((it, i) => `<figure class="sl-card"><span class="sl-no">${i + 1}</span>${pic(it.img)}<figcaption>${esc(text[i].t)}</figcaption></figure>`).join('')}</div>`;
-      return `<div class="sl sl-l-seq fam-${fam}">${head ? `<h3 class="sl-head">${esc(head)}</h3>` : ''}${body}</div>`;
+      return `<div class="sl sl-l-seq fam-${fam}${ovr}"${ovs}>${head ? `<h3 class="sl-head">${esc(head)}</h3>` : ''}${body}</div>`;
     }
     body = `<div class="sl-media ${imgs.length ? 'with-img' : 'no-img'} ${text.length ? 'with-text' : 'no-text'} imgs${imgs.length}">${imgs.length ? `<div class="sl-pics">${imgs.map(i => pic(i.img)).join('')}</div>` : ''}${text.length ? `<ul class="sl-text">${text.map(i => `<li>${esc(i.t)}</li>`).join('')}</ul>` : ''}</div>`;
   }
   // seit 2.52.1: Link der Phase (z. B. Video in Google Drive) als Knopf – öffnet in einem neuen Tab, nichts wird in die App geladen
   const link = /^https:\/\/\S+$/.test(String(w.link || '')) ? `<a class="btn primary sm sl-link" href="${esc(w.link)}" target="_blank" rel="noopener">${/video|youtu|\.mp4|drive\.google/i.test(w.link + ' ' + head) ? '▶ Video öffnen' : 'Öffnen'}</a>` : '';
-  return `<div class="sl sl-l-${esc(w.layout || 'media')} fam-${fam} ${w.grid ? 'grid' : ''}">${head ? `<h3 class="sl-head">${esc(head)}</h3>` : ''}${w.q ? `<p class="sl-q">${esc(w.q)}</p>` : ''}${body}${link}</div>`;
+  return `<div class="sl sl-l-${esc(w.layout || 'media')} fam-${fam} ${w.grid ? 'grid' : ''}${ovr}"${ovs}>${head ? `<h3 class="sl-head">${esc(head)}</h3>` : ''}${w.q ? `<p class="sl-q">${esc(w.q)}</p>` : ''}${body}${link}</div>`;
 }
 // Klick auf „Lösung zeigen“; true = erledigt
 export function click(act, w, patch) {

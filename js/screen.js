@@ -289,7 +289,17 @@ function fit() {
     // die Bühne liegt fest über dem ganzen Fenster (CSS .stage-wrap.solo)
     const vw0 = window.visualViewport?.width || innerWidth;
     stage.style.width = vw0 + 'px'; stage.style.height = vh0 + 'px'; wrap.style.height = '';
-    const sl = stage.querySelector('.widget.slide-w .sl'); if (sl) { fitSlide(sl, vw0, vh0); return; }
+    const sl = stage.querySelector('.widget.slide-w .sl');
+    if (sl) {
+      fitSlide(sl, vw0, vh0);
+      // Timer über der Folie (seit 2.55.1): im selben Maßstab wie die Folie, oben rechts
+      const k = parseFloat((sl.style.transform.match(/scale\(([\d.]+)\)/) || [])[1]) || 1;
+      for (const w of scr().widgets.filter(w => w.ov)) {
+        const el = stage.querySelector(`.widget[data-wid="${CSS.escape(w.id)}"]`); if (!el) continue;
+        Object.assign(el.style, { left: (vw0 - (1280 - w.x) * k) + 'px', top: (w.y * k) + 'px', width: w.width + 'px', height: w.height + 'px', transform: `scale(${k})`, transformOrigin: '0 0' });
+      }
+      return;
+    }
     // Auftragskarte, Check-in usw. (seit 2.55.0): genauso groß wie eine Folie – gleiche Schrift, gleiches Farbband
     const k = Math.min(vw0 / 1280, vh0 / 640), Wl = vw0 / k, Hl = vh0 / k;
     scale = k; Object.assign(stage.style, { width: Wl + 'px', height: Hl + 'px', transform: `scale(${k})` });
@@ -302,7 +312,7 @@ function fit() {
     return;
   }
   stage.querySelectorAll('.sl[style]').forEach(el => el.removeAttribute('style'));
-  for (const w of scr().widgets.filter(w => w.ov)) { const el = stage.querySelector(`.widget[data-wid="${CSS.escape(w.id)}"]`); if (el) Object.assign(el.style, { left: w.x + 'px', top: w.y + 'px', width: w.width + 'px', height: w.height + 'px' }); }
+  for (const w of scr().widgets.filter(w => w.ov)) { const el = stage.querySelector(`.widget[data-wid="${CSS.escape(w.id)}"]`); if (el) Object.assign(el.style, { left: w.x + 'px', top: w.y + 'px', width: w.width + 'px', height: w.height + 'px', transform: '' }); }
   stage.style.width = W() + 'px'; stage.style.height = SCREEN_H + 'px';
   // Tablett hochkant in der großen Ansicht: Objekte groß untereinander statt einer kleinen 16:9-Bühne
   const stack = isPhone() || (availW < 640 && (z === 'auto' || presenting)) || (presenting && isTouch() && innerHeight > innerWidth);
@@ -352,7 +362,8 @@ function frame(w, inner, cls = '') {
   const sl = w.look === 'sl', fam = ['info', 'allg', 'auftrag'].includes(w.fam) ? w.fam : 'info';
   if (sl) cls += ` sl-look fam-${fam}`;
   if (w.ov) cls += ' ov';
-  return `<div class="widget ${cls} ${selected === w.id ? 'selected' : ''}" data-wid="${esc(w.id)}" tabindex="0" aria-label="${esc(w.label || '')}" style="left:${w.x}px;top:${w.y}px;width:${w.width}px;height:${w.height}px;order:${Math.round(w.y / 20) * 10000 + Math.round(w.x)}${w.k > 0 && w.k < 2 ? `;--sl-k:${Number(w.k)}` : ''}">
+  if (w.ovr > 0 && !['slide', 'task'].includes(w.type)) cls += ' has-ovr';
+  return `<div class="widget ${cls} ${selected === w.id ? 'selected' : ''}" data-wid="${esc(w.id)}" tabindex="0" aria-label="${esc(w.label || '')}" style="left:${w.x}px;top:${w.y}px;width:${w.width}px;height:${w.height}px;order:${Math.round(w.y / 20) * 10000 + Math.round(w.x)}${w.k > 0 && w.k < 2 ? `;--sl-k:${Number(w.k)}` : ''}${w.ovr > 0 && !['slide', 'task'].includes(w.type) ? `;--ovr:${Math.min(600, Number(w.ovr))}px` : ''}">
     <div class="w-head" data-drag>
       <span class="w-tools"><button class="icon-btn xs" data-act="fav" title="Als Favorit speichern – steht dann oben in der Leiste">${icon('star', 15)}</button><button class="icon-btn xs" data-act="settings" title="Einstellungen">${icon('gear', 15)}</button><button class="icon-btn xs" data-act="remove" title="Entfernen">${icon('trash', 15)}</button></span></div>
     ${sl && w.band ? `<h3 class="sl-band">${esc(String(w.band).slice(0, 70))}</h3>` : ''}<div class="w-body">${inner}</div><div class="w-resize" data-resize title="Größe ändern"></div></div>`;

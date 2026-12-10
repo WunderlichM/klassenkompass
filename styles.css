@@ -3086,3 +3086,6 @@ body.presenting .stage-wrap.solo .widget.sl-look:not(.ov) { background: #fff; }
 /* Thema der Stunde unten statt über der Liste, damit „Heute im Angebot“ an derselben Stelle beginnt wie die anderen Folien */
 .sl-l-agenda .sl-agsub { order: 9; margin: auto 0 0; height: auto; line-height: 1.3; color: var(--sl-mute); }
 .sl-l-agenda .sl-agenda { flex: none; padding-top: calc(var(--sl-top) - 10px); }
+/* 2.55.1: Folie oder Check-in über den ganzen Bildschirm, rechts Platz für den Timer darüber */
+.sl.ovr > :not(.sl-head) { margin-right: var(--ovr); }
+.widget.has-ovr .w-body > * { margin-right: var(--ovr); }

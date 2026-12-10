@@ -4,6 +4,10 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.55.1
+
+- **Jede Phase mit Timer über den ganzen Bildschirm** (Lehrkraft 10.12.2026: „allgemein sollte das immer so sein“): auch Pause und Check-in; der Timer liegt klein oben rechts darüber, die Folie lässt dort Platz.
+
 ## Neu in 2.55.0
 
 - **Rückmeldung Layout 10.12.2026:** Auf jeder Folie beginnen die Punkte an derselben Stelle (Ankommen, Heute im Angebot, Stichpunkte, Schritte, Fragen; Variablen `--sl-top`, `--sl-row`). Das Farbband ist überall gleich hoch (`--sl-band`), auch beim Check-in.
