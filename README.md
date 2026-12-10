@@ -4,6 +4,10 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.44.1
+
+- **Bildschirm-Vorlagen einer Stunde durchblättern wie in PowerPoint:** Vorlagen mit Datum und Nummer im Namen („7ab Technik 10.12. 1 Ablauf“, „… 2 Arbeitsphase“) bilden eine Folge. Klick auf die Bühne, Leertaste, → bzw. Rechtsklick, ← blättern; Timer laufen beim Weiterblättern gleich los. Leiste unten mit „1/3“ zum Springen. Kein neuer Datenstand.
+
 ## Neu in 2.44.0
 
 - **Startseite Heute** (mit Stundenplan): die Stunden des Tages mit „Stunde starten“ bzw. „Stunde planen“, Sport mit „Gruppen öffnen“, darunter der nächste Schultag und wie viele Stunden der Woche noch offen sind.

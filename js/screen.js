@@ -116,7 +116,8 @@ export function openLink(p) {
   if (!name) { links.clear(); show(); return; }
   links.resolve(() => links.byName(scr().layouts || [], name, 'name'), l => {
     const now = clockNow();
-    store.update(s => { s.screen.background = l.background; s.screen.widgets = l.widgets.map(freshCopy); if (go) s.screen.widgets.forEach(w => { if (w.type === 'timer') w.endsAt = now + w.remainingMs; }); });
+    setTpl(l.name);
+    store.update(s => { s.screen.background = l.background; s.screen.widgets = l.widgets.map(freshCopy); if (go) s.screen.widgets.forEach(w => { if (w.type === 'timer') w.endsAt = now + w.remainingMs; }); delete s.screen.lesson; });
     show();
     toast(`Vorlage „${l.name}“ geladen.`);
   }, `Keine Bildschirm-Vorlage „${name}“ gefunden. Unten unter „Vorlagen“ den Namen prüfen.`);
@@ -178,7 +179,7 @@ function shellHtml(s, presenting) {
     <div class="stage-wrap" id="stage-wrap">
       <div class="stage" id="stage" style="height:${SCREEN_H}px"><!--stage--></div>
     </div>
-    ${lessons.navHtml()}
+    ${lessons.navHtml() || tplNavHtml()}
     <div class="dock no-present">
       ${favRow(s)}${ADD_GROUPS.map(([cat, kinds]) => `<div class="add-row" role="group" aria-label="${cat}"><span class="add-cat">${cat}</span>${kinds.map(k => allAdd.find(a => a.kind === k)).filter(Boolean).map(a => `<button class="add-btn" data-act="add" data-kind="${a.kind}">${icon(a.ic, 18)}<span>${a.label}</span></button>`).join('')}</div>`).join('')}
       <div class="dock-row">
@@ -647,41 +648,84 @@ function addWidget(kind) {
   if (isStack()) requestAnimationFrame(() => root?.querySelector(`[data-wid="${CSS.escape(w.id)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
 }
 
+// Vorlagen einer Stunde durchblättern (seit 2.44.1): Vorlagen mit Datum und Nummer im Namen
+// („7ab Technik 10.12. 1 Ablauf“, „… 2 Arbeitsphase“) bilden eine Folge – Weiter/Zurück lädt die nächste bzw. vorige
+// (Timer laufen gleich los, wie bei einer Timerfolie). Gilt, solange keine Stunde aus dem Bereich Stunden läuft.
+const TPL_KEY = 'klassenkompass.screenTpl', TPL_RE = /^(.*?\d{1,2}\.\d{1,2}\.)\s*(\d+)\b/;
+let curTpl = (() => { try { return sessionStorage.getItem(TPL_KEY) || ''; } catch { return ''; } })();
+function setTpl(name) { curTpl = TPL_RE.test(name || '') ? name : ''; try { sessionStorage.setItem(TPL_KEY, curTpl); } catch {} }
+function tplSeq() {
+  if (!curTpl || scr().lesson) return null;
+  const m = TPL_RE.exec(curTpl); if (!m) return null;
+  const list = (scr().layouts || []).map(l => ({ l, m: TPL_RE.exec(l.name) })).filter(x => x.m && x.m[1].trim().toLowerCase() === m[1].trim().toLowerCase()).sort((a, b) => Number(a.m[2]) - Number(b.m[2])).map(x => x.l);
+  const idx = list.findIndex(l => l.name === curTpl);
+  return list.length > 1 && idx >= 0 ? { list, idx } : null;
+}
+function tplGo(i) {
+  const q = tplSeq(); if (!q || !q.list[i]) return;
+  const l = q.list[i], now = clockNow(); setTpl(l.name);
+  store.update(s => { s.screen.background = l.background; s.screen.widgets = l.widgets.map(freshCopy); s.screen.widgets.forEach(w => { if (w.type === 'timer') w.endsAt = now + w.remainingMs; }); });
+}
+function tplStep(d) {
+  const q = tplSeq(); if (!q) return false;
+  const i = Math.max(0, Math.min(q.list.length - 1, q.idx + d));
+  if (i === q.idx) { if (d > 0) toast('Das war die letzte Vorlage dieser Stunde.'); return true; }
+  tplGo(i); return true;
+}
+const navActive = () => !!scr().lesson || !!tplSeq();
+const stepAny = d => (scr().lesson ? lessons.step(d) : tplStep(d));
+function tplNavHtml() {
+  const q = tplSeq(); if (!q) return '';
+  const short = n => n.replace(/^.*?\d{1,2}\.\d{1,2}\.\s*/, '');
+  return `<div class="ls-nav no-print" data-tplnav><button type="button" class="icon-btn sm" data-tpl="prev" ${q.idx ? '' : 'disabled'} aria-label="Vorige Vorlage">${icon('back', 16)}</button>
+    <button type="button" class="ls-pos" data-tpl="menu" title="Alle Vorlagen dieser Stunde"><b>${q.idx + 1}/${q.list.length}</b> ${esc(short(q.list[q.idx].name))}</button>
+    <div class="ls-menu" hidden role="menu">${q.list.map((l, i) => `<button type="button" role="menuitem" class="fam-allg ${i === q.idx ? 'on' : ''}" data-tpl="go" data-i="${i}"><span>${i + 1}</span>${esc(short(l.name))}<small></small></button>`).join('')}</div>
+    <button type="button" class="icon-btn sm" data-tpl="next" ${q.idx < q.list.length - 1 ? '' : 'disabled'} aria-label="Nächste Vorlage">${icon('forward', 16)}</button>
+    <button type="button" class="icon-btn xs" data-tpl="end" aria-label="Blättern beenden" title="Blättern beenden (Bildschirm bleibt)">${icon('x', 13)}</button></div>`;
+}
+function tplNavClick(b) {
+  const a = b.dataset.tpl;
+  if (a === 'menu') { const m = b.parentElement.querySelector('.ls-menu'); if (m) m.hidden = !m.hidden; return; }
+  if (a === 'go') return tplGo(Number(b.dataset.i));
+  if (a === 'prev') tplStep(-1); else if (a === 'next') tplStep(1);
+  else if (a === 'end') { setTpl(''); shellKey = ''; draw(); }
+}
 // Stunde wie in PowerPoint (seit 2.43.0): In der großen Ansicht blättert ein Klick auf die Bühne weiter – außer auf
 // Knöpfe, Eingaben, Tafel, Glücksrad und Kamera und direkt nach dem Verschieben eines Objekts. Rechtsklick = zurück.
 const NO_ADVANCE = 'button,input,textarea,select,a,label,form,summary,details,.bd-svg,.bd-bar,.wh-svg,.wh-box,.dcam,.dcw,.results,.w-resize,.qr-form';
 let lastDrag = 0;
 function clickAdvances(e) {
-  if (!store.get().screen.lesson || !document.body.classList.contains('presenting') || remoteView) return false;
+  if (!navActive() || !document.body.classList.contains('presenting') || remoteView) return false;
   if (!e.target.closest('#stage-wrap') || e.target.closest(NO_ADVANCE) || Date.now() - lastDrag < 400 || e.button > 0) return false;
   return !getSelection()?.toString();
 }
 function onContext(e) {
-  if (!store.get().screen.lesson || !document.body.classList.contains('presenting') || !e.target.closest('#stage-wrap') || e.target.closest('input,textarea,.bd-svg')) return;
-  e.preventDefault(); lessons.step(-1);
+  if (!navActive() || !document.body.classList.contains('presenting') || !e.target.closest('#stage-wrap') || e.target.closest('input,textarea,.bd-svg')) return;
+  e.preventDefault(); stepAny(-1);
 }
 // Tasten wie in PowerPoint: weiter mit → ↓ Bild ab, Leertaste, Eingabe, N; zurück mit ← ↑ Bild auf, Rücktaste, P;
 // Pos1/Ende = erste/letzte Phase. Gilt im ganzen Fenster (nicht nur, wenn die Bühne den Fokus hat).
 const NEXT_KEYS = ['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter', 'n', 'N'], PREV_KEYS = ['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace', 'p', 'P'];
 function onDocKey(e) {
-  const cur = store.get().screen.lesson; if (!cur || !root || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+  const cur = store.get().screen.lesson; if (!navActive() || !root || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
   if (e.target.closest?.('input,textarea,select,[contenteditable],dialog') || document.querySelector('dialog[open]')) return;
   const presenting = document.body.classList.contains('presenting'), k = e.key;
   const onBtn = e.target.closest?.('button,a,summary');
   if ((k === ' ' || k === 'Enter') && (onBtn || !presenting)) return;   // Leertaste/Eingabe bedienen sonst den Knopf mit Fokus
   if ((k === 'ArrowUp' || k === 'ArrowDown' || k === 'Backspace' || k === 'n' || k === 'N' || k === 'p' || k === 'P') && !presenting) return;
   if (!presenting && selected && k.startsWith('Arrow')) return;   // in der normalen Ansicht verschieben Pfeiltasten das gewählte Objekt
-  if (NEXT_KEYS.includes(k)) { e.preventDefault(); lessons.step(1); }
-  else if (PREV_KEYS.includes(k)) { e.preventDefault(); lessons.step(-1); }
-  else if (k === 'Home' && presenting) { e.preventDefault(); lessons.go(0); }
-  else if (k === 'End' && presenting) { e.preventDefault(); const l = lessons.byId(cur.id); if (l) lessons.go(l.phases.length - 1); }
+  if (NEXT_KEYS.includes(k)) { e.preventDefault(); stepAny(1); }
+  else if (PREV_KEYS.includes(k)) { e.preventDefault(); stepAny(-1); }
+  else if (k === 'Home' && presenting) { e.preventDefault(); if (cur) lessons.go(0); else tplGo(0); }
+  else if (k === 'End' && presenting) { e.preventDefault(); if (cur) { const l = lessons.byId(cur.id); if (l) lessons.go(l.phases.length - 1); } else { const q = tplSeq(); if (q) tplGo(q.list.length - 1); } }
 }
 async function onClick(e) {
-  const ls = e.target.closest('[data-ls]'); if (ls) return lessons.navClick(ls);   // Phasen einer Stunde (seit 2.42.0)
+  const ls = e.target.closest('[data-ls]'); if (ls) return lessons.navClick(ls);
+  const tn = e.target.closest('[data-tpl]'); if (tn) return tplNavClick(tn);   // Phasen einer Stunde (seit 2.42.0)
   const b = e.target.closest('[data-act]');
   const wEl = e.target.closest('[data-wid]');
   if (wEl && selected !== wEl.dataset.wid) { selected = wEl.dataset.wid; root.querySelectorAll('.widget.selected').forEach(x => x.classList.remove('selected')); wEl.classList.add('selected'); }
-  if (!b) { if (clickAdvances(e)) lessons.step(1); return; }
+  if (!b) { if (clickAdvances(e)) stepAny(1); return; }
   const act = b.dataset.act, id = wEl?.dataset.wid, w = id ? wid(id) : null, now = clockNow();
   if (extra.click(act, w, b) || delaycam.click(act, w, b) || slides.click(act, w, patch)) return;
   switch (act) {
@@ -784,7 +828,7 @@ function onPointerDown(e) {
 
 function onKey(e) {
   // Phasen einer Stunde blättern: onDocKey (seit 2.43.0 im ganzen Fenster); in der großen Ansicht verschieben die Pfeiltasten keine Objekte
-  if (store.get().screen.lesson && document.body.classList.contains('presenting')) return;
+  if (navActive() && document.body.classList.contains('presenting')) return;
   if (!selected || !e.key.startsWith('Arrow') || e.target.closest('input,textarea,select')) return;
   const w = wid(selected); if (!w) return;
   e.preventDefault();
@@ -936,7 +980,8 @@ function layoutsDialog() {
       if (b.dataset.l === 'load') {
         close();
         const before = { background: scr().background, widgets: scr().widgets };
-        store.update(s => { s.screen.background = l.background; s.screen.widgets = l.widgets.map(freshCopy); });
+        setTpl(l.name);
+        store.update(s => { s.screen.background = l.background; s.screen.widgets = l.widgets.map(freshCopy); delete s.screen.lesson; });
         toast(`Vorlage „${l.name}“ geladen.`, { action: 'Rückgängig', onAction: () => store.update(s => { s.screen.background = before.background; s.screen.widgets = before.widgets; }) });
       } else if (b.dataset.l === 'save') { store.update(s => { Object.assign(s.screen.layouts.find(x => x.id === l.id), snap()); }); el.querySelector('[data-list]').innerHTML = rows(); toast(`„${l.name}“ überschrieben.`); }
       else { close(); if (await confirmDialog('Vorlage löschen', `Die Vorlage „${l.name}“ löschen? Der jetzige Bildschirm bleibt, wie er ist.`)) store.update(s => { s.screen.layouts = s.screen.layouts.filter(x => x.id !== l.id); }); }
