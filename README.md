@@ -4,6 +4,10 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.57.1
+
+- **Abschluss je Fach:** In Technik zuerst die Arbeitsübersicht, in anderen Fächern (z. B. Informatik) zuerst die eigenen Fragen der Stunde.
+
 ## Neu in 2.57.0
 
 - **Handy als Fernbedienung:** Auf dem Handy zeigt der Bildschirm jetzt einen Presenter: große Tasten „Zurück“ und „Weiter“, Vorschau der aktuellen und der nächsten Phase, Timer mit Start/Pause, +1 Min. und Zurücksetzen, alle Phasen zum Springen und „Handy als Mikrofon“ (blendet am Beamer bei Bedarf eine Lautstärke-Ampel ein). Ohne laufende Stunde stehen die Stunden von heute zum Starten da. „Objekte zeigen“ wechselt zum gewohnten Raster, „Fernbedienung“ wieder zurück.

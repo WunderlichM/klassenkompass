@@ -282,8 +282,11 @@ function slideWidget(l, p) {
     if (!t.length) return { ...base, layout: 'two', hint: AF_AUE.hint, items: AF_AUE.items, alt: 0, alts: [AF_AUE, ...ABSCHLUSS_FORMS] };
     const own = (p.imgs || []).some(Boolean), hint = textLines(p.extra).join(' ') || 'Erst still denken – dann antworten alle gleichzeitig.';
     const items = [0, 1].map(i => ({ t: t[i] || (i ? 'Frage zum zweiten Lernziel' : 'Frage zum ersten Lernziel'), img: own ? imgs[i] || '' : abschlussImg(t[i] || '', i) }));
-    // die Arbeitsübersicht kommt immer zuerst; die eigenen Fragen sind die zweite Form (Pfeil bzw. „Zufall“)
-    return { ...base, layout: 'two', hint: AF_AUE.hint, items: AF_AUE.items, alt: 0, alts: [AF_AUE, { name: 'Fragen der Stunde', hint, items }, ...ABSCHLUSS_FORMS] };
+    // Technik: die Arbeitsübersicht kommt zuerst, die eigenen Fragen sind die zweite Form (Pfeil bzw. „Zufall“);
+    // andere Fächer (z. B. Informatik ohne Arbeitsübersicht) zeigen zuerst ihre eigenen Fragen
+    const own1 = { name: 'Fragen der Stunde', hint, items }, g = groups.list().find(x => x.id === l.gid), tech = !g || /technik/i.test(`${g.subject || ''} ${g.name || ''}`);
+    const first = tech ? AF_AUE : own1;
+    return { ...base, layout: 'two', hint: first.hint, items: first.items, alt: 0, alts: tech ? [AF_AUE, own1, ...ABSCHLUSS_FORMS] : [own1, AF_AUE, ...ABSCHLUSS_FORMS] };
   }
   // Stiller Impuls (seit 2.51.0, wie in PowerPoint): Bilder als Ebenen übereinander, jeder Klick blendet das nächste ein;
   // die Frage erscheint erst, wenn das ganze Bild steht („Was ist das? Was weißt du darüber?“)
