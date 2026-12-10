@@ -17,6 +17,7 @@ import * as slides from './slides.js';
 import * as links from './links.js';
 import { MUSTER, GROUPS } from './muster.js';
 import * as images from './images.js';
+import { previewHtml } from './screen.js';
 
 // Phasenarten: Name, Folienart (Farbe wie in der POTM: info blau, allg grün, auftrag terrakotta), Felder, Standardminuten, Timer
 export const KINDS = {
@@ -287,6 +288,15 @@ function blank(o = {}) {
 }
 
 // ---------- Bearbeiten ----------
+// Live-Vorschau einer Phase (seit 2.47.0): dieselben Objekte wie beim Zeigen, verkleinert
+function phasePreview(l, i, width = 336) {
+  try { return previewHtml(buildPhase(l, i), { width }); } catch { return ''; }
+}
+let pvT = 0;
+function refreshPreview(i) {
+  clearTimeout(pvT);
+  pvT = setTimeout(() => { const el = root?.querySelector(`.ph-card[data-i="${i}"] .ph-pv`); if (el && editing) { el.innerHTML = phasePreview(editing, i); images.hydrate(el); } }, 200);
+}
 function drawEditor() {
   const l = editing, list = groups.list(), sum = l.phases.reduce((a, p) => a + (p.min || 0), 0);
   const slot = l.date && l.gid ? timetable.lessonsOn(new Date(l.date + 'T12:00:00').getTime()).find(r => r.gid === l.gid) : null;
@@ -296,6 +306,7 @@ function drawEditor() {
     const K = KINDS[p.kind], f = Object.entries(K.fields);
     const ph = k => (K.block && k === 'must' ? block(K.block) : p.kind === 'aufraeumen' && k === 'extra' ? block('dienste') : '');
     return `<li class="ph-card fam-${K.fam}" data-i="${i}">
+      <button type="button" class="ph-pv" data-p="show" title="So sieht die Folie aus – antippen zum Zeigen">${phasePreview(l, i)}</button>
       <div class="ph-head"><span class="ph-no">${i + 1}</span>
         <select class="select sm" data-f="kind">${ADD_ORDER.map(k => [k, KINDS[k]]).map(([k, v]) => `<option value="${k}" ${k === p.kind ? 'selected' : ''}>${v.label}</option>`).join('')}</select>
         <input class="input sm" data-f="title" maxlength="60" value="${esc(p.title)}" placeholder="${esc(K.label)}">
@@ -345,6 +356,7 @@ function onInput(e) {
   }
   if (card && t.dataset.f) {
     const p = editing.phases[Number(card.dataset.i)], k = t.dataset.f;
+    refreshPreview(Number(card.dataset.i));
     if (k === 'min') { p.min = Math.max(0, Math.min(240, Math.round(Number(t.value) || 0))); if (e.type === 'change') drawEditor(); return; }
     if (k === 'sol' || k === 'cur') { p[k] = Number(t.value); return; }
     if (k === 'grid') { p.grid = t.checked; return; }
@@ -415,11 +427,12 @@ function allMuster() {
 function musterDialog(onPick) {
   const list = allMuster();
   const groupsOf = [...new Set([...list.filter(x => x.own && !GROUPS.includes(x.group)).map(x => x.group || 'Eigene'), ...GROUPS])];
-  const item = m => { const K = KINDS[m.phase.kind]; return `<li class="mu-item fam-${K.fam}" data-mid="${esc(m.id)}" data-q="${esc((m.name + ' ' + K.label + ' ' + m.phase.must).toLowerCase())}"><button type="button" class="mu-pick" data-mid="${esc(m.id)}"><b>${esc(m.name)}</b><small>${esc(K.label)}${m.phase.min ? ' · ' + m.phase.min + ' Min.' : ''}${m.own ? ' · eigene' : ''}${(m.phase.imgs || []).some(Boolean) ? ' · mit Bild' : ''}</small><span class="mu-prev">${esc(String(m.phase.must || '').split('\n').filter(Boolean).slice(0, 3).join(' · '))}</span></button>${m.own ? `<button type="button" class="icon-btn xs" data-mdel="${esc(m.id)}" title="Eigene Vorlage löschen">${icon('trash', 13)}</button>` : ''}</li>`; };
+  const item = m => { const K = KINDS[m.phase.kind]; return `<li class="mu-item fam-${K.fam}" data-mid="${esc(m.id)}" data-q="${esc((m.name + ' ' + K.label + ' ' + m.phase.must).toLowerCase())}"><button type="button" class="mu-pick" data-mid="${esc(m.id)}"><span class="mu-thumb">${phasePreview({ id: 'pv', date: '', start: '', title: '', phases: [m.phase] }, 0, 232)}</span><b>${esc(m.name)}</b><small>${esc(K.label)}${m.phase.min ? ' · ' + m.phase.min + ' Min.' : ''}${m.own ? ' · eigene' : ''}${(m.phase.imgs || []).some(Boolean) ? ' · mit Bild' : ''}</small><span class="mu-prev">${esc(String(m.phase.must || '').split('\n').filter(Boolean).slice(0, 3).join(' · '))}</span></button>${m.own ? `<button type="button" class="icon-btn xs" data-mdel="${esc(m.id)}" title="Eigene Vorlage löschen">${icon('trash', 13)}</button>` : ''}</li>`; };
   const d = dialog({ title: 'Phase aus Vorlage', wide: true, submit: null, cancel: 'Schließen', body: `<p class="muted small-text">Wie die Musterfolien der PowerPoint-Vorlage: einfügen, dann Text und Bilder anpassen. Eigene Vorlagen speicherst du mit dem Stern an einer Phase.</p>
     <input class="input" data-search placeholder="Suchen, z. B. Daumen, Ankommen, Abschluss …">
     <div class="mu-groups">${groupsOf.map(g => { const xs = list.filter(m => (m.group || (m.own ? 'Eigene' : '')) === g); return xs.length ? `<section class="mu-g"><h4>${esc(g)}</h4><ul>${xs.map(item).join('')}</ul></section>` : ''; }).join('')}</div>`,
     onOpen: (el, close) => {
+      images.hydrate(el);
       el.querySelector('[data-search]').oninput = e => { const q = e.target.value.trim().toLowerCase(); el.querySelectorAll('.mu-item').forEach(li => { li.hidden = q && !li.dataset.q.includes(q); }); el.querySelectorAll('.mu-g').forEach(g => { g.hidden = ![...g.querySelectorAll('.mu-item')].some(li => !li.hidden); }); };
       el.onclick = async e => {
         const del = e.target.closest('[data-mdel]');

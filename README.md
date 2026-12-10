@@ -4,6 +4,10 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.47.0
+
+- **Folien-Vorschau:** Im Editor einer Stunde steht neben jeder Phase eine kleine Live-Vorschau der Folie – sie ändert sich beim Tippen mit. Antippen zeigt die Phase. Unter „Aus Vorlage …“ hat jede Musterfolie eine Miniatur.
+
 ## Neu in 2.46.2
 
 - **Kein automatisches Weiterblättern mehr:** Eine Stunde geht nur per Klick, Taste oder Leiste weiter. „Stunde starten“ beginnt mit der ersten Phase; läuft die Stunde schon, geht es dort weiter.

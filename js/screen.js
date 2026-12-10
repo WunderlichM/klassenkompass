@@ -275,6 +275,14 @@ function fit() {
   stage.style.marginLeft = W() * scale < availW ? (availW - W() * scale) / 2 + 'px' : '0';
 }
 
+// Vorschau (seit 2.47.0): Objekte als kleine, nicht bedienbare Folie – z. B. neben einer Phase im Editor
+export function previewHtml(widgets, { width = 336, bg = 'paper' } = {}) {
+  const k = width / SCREEN_W, mmss = ms => { const t = Math.round(ms / 1000); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+  const inner = widgets.map(w => { let h = widgetHtml(w); if (w.type === 'timer') h = h.replace('data-live="time"></div>', `data-live="time">${mmss(w.durationMs)}</div>`); return h; }).join('')
+    .replace(/<(\/?)(button|form|a)\b/g, '<$1span').replace(/<(textarea|select)\b[\s\S]*?<\/\1>/g, '');   // nicht bedienbar, darf in Knöpfen stehen
+  return `<div class="pv-wrap screen bg-${bg}" style="width:${width}px;height:${Math.round(SCREEN_H * k)}px" aria-hidden="true"><div class="stage pv-stage" style="width:${SCREEN_W}px;height:${SCREEN_H}px;transform:scale(${k})">${inner}</div></div>`;
+}
+
 // ---------- Widgets ----------
 function frame(w, inner, cls = '') {
   // seit 2.31.1: ohne Titelzeile – Zahnrad und Papierkorb schweben oben rechts und erscheinen beim Darüberfahren bzw.
