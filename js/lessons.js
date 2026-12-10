@@ -155,11 +155,11 @@ export function step(d) {
   if (d > 0 && slides.reveal(store.get().screen.widgets, (id, fn) => store.update(s => { const w = s.screen.widgets.find(x => x.id === id); if (w) fn(w); }))) return true;
   const i = Math.max(0, Math.min(l.phases.length - 1, cur.idx + d));
   if (i === cur.idx) { if (d > 0) toast('Das war die letzte Phase der Stunde. „×“ unten beendet die Stunde, der Bildschirm bleibt.'); return true; }
-  show(l, i); return true;
+  show(l, i, { big: document.body.classList.contains('presenting') }); return true;
 }
 export function go(i) {
   const cur = store.get().screen.lesson, l = cur && byId(cur.id); if (!l || !l.phases[i]) return;
-  show(l, i);
+  show(l, i, { big: document.body.classList.contains('presenting') });
 }
 // Leiste der Stunde auf dem Bildschirm (screen.js)
 export function navHtml() {
@@ -170,6 +170,22 @@ export function navHtml() {
     <div class="ls-menu" hidden role="menu">${l.phases.map((x, i) => `<button type="button" role="menuitem" class="fam-${KINDS[x.kind].fam} ${i === cur.idx ? 'on' : ''}" data-ls="go" data-i="${i}"><span>${i + 1}</span>${esc(titleOf(x))}<small>${x.min ? x.min + ' Min.' : ''}</small></button>`).join('')}</div>
     <button type="button" class="icon-btn sm" data-ls="next" ${cur.idx < l.phases.length - 1 ? '' : 'disabled'} aria-label="Nächste Phase" title="Nächste Phase (Bild ab)">${icon('forward', 16)}</button>
     <button type="button" class="icon-btn xs" data-ls="end" aria-label="Stunde verlassen" title="Stunde verlassen (Bildschirm bleibt)">${icon('x', 13)}</button></div>`;
+}
+// Leiste der Stunde auch im Quiz bzw. Jeopardy (seit 2.46.1): Springen über die Leiste, die Tastatur bleibt beim Quiz
+let floatEl = null, floatOff = null;
+export function floatNav(on) {
+  if (!on) { floatOff?.(); floatOff = null; floatEl?.remove(); floatEl = null; document.body.classList.remove('ls-float'); return; }
+  if (floatEl) return;
+  floatEl = document.createElement('div'); floatEl.className = 'ls-float-wrap no-print'; document.body.append(floatEl);
+  const draw = () => {
+    if (!floatEl) return;
+    const cur = store.get().screen.lesson, l = cur && byId(cur.id), quiz = l?.phases[cur.idx]?.kind === 'quiz';
+    const h = quiz ? navHtml() : '';
+    if (floatEl.dataset.h !== h) { floatEl.dataset.h = h; floatEl.innerHTML = h; }
+    document.body.classList.toggle('ls-float', !!h);
+  };
+  floatEl.onclick = e => { const b = e.target.closest('[data-ls]'); if (b) { e.stopPropagation(); navClick(b); } };
+  floatOff = store.subscribe(draw); draw();
 }
 export function navClick(b) {
   const a = b.dataset.ls;

@@ -4,6 +4,10 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.46.1
+
+- **Quiz in der Stunde:** Unten links steht auch im Quiz (und Jeopardy) die Leiste der Stunde – über sie geht es zur vorigen, nächsten oder einer beliebigen Phase, in der großen Ansicht bleibt es groß. Die Tastatur steuert weiter das Quiz.
+
 ## Neu in 2.46.0
 
 - **Aufgeräumt:** Unten bzw. oben nur noch **Heute, Bildschirm, Stunden und Mehr**. Lerngruppen, Quiz, Jeopardy, Stundenplan und Einstellungen liegen unter „Mehr“; Turniere und Hallenpläne erscheinen dort nur, wenn eine Lerngruppe das Fach Sport hat (oder per „Jetzt einblenden“).

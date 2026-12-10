@@ -2689,3 +2689,8 @@ body.presenting .quiz-run .kids-card .tile.absent { display: none; }
 .mo-foot { margin-top: 22px; }
 .add-row .more-btn { opacity: .85; }
 @media (max-width: 600px) { .td-tool-row { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .td-tool { min-height: 66px; padding: 8px 4px; font-size: 11.5px; border-radius: 12px; } .mo-grid { grid-template-columns: 1fr; } }
+/* 2.46.1: Stundenleiste im Quiz – in der großen Ansicht links unten neben den Tieren */
+body.presenting.ls-float .ls-float-wrap .ls-nav { left: 10px; bottom: 10px; transform: none; z-index: 30; opacity: .9; }
+body.presenting.ls-float .ls-float-wrap .ls-menu { left: 0; transform: none; }
+body.presenting.ls-float .quiz-run .card.kids-card { padding-left: 290px !important; }
+@media (max-width: 700px) { body.presenting.ls-float .quiz-run .card.kids-card { padding-left: 12px !important; padding-bottom: 60px !important; } }

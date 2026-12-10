@@ -25,7 +25,7 @@ import * as offline from './offline.js';
 import { hooks } from './ui.js';
 import { MUSIC_MODES, musicMode, musicSupported, setMusicMode, testMusic } from './sound.js';
 
-export const VERSION = '2.46.0';
+export const VERSION = '2.46.1';
 // Bereiche (seit 2.0.0 nach Werkzeugen statt nach Fächern)
 // Seit 2.46.0 unten nur Heute, Bildschirm, Stunden und Mehr – alles zum Vorbereiten (Gruppen, Quiz, Sport) liegt unter „Mehr“
 const ROUTES = { '': { mod: gruppen, title: 'Gruppen', theme: '#c4501e', cls: 't-technik', nav: 'mehr' },
@@ -93,6 +93,7 @@ function navigate() {
   setThemeColor();
   const view = document.getElementById('view');
   unmount = r.mod.mount(view);
+  lessons.floatNav(key === 'quiz' || key === 'jeopardy');   // seit 2.46.1: Stundenleiste auch im Quiz
   const lp = links.params();   // Direktlink (seit 2.35.0), z. B. #/bildschirm?vorlage=Arbeitsphase
   if (lp && r.mod.openLink) r.mod.openLink(lp);
   view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter');   // kurzer Einblend-Effekt beim Bereichswechsel
