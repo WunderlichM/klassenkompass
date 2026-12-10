@@ -22,15 +22,15 @@ import { previewHtml } from './screen.js';
 // Phasenarten: Name, Folienart (Farbe wie in der POTM: info blau, allg grün, auftrag terrakotta), Felder, Standardminuten, Timer
 export const KINDS = {
   ankommen: { label: 'Ankommen', fam: 'allg', fields: { must: 'Schritte' }, block: 'ankommen', min: 3, timer: 'none', imgs: 2, slide: true },
-  angebot: { label: 'Heute im Angebot', fam: 'allg', fields: {}, min: 2, timer: 'none' },
-  checkin: { label: 'Check-in', fam: 'allg', fields: { must: 'Eigene Frage (leer = Check-in zufällig)', extra: 'Hinweis, z. B. „Reihum ein Satz“' }, min: 3, timer: 'none', imgs: 1 },
-  text: { label: 'Impuls / Erklärung', fam: 'info', fields: { must: 'Text (eine Zeile je Punkt)' }, min: 5, timer: 'none' },
+  angebot: { label: 'Heute im Angebot', fam: 'allg', fields: {}, min: 2, timer: 'none', slide: true },
+  checkin: { label: 'Check-in', fam: 'allg', fields: { must: 'Frage (leer = Check-in zufällig; Entweder – oder: Zeilen „A …“ und „B …“)', extra: 'Hinweis, z. B. „Reihum ein Satz“' }, min: 3, timer: 'none', imgs: 2 },
+  text: { label: 'Impuls / Erklärung', fam: 'info', fields: { must: 'Text (eine Zeile je Punkt)' }, min: 5, timer: 'none', imgs: 2, slide: true },
   vorarbeit: { label: 'Vor der praktischen Arbeit', fam: 'allg', fields: { must: 'Schritte' }, block: 'vorarbeit', min: 3, timer: 'none', imgs: 3, slide: true },
   arbeit: { label: 'Arbeitsphase', fam: 'auftrag', fields: { must: 'Pflicht', extra: 'Zusatz', material: 'Material und Werkzeug', help: 'Hilfe' }, min: 30, timer: 'egg' },
   kurztest: { label: 'Kurztest', fam: 'auftrag', fields: { must: 'Auftrag' }, min: 15, timer: 'circle' },
   vortrag: { label: 'Vortrag', fam: 'auftrag', fields: { must: 'Auftrag' }, min: 5, timer: 'circle' },
   aufraeumen: { label: 'Aufräumen + Dienste', fam: 'allg', fields: { must: 'Aufräumen', extra: 'Dienste' }, block: 'aufraeumen', min: 15, timer: 'circle' },
-  quiz: { label: 'Kartenquiz / Jeopardy', fam: 'allg', fields: {}, min: 8, timer: 'none' },
+  quiz: { label: 'Kartenquiz / Jeopardy', fam: 'allg', fields: {}, min: 8, timer: 'none', slide: true },
   abschluss: { label: 'Abschluss', fam: 'allg', fields: { must: 'Zwei Fragen zur Reflexion (eine Zeile je Karte)' }, min: 5, timer: 'none', imgs: 2, slide: true },
   pause: { label: 'Pause', fam: 'info', fields: {}, min: 15, timer: 'circle' },
   // Bildfolien der POTM (seit 2.43.0) – ganze Bühne wie die Folie, ohne Timer und Ablauf
@@ -71,6 +71,14 @@ function startFromTimetable(iso, gid) {
 
 // ---------- Bildschirm einer Phase bauen ----------
 // Links die Hauptkarte (Auftragskarte bzw. Check-in), rechts Timer und Stundenablauf mit fester Anfangszeit.
+// „Heute im Angebot“ als Folie (seit 2.49.0): Phasen mit Symbol der POTM, Uhrzeit (mit Anfangszeit) und Minuten
+const AG_IC = k => ({ wiederholung: 'wiederholung', frage: 'wiederholung', quiz: 'wiederholung', checkin: 'abschluss', abschluss: 'abschluss', aufraeumen: 'aufraeumen', pause: 'aufraeumen', werkstueck: 'arbeitsphasewerkstatt', vorarbeit: 'arbeitsphasewerkstatt', arbeit: 'arbeitsphasewerkstatt', kurztest: 'arbeitsphasewerkstatt' }[k] || 'einstieg');
+function agendaRows(l) {
+  let t = hm(l.start);
+  return l.phases.map(p => { const at = t === null ? '' : fmtHM(t); if (t !== null) t += p.min || 0; return { p, at }; })
+    .filter(({ p }) => p.kind !== 'ankommen' && p.kind !== 'angebot' && p.min > 0)
+    .map(({ p, at }) => ({ t: titleOf(p).slice(0, 70), at, min: p.min, img: 'potm:agenda_' + (p.kind === 'frage' && /^abschluss/i.test(titleOf(p)) ? 'abschluss' : AG_IC(p.kind)) }));
+}
 function agendaWidget(l, y, h, wide = false) {
   const items = l.phases.filter(p => p.min > 0).map(p => ({ min: p.min, text: titleOf(p).slice(0, 70) }));
   return { id: uid(), label: 'Stundenablauf', type: 'agenda', start: l.start || '', items, tone: 'none', x: wide ? 240 : 900, y, width: wide ? 800 : 360, height: h };
@@ -82,9 +90,8 @@ export function buildPhase(l, idx, now = clockNow()) {
   const hasTimer = timer !== 'none' && p.kind !== 'quiz';
   const lines = (v, k) => (String(v || '').trim() || (k ? block(k) : ''));
   const task = (fields, heads) => ({ id: uid(), label: titleOf(p), type: 'task', ...fields, ...(heads ? { heads } : {}), x: 20, y: 20, width: 860, height: 680 });
-  if (K.slide || (p.kind === 'checkin' && String(p.must || '').trim())) { ws.push(slideWidget(l, p)); return ws; }
+  if (K.slide || (p.kind === 'checkin' && (String(p.must || '').trim() || (p.imgs || []).some(Boolean)))) { ws.push(slideWidget(l, p)); return ws; }
   switch (p.kind) {
-    case 'angebot': ws.push(agendaWidget(l, 40, 640, true)); return ws;
     case 'checkin': { const c = createWidget('checkin'); ws.push({ id: uid(), label: 'Check-in', ...c, x: 20, y: 20, width: 860, height: 680 }); break; }
     case 'arbeit': ws.push(task({ must: p.must, extra: p.extra, material: p.material, help: p.help })); break;
     case 'aufraeumen': ws.push(task({ must: lines(p.must, 'aufraeumen'), extra: lines(p.extra, 'dienste'), material: '', help: '' }, { must: 'Aufräumen', extra: 'Dienste', material: '', help: '' })); break;
@@ -100,9 +107,11 @@ export function buildPhase(l, idx, now = clockNow()) {
     const win = phaseWindow(l, idx, now), first = phaseWindow(l, 0, now);
     const fit = win && first && now >= first[0] - 5 * 60000 && win[1] - now >= 60000;
     const dur = fit ? Math.round((win[1] - now) / 1000) * 1000 : ms;
-    ws.push({ id: uid(), label: timer === 'egg' ? 'Ei' : 'Kreis', type: 'timer', style: timer === 'egg' ? 'egg' : 'circle', durationMs: dur, remainingMs: dur, endsAt: now + dur, sound: true, x: 900, y: 20, width: 360, height: 380 });
-    ws.push(agendaWidget(l, 416, 284));
-  } else ws.push(agendaWidget(l, 20, 680));
+    // seit 2.49.0 ohne Stundenablauf daneben (der steht auf „Heute im Angebot“); beim Aufräumen darunter, wer Dienst hat
+    const duty = p.kind === 'aufraeumen' && l.gid && groups.byId(l.gid);
+    ws.push({ id: uid(), label: timer === 'egg' ? 'Ei' : 'Kreis', type: 'timer', style: timer === 'egg' ? 'egg' : 'circle', durationMs: dur, remainingMs: dur, endsAt: now + dur, sound: true, x: 900, y: 20, width: 360, height: duty ? 300 : 680 });
+    if (duty) ws.push({ id: uid(), label: 'Dienste', ...createWidget('duty'), src: l.gid, x: 900, y: 340, width: 360, height: 360 });
+  } else ws[0].width = 1240;
   return ws;
 }
 // Bildfolie (Objekt „Folie“, slides.js) über die ganze Bühne
@@ -115,7 +124,11 @@ function slideWidget(l, p) {
   }
   if (p.kind === 'werkstueck') { const t = textLines(p.must); return { ...base, layout: 'progress', cur: p.cur ?? -1, notes: textLines(p.extra).slice(0, 10), items: (t.length ? t : ['']).map((x, i) => ({ t: x, img: i ? '' : imgs[0] || '' })) }; }
   if (p.kind === 'ankommen' || p.kind === 'vorarbeit') return { ...base, layout: 'steps', imgs: imgs.filter(Boolean), items: textLines(p.must || block(K.block)).slice(0, 10).map(t => ({ t: t.replace(/^\d+[.)]\s*/, ''), img: '' })) };
-  if (p.kind === 'frage' || p.kind === 'checkin') return { ...base, layout: 'qa', hint: textLines(p.extra).join(' '), imgs: imgs.filter(Boolean), shown: false, items: textLines(p.must).slice(0, 14).map(t => (/^(→|->)/.test(t) ? { t: t.replace(/^(→|->)\s*/, ''), sol: true } : { t })) };
+  if (p.kind === 'checkin') return { ...base, layout: 'ci', hint: textLines(p.extra).join(' '), imgs: imgs.filter(Boolean), items: textLines(p.must).slice(0, 8).map(t => ({ t })) };
+  if (p.kind === 'angebot') return { ...base, layout: 'agenda', sub: l.title || '', items: agendaRows(l) };
+  if (p.kind === 'quiz') return { ...base, layout: 'qa', hint: 'Karte hochhalten, bis dein Tier bestätigt ist.', imgs: ['potm:quizkarte'], shown: false, items: [{ t: p.set ? `Kartenquiz: ${p.set}` : 'Kartenquiz' }, { t: 'Du antwortest mit deiner Karte – die Buchstabenseite oben zeigt deine Antwort.' }] };
+  if (p.kind === 'text') return { ...base, layout: 'qa', hint: '', imgs: imgs.filter(Boolean), shown: false, items: textLines(p.must).slice(0, 14).map(t => ({ t })) };
+  if (p.kind === 'frage') return { ...base, layout: 'qa', hint: textLines(p.extra).join(' '), imgs: imgs.filter(Boolean), shown: false, items: textLines(p.must).slice(0, 14).map(t => (/^(→|->)/.test(t) ? { t: t.replace(/^(→|->)\s*/, ''), sol: true } : { t })) };
   if (p.kind === 'abschluss') { const t = textLines(p.must); return { ...base, layout: 'two', items: [0, 1].map(i => ({ t: t[i] || '', img: imgs[i] || '' })) }; }
   return { ...base, layout: 'media', grid: !!p.grid, items: [...imgs.filter(Boolean).map(img => ({ t: '', img })), ...textLines(p.must).slice(0, 12).map(t => ({ t, img: '' }))] };
 }

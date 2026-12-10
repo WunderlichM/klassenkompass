@@ -2741,3 +2741,21 @@ body.presenting .stage-wrap.solo .widget.quiz-w { background: linear-gradient(15
 .qw-ctl .btn.ghost:hover, .qw-ctl .btn.ghost:focus-visible { background: rgba(255,255,255,.24); color: #fff; }
 .qw-sel { color: #25272e; background-color: #fff; }
 body.presenting .stage-wrap.solo .qw-top { padding-right: 190px; }
+
+/* 2.49.0: Check-in-Folie (Frage und großes Bild bzw. A/B-Karten) und „Heute im Angebot“ wie in der POTM */
+.sl-ciq { margin: 0; font-size: 36px; font-weight: 800; line-height: 1.2; }
+.sl-ciq p { margin: 0 0 6px; } .sl-ciq .sl-qrow { font-size: 28px; font-weight: 600; color: #4a4b55; }
+.sl-cipics { flex: 1; min-height: 0; display: grid; gap: 24px; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.sl-cipics .sl-imgbox { height: 100%; }
+.sl-ciab { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.sl-ciab .sl-card { padding: 56px 18px 16px; } .sl-ciab .sl-card .sl-imgbox { flex: 1; }
+.sl-ciab figcaption { text-align: center; }
+.sl-agsub { margin: -6px 0 0; font-size: 24px; color: #6c6d78; font-weight: 600; }
+.sl-agenda { flex: 1; min-height: 0; list-style: none; margin: 0; padding: 0; display: grid; grid-auto-rows: minmax(0, 1fr); gap: 10px; align-content: center; }
+.sl-agenda.cols2 { grid-template-columns: 1fr 1fr; grid-auto-flow: row; column-gap: 34px; }
+.sl-agenda li { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; align-items: center; gap: 18px; min-height: 0; padding: 6px 14px; border-radius: 14px; background: color-mix(in srgb, var(--fam) 7%, #fff); border-left: 6px solid var(--fam); max-height: 110px; }
+.sl-agenda .sl-agic { width: 64px; height: 64px; display: grid; place-items: center; }
+.sl-agenda .sl-agic img { width: 100%; height: 100%; object-fit: contain; }
+.sl-agt { font-size: 30px; font-weight: 700; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; }
+.sl-agenda.cols2 .sl-agt { font-size: 26px; }
+.sl-agtime { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1; } .sl-agtime b { font-size: 26px; } .sl-agtime small { font-size: 18px; color: #6c6d78; }

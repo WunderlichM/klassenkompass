@@ -4,6 +4,8 @@
 //   progress Werkstück heute: Bild des Werkstücks, Arbeitsfolge als Fortschrittslinie (erledigt gefüllt, aktuell Ring und fett, offen hell)
 //   media    Erklärbild bzw. Tafelbild: ein oder zwei Bilder, daneben Text; „kariert“ zeigt Karopapier wie an der Tafel
 //   two      Abschluss: zwei Karten nebeneinander, je Frage und Bild darunter
+//   ci       Check-in (seit 2.49.0): Frage oben, darunter groß das Bild (Skala 1–5) bzw. bei „Entweder – oder“ zwei Bildkarten A und B
+//   agenda   Heute im Angebot (seit 2.49.0): die Phasen der Stunde mit Symbol, Uhrzeit und Minuten wie in der POTM
 // Farbfamilie wie in der POTM: info blau, allg grün, auftrag terrakotta. Bilder: <img data-img> (images.hydrate).
 import { esc } from './ui.js';
 import { imgTag } from './images.js';
@@ -33,6 +35,14 @@ export function html(w) {
     const imgs = arr(w.imgs).filter(Boolean), shown = !!w.shown, rows = items.filter(i => i.t), hasSol = rows.some(i => i.sol);
     body = `<div class="sl-qa ${imgs.length ? 'with-img' : ''}"><div class="sl-qrows">${rows.map(it => it.sol ? `<p class="sl-sol ${shown ? 'on' : ''}">${esc(it.t)}</p>` : `<p class="sl-qrow ${/^\d+[.)]/.test(it.t) ? 'num' : ''}">${esc(it.t)}</p>`).join('')}</div>${imgs.length ? `<div class="sl-side imgs${imgs.length}">${imgs.map(id => pic(id)).join('')}</div>` : ''}</div>
       ${w.hint ? `<p class="sl-hint">${esc(w.hint)}</p>` : ''}${hasSol ? `<button type="button" class="btn ${shown ? 'ghost' : 'primary'} sm sl-solbtn" data-act="sl-sol">${shown ? 'Lösung ausblenden' : 'Lösung zeigen'}</button>` : ''}`;
+  } else if (w.layout === 'ci') {
+    const imgs = arr(w.imgs).filter(Boolean), rows = items.filter(i => i.t), ab = imgs.length === 2 && rows.length >= 3 && /^A\b/.test(rows[1].t) && /^B\b/.test(rows[2].t);
+    if (ab) body = `<p class="sl-ciq">${esc(rows[0].t)}</p><div class="sl-ciab">${[1, 2].map(k => `<figure class="sl-card"><span class="sl-letter">${'AB'[k - 1]}</span>${pic(imgs[k - 1])}<figcaption>${esc(rows[k].t.replace(/^[AB]\b\s*/, ''))}</figcaption></figure>`).join('')}</div>${rows.slice(3).map(r => `<p class="sl-qrow">${esc(r.t)}</p>`).join('')}`;
+    else body = `<div class="sl-ciq">${rows.map((r, i) => `<p class="${i ? 'sl-qrow' : ''}">${esc(r.t)}</p>`).join('')}</div>${imgs.length ? `<div class="sl-cipics imgs${imgs.length}">${imgs.map(id => pic(id)).join('')}</div>` : ''}`;
+    body += w.hint ? `<p class="sl-hint">${esc(w.hint)}</p>` : '';
+  } else if (w.layout === 'agenda') {
+    const rows = items.filter(i => i.t);
+    body = `${w.sub ? `<p class="sl-agsub">${esc(w.sub)}</p>` : ''}<ol class="sl-agenda ${rows.length > 6 ? 'cols2' : ''}">${rows.map(it => `<li>${it.img ? pic(it.img, 'sl-agic') : '<span class="sl-agic"></span>'}<span class="sl-agt">${esc(it.t)}</span>${it.at || it.min ? `<span class="sl-agtime">${it.at ? `<b>${esc(it.at)}</b>` : ''}${it.min ? `<small>${it.min} Min.</small>` : ''}</span>` : ''}</li>`).join('')}</ol>`;
   } else if (w.layout === 'two') {
     body = `<div class="sl-two">${items.slice(0, 2).map((it, i) => `<figure class="sl-card"><span class="sl-no">${i + 1}</span>${it.t ? `<figcaption>${esc(it.t)}</figcaption>` : ''}${pic(it.img)}</figure>`).join('')}</div>`;
   } else {

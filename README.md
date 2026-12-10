@@ -4,6 +4,13 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.49.0
+
+- **Bilder der PowerPoint-Vorlage:** Die Musterfolien bringen die Bilder der POTM mit (Tür und Hand beim Ankommen, Mäppchen/Ordner/Box, Werkzeuge, Katamaran, Laubsäge …). Sie liegen als feste Dateien in der App (`img/potm/`, in Phasen als `potm:name`) – nicht auf dem Gerät und nicht im Konto, offline mit der App da.
+- **Alle Check-ins der POTM** als Musterfolien mit Bild: Smileys, Akku-Gesichter, Gesichter, Monster, Tiere, Wetter, Akku, Lampe, Ballon, Rakete, Segelboot, Eis, Entweder – oder (A/B mit zwei Bildkarten) und Superkraft.
+- **Heute im Angebot** als Folie mit Symbolen, Uhrzeit und Minuten je Phase; **Kartenquiz** mit der Antwortkarte; **Impuls / Erklärung** als Folie (mit bis zu zwei Bildern).
+- **Kein Ablauf mehr daneben** bei Arbeitsphase und Aufräumen – der Timer steht allein rechts; beim **Aufräumen** steht darunter, wer gerade Dienst hat (Dienste der Lerngruppe).
+
 ## Neu in 2.48.0
 
 - **Leiste:** Heute, Bildschirm, Lerngruppen und Mehr. Stunden liegen unter „Mehr“ (und sind über „Heute“ erreichbar).

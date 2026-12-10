@@ -172,10 +172,15 @@ export async function unpack(map) {
 export function hydrate(root) {
   root?.querySelectorAll('img[data-img]:not([src])').forEach(async el => {
     const id = el.dataset.img;
+    if (POTM_RE.test(id)) { el.src = potmSrc(id); return; }
     if (urls.has(id)) { el.src = urls.get(id); return; }
     const u = await url(id);
     if (u) el.src = u;
     else { el.classList.add('img-missing'); el.alt = 'Bild fehlt auf diesem Gerät'; el.replaceWith(Object.assign(document.createElement('span'), { className: el.className + ' img-missing', textContent: 'Bild fehlt auf diesem Gerät' })); }
   });
 }
-export const imgTag = (id, cls = '') => id && ID_RE.test(id) ? `<img data-img="${id}" class="${cls}" alt="">` : '';
+// Bilder aus der PowerPoint-Vorlage (seit 2.49.0): „potm:name“ – feste Dateien der App (img/potm/name.webp), nicht auf
+// dem Gerät und nicht im Konto gespeichert, offline mit der App da
+export const POTM_RE = /^potm:[a-z0-9_]{1,40}$/;
+export const potmSrc = id => `./img/potm/${id.slice(5)}.webp`;
+export const imgTag = (id, cls = '') => id && POTM_RE.test(id) ? `<img src="${potmSrc(id)}" data-img="${id}" class="${cls}" alt="">` : id && ID_RE.test(id) ? `<img data-img="${id}" class="${cls}" alt="">` : '';
