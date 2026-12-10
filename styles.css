@@ -468,16 +468,46 @@ body.presenting .md-name { font-size: clamp(28px, min(12cqw, 12cqh), 120px); }
 [data-theme="dark"] .md-pick { background: color-mix(in srgb, var(--md) 18%, var(--surface)); }
 [data-theme="dark"] .md-btn:not(.on) { color: color-mix(in srgb, var(--md) 50%, #fff); }
 [data-theme="dark"] .md-scene { filter: none; }
-/* Auftragskarte */
-.widget.task .w-body { align-items: stretch; justify-content: flex-start; }
-.tk { flex: 1; min-height: 0; display: grid; gap: 4cqw; overflow: auto; font-size: clamp(14px, min(3.2cqw, 6cqh), 34px); line-height: 1.3; color: var(--ink); }
-.tk.two-col { grid-template-columns: 1.6fr 1fr; }
-.tk h4 { font-size: .72em; text-transform: uppercase; letter-spacing: .08em; color: #b25125; margin: 0 0 .25em; }
-.tk h4.tk-extra, .tk-side h4 + ul + h4 { margin-top: .9em; }
-.tk h4.tk-extra { color: #4e713a; } .tk-side h4 { color: #3d6c8a; }
-.tk ol, .tk ul { margin: 0; padding-left: 1.25em; } .tk li { margin-bottom: .2em; }
-.tk ol li::marker { font-weight: 700; color: #b25125; }
-.tk-side { border-left: 2px solid var(--line); padding-left: 3cqw; }
+/* Auftragskarte (seit 2.39.0 im Stil der Hilfehefte Technik: gelbe Schrittnummer, dunkelblaue Überschriften,
+   graue Karten, Material als Kacheln mit Werkzeugbild; die Schriftgröße setzt fitTask, bis die Karte gefüllt ist) */
+.widget.task .w-body { align-items: stretch; justify-content: flex-start; padding: 0; }
+.tk { --tk-navy: #1b365d; --tk-amber: #f2a900; --tk-card: #f3f5f8; flex: 1; min-height: 0; min-width: 0; display: grid; grid-template-rows: auto 1fr; align-content: start; gap: .7em 1.1em; overflow: hidden; padding: .8em .9em; font-size: 22px; line-height: 1.25; color: #2b2f36; }
+.tk:not(:has(.tk-title)) { grid-template-rows: 1fr; }
+.tk.two-col { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+.tk-title { grid-column: 1 / -1; margin: 0; padding-bottom: .3em; border-bottom: 2px solid #d9dee5; font-size: 1.15em; font-weight: 800; color: var(--tk-navy); letter-spacing: -.01em; }
+.tk h4 { display: flex; align-items: center; gap: .35em; margin: 0 0 .4em; font-size: .62em; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; color: #6b7480; }
+.tk h4 svg { width: 1.2em; height: 1.2em; }
+.tk ul, .tk ol { margin: 0; padding: 0; list-style: none; }
+.tk-main, .tk-side { min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: .7em; }
+.stage-wrap.stack .tk-main, .stage-wrap.stack .tk-side { overflow: visible; }
+.tk-side { padding-left: 1.1em; border-left: 2px solid #d9dee5; }
+.tk-steps { display: flex; flex-direction: column; gap: .4em; }
+.tk-steps li { display: grid; grid-template-columns: 1.7em 1fr; gap: .55em; align-items: center; padding: .4em .55em .4em .4em; border-radius: .35em; background: var(--tk-card); }
+.tk-no { display: grid; place-items: center; width: 1.7em; height: 1.7em; border-radius: .25em; background: var(--tk-amber); color: var(--tk-navy); font-weight: 800; font-size: 1em; line-height: 1; }
+.tk-tx { font-weight: 600; }
+.tk-box { padding: .45em .6em .5em; border-radius: .35em; border-left: .3em solid; font-size: .9em; }
+.tk-box h4 { color: inherit; margin-bottom: .25em; }
+.tk-box li + li { margin-top: .15em; }
+.tk-box li::before { content: "– "; opacity: .6; }
+.tk-plus { background: #e7f4f1; border-color: #1e7f6e; color: #155a4e; }
+.tk-plus li { color: #2b2f36; }
+.tk-help { background: #e6eef8; border-color: var(--tk-navy); color: var(--tk-navy); }
+.tk-help li { color: #2b2f36; font-weight: 600; }
+.tk-mat { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.4em, 1fr)); gap: .4em; }
+.tk:not(.pics) .tk-mat, .tk-mat:not(:has(svg)) { display: flex; flex-direction: column; gap: .2em; }
+.tk-mat li { display: flex; flex-direction: column; align-items: center; gap: .15em; padding: .3em .3em .4em; border-radius: .35em; background: #fff; box-shadow: inset 0 0 0 1px #d9dee5; text-align: center; font-size: .78em; font-weight: 600; line-height: 1.15; hyphens: auto; overflow-wrap: anywhere; }
+.tk-mat li .tool-art { width: 100%; max-width: 7em; height: auto; aspect-ratio: 3 / 2; }
+.tk-mat li.no-pic { justify-content: center; }
+.tk:not(.pics) .tk-mat li, .tk-mat:not(:has(svg)) li { flex-direction: row; justify-content: flex-start; background: none; box-shadow: none; padding: 0; text-align: left; font-size: .9em; }
+.tk:not(.pics) .tk-mat li::before, .tk-mat:not(:has(svg)) li::before { content: "– "; opacity: .6; }
+/* Schmale Karte (Handy, kleines Objekt): Spalten untereinander */
+@container (max-width: 520px) { .tk.two-col { grid-template-columns: 1fr; } .tk-side { padding-left: 0; border-left: 0; } }
+.stage-wrap.stack .tk { overflow: visible; font-size: 17px; }
+[data-theme="dark"] .tk { --tk-card: #2a2e38; color: #e6e8ee; }
+[data-theme="dark"] .tk-title { color: #c9d6ea; border-color: var(--line); } [data-theme="dark"] .tk-side { border-color: var(--line); }
+[data-theme="dark"] .tk-plus { background: #1f3a35; color: #9fdccd; } [data-theme="dark"] .tk-help { background: #1f2c40; color: #b8cdee; border-color: #6d8fc7; }
+[data-theme="dark"] .tk-plus li, [data-theme="dark"] .tk-help li { color: #e6e8ee; }
+[data-theme="dark"] .tk-mat li { background: #f3f5f8; color: #2b2f36; }
 /* Stundenablauf */
 .widget.agenda .w-body { align-items: stretch; justify-content: flex-start; gap: 6px; }
 .ag { list-style: none; margin: 0; padding: 0; flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 4px; font-size: clamp(13px, min(4.4cqw, 6cqh), 30px); }

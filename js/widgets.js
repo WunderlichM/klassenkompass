@@ -14,6 +14,7 @@ import * as account from './account.js';
 import { scene as modeScene, glyph as modeGlyph } from './modeart.js';
 import * as micsync from './micsync.js';
 import * as calmart from './calmart.js';
+import * as toolart from './toolart.js';
 
 export const ADD = [
   { kind: 'pick', label: 'Zufallsauswahl', ic: 'dice' },
@@ -39,6 +40,28 @@ const patch = (id, fn, opts) => store.update(s => { const w = s.screen.widgets.f
 const lastPts = new Map();
 const wheelTick = new Map();   // zuletzt unter dem Zeiger stehendes Feld je Glücksrad (für das Klicken)   // zuletzt gezeigter Punktestand je Anzeigetafel und Seite (für die kurze Animation)
 const lines = (v, max = 12, len = 80) => String(v ?? '').split(/\n/).map(l => l.trim().slice(0, len)).filter(Boolean).slice(0, max);
+// Material der Auftragskarte: eine Kachel je Zeile; Aufzählungen in einer Zeile („Raspel, Feile; Winkel“) werden
+// an Komma, Semikolon und „·“ geteilt – außer innerhalb von Klammern
+const matItems = v => lines(v, 12, 160).flatMap(l => l.split(/[,;·](?![^(]*\))/).map(x => x.trim()).filter(Boolean)).slice(0, 12);
+// Auftragskarte füllen (seit 2.39.0): größte Schrift, bei der alles hineinpasst (Halbierungssuche, 10–72 px)
+function fitTask(box) {
+  const key = box.clientWidth + 'x' + box.clientHeight + ':' + box.textContent.length + ':' + box.childElementCount;
+  if (box.closest('.stack') && !document.body.classList.contains('presenting')) { box.style.fontSize = ''; box.dataset.fit = ''; return; }   // Handy: Höhe richtet sich nach dem Inhalt
+  if (!box.clientHeight || box.dataset.fit === key) return;
+  box.querySelectorAll(':scope > .tk-main, :scope > .tk-side').forEach(c => { c.style.fontSize = ''; });
+  const over = () => box.scrollHeight > box.clientHeight + 1 || box.scrollWidth > box.clientWidth + 1 || [...box.children].some(c => c.scrollHeight > c.clientHeight + 1);
+  let lo = 10, hi = 72;
+  while (hi - lo > 0.5) { const mid = (lo + hi) / 2; box.style.fontSize = mid + 'px'; if (over()) hi = mid; else lo = mid; }
+  box.style.fontSize = lo + 'px';
+  // Danach darf jede Spalte für sich noch wachsen (bis 1,6-fach), damit die kürzere Spalte nicht halb leer bleibt
+  for (const col of box.querySelectorAll(':scope > .tk-main, :scope > .tk-side')) {
+    const o = () => col.scrollHeight > col.clientHeight + 1 || col.scrollWidth > col.clientWidth + 1 || box.scrollHeight > box.clientHeight + 1;
+    let a = 1, b = 1.6; col.style.fontSize = '';
+    while (b - a > 0.02) { const m = (a + b) / 2; col.style.fontSize = m + 'em'; if (o()) b = m; else a = m; }
+    col.style.fontSize = a + 'em';
+  }
+  box.dataset.fit = key;
+}
 
 export function create(kind) {
   const g = groups.active();
@@ -703,13 +726,23 @@ export function html(w, { ctrl }) {
           <span class="w-ctrl no-present">${micCtrl(w, true)}</span></div>${usesPhone(w) ? '<p class="w-state no-present cw-remote" data-live="remote"></p>' : ''}</div>`, `calm calm-${sc}`];
     }
     case 'task': {
-      // seit 2.38.0: Zeilen bis 160 Zeichen (vorher 80, lange Schritte wurden ohne Hinweis abgeschnitten) und eigene Überschriften (w.heads)
-      const must = lines(w.must, 12, 160), extra = lines(w.extra, 12, 160), mat = lines(w.material, 12, 160), help = lines(w.help, 12, 160);
+      // seit 2.38.0: Zeilen bis 160 Zeichen und eigene Überschriften (w.heads)
+      // seit 2.39.0 im Stil der Hilfehefte: Schritte mit gelber Nummer (eine Nummer am Zeilenanfang wie „6.“ wird
+      // übernommen, damit die Nummern zum Hilfeheft passen), Material als Kacheln mit Werkzeugbild (w.pics === false
+      // schaltet die Bilder ab), Hilfe als blaue Karte; die Schrift wächst, bis die Karte gefüllt ist (fitTask)
+      const must = lines(w.must, 12, 160), extra = lines(w.extra, 12, 160), mat = matItems(w.material), help = lines(w.help, 12, 160);
       const hd = k => esc(String(w.heads?.[k] || '').slice(0, 30) || { must: 'Pflicht', extra: 'Zusatz', material: 'Material', help: 'Hilfe' }[k]);
       if (!must.length && !extra.length && !mat.length && !help.length) return [emptyBtn('Pflicht, Zusatz, Material und Hilfe – dauerhaft sichtbar für die ganze Arbeitsphase.', 'Auftrag eintragen'), 'task'];
-      const side = mat.length || help.length;
-      return [`<div class="tk ${side ? 'two-col' : ''}"><div class="tk-main">${must.length ? `<h4>${hd('must')}</h4><ol>${must.map(l => `<li>${esc(l)}</li>`).join('')}</ol>` : ''}${extra.length ? `<h4 class="tk-extra">${hd('extra')}</h4><ul>${extra.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}</div>
-        ${side ? `<div class="tk-side">${mat.length ? `<h4>${hd('material')}</h4><ul>${mat.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}${help.length ? `<h4>${hd('help')}</h4><ul>${help.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}</div>` : ''}</div>`, 'task'];
+      const side = mat.length || help.length, pics = w.pics !== false;
+      const title = String(w.label || '').trim(), showTitle = title && !/^auftrag(skarte)?$/i.test(title);
+      let n = 0;
+      const step = l => { const m = l.match(/^(\d{1,2})[.):]\s*(.+)$/); n = m ? Number(m[1]) : n + 1; return `<li><span class="tk-no">${n}</span><span class="tk-tx">${esc(m ? m[2] : l)}</span></li>`; };
+      const tiles = mat.map(t => { const k = pics ? toolart.match(t) : ''; return `<li class="${k ? '' : 'no-pic'}">${k ? toolart.svg(k) : ''}<span>${esc(t)}</span></li>`; }).join('');
+      return [`<div class="tk ${side ? 'two-col' : ''} ${pics ? 'pics' : ''}" data-live="tk">${showTitle ? `<h3 class="tk-title">${esc(title)}</h3>` : ''}
+        <div class="tk-main">${must.length ? `<h4>${hd('must')}</h4><ol class="tk-steps">${must.map(step).join('')}</ol>` : ''}
+          ${extra.length ? `<div class="tk-box tk-plus"><h4>${icon('star', 14)} ${hd('extra')}</h4><ul>${extra.map(l => `<li>${esc(l)}</li>`).join('')}</ul></div>` : ''}</div>
+        ${side ? `<div class="tk-side">${mat.length ? `<h4>${hd('material')}</h4><ul class="tk-mat">${tiles}</ul>` : ''}
+          ${help.length ? `<div class="tk-box tk-help"><h4>${icon('bulb', 14)} ${hd('help')}</h4><ul>${help.map(l => `<li>${esc(l)}</li>`).join('')}</ul></div>` : ''}</div>` : ''}</div>`, 'task'];
     }
     case 'agenda': {
       const st = agendaState(w, clockNow());
@@ -789,6 +822,7 @@ function agendaAuto(w, a) {
   }));
 }
 export function live(w, el, q, now, { withSound, muted, st }) {
+  if (w.type === 'task') { const b = q('tk'); if (b) fitTask(b); return; }
   if (w.type === 'pick') {
     const o = q('pkout'); if (!o) return;
     fitRoles(o);
@@ -1129,9 +1163,11 @@ export function settings(w, { durField, readDur, toneFields, readTone }) {
       apply: (fd, x) => { if ((fd.get('scene') === 'space' ? 'space' : 'ocean') !== (x.scene === 'space' ? 'space' : 'ocean')) { x.cn = 0; x.cfled = null; } x.scene = fd.get('scene') === 'space' ? 'space' : 'ocean'; x.src = fd.get('src') === 'phone' ? 'phone' : 'here'; x.limit = clamp(Number(fd.get('limit')) || 55, 10, 95);
         x.every = clamp(Number(fd.get('every')) || 8, 3, 120); x.max = clamp(Number(fd.get('max')) || 14, 3, 20); x.flee = fd.get('flee') === 'some' ? 'some' : 'all'; x.delay = clamp(Number(fd.get('delay')) || 1, 0.5, 10);
         x.alarm = fd.get('alarm') === 'on'; x.tone = TONES[fd.get('tone')] ? String(fd.get('tone')) : 'quiet'; x.toneChosen = true; x.volume = clamp(Number(fd.get('volume')), 0, 100); } };
-    case 'task': return { wide: true, body: `<div class="two">${area('must', 'Pflicht <small class="muted">(eine Zeile je Schritt)</small>', w.must, 6, 'Werkstück anreißen\nSägen\nKanten feilen')}${area('material', 'Material und Werkzeug', w.material, 6, 'Feinsäge\nSchraubzwinge')}</div>
-      <div class="two">${area('extra', 'Zusatz <small class="muted">(für Schnelle)</small>', w.extra, 3)}${area('help', 'Hilfe', w.help, 3, 'Hilfeheft Seite 4\nErst Partner fragen')}</div>`,
-      apply: (fd, x) => { for (const k of ['must', 'extra', 'material', 'help']) x[k] = lines(fd.get(k), 12, 80).join('\n'); } };
+    case 'task': return { wide: true, body: `<div class="two">${area('must', 'Pflicht <small class="muted">(eine Zeile je Schritt; „6. …“ übernimmt die Nummer aus dem Hilfeheft)</small>', w.must, 6, 'Werkstück anreißen\nSägen\nKanten feilen')}${area('material', 'Material und Werkzeug <small class="muted">(eine Zeile je Teil)</small>', w.material, 6, 'Feinsäge\nSchraubzwinge')}</div>
+      <div class="two">${area('extra', 'Zusatz <small class="muted">(für Schnelle)</small>', w.extra, 3)}${area('help', 'Hilfe', w.help, 3, 'Hilfeheft Seite 4\nErst Partner fragen')}</div>
+      <label class="check"><input type="checkbox" name="pics" ${w.pics !== false ? 'checked' : ''}> Bilder zu Material und Werkzeug zeigen</label>
+      <p class="muted small-text">Die App erkennt das Werkzeug am Wort, z. B. Raspel, Feile, Feinsäge, Laubsäge, Schraubstock, Schraubzwinge, Winkel, Stahlmaßstab, Bleistift, Schablone, Schleifpapier, Tischbohrmaschine, Bohrer, Hammer, Leim, Pinsel, Schutzbrille, Vorstecher, Rundstab, Brett, Laptop. Die Schrift passt sich der Größe der Karte an.</p>`,
+      apply: (fd, x) => { for (const k of ['must', 'extra', 'material', 'help']) x[k] = lines(fd.get(k), 12, 160).join('\n'); x.pics = fd.get('pics') === 'on'; } };
     case 'agenda': {
       const modeOpts = v => `<option value="">–</option>${Object.entries(MODES).map(([k, m]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${m.name}</option>`).join('')}`;
       const row = (it = {}) => `<div class="ag-row"><input class="input" type="number" name="ag_min" min="1" max="300" value="${esc(it.min || 10)}" aria-label="Minuten"><input class="input" name="ag_text" maxlength="70" value="${esc(it.text || '')}" placeholder="Name der Phase" aria-label="Name"><select class="select" name="ag_mode" aria-label="Arbeitsform">${modeOpts(it.mode)}</select><label class="check ag-tchk" title="Den ersten Timer auf dem Bildschirm auf die Länge der Phase stellen und starten"><input type="checkbox" name="ag_timer" ${it.timer ? 'checked' : ''}> Timer</label><button type="button" class="icon-btn sm" data-ag-del aria-label="Phase entfernen">${icon('trash', 14)}</button></div>`;

@@ -2,6 +2,13 @@
 
 Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung und Teams), **Turniere** (mit Einzelranglisten), **Hallenpläne**, ein **Kartenquiz** und ein **Unterrichtsbildschirm** mit Timern, Stoppuhren, Intervalltimer, QR-Codes, Hallenplänen und – seit 2.5.0 – Zufallsauswahl (seit 2.28.0 Person, Gruppe oder Zahl), Arbeitsform, Auftragskarte, Stundenablauf, Ruhezeichen, Diensten, Hilfe-Warteliste, Anzeigetafel, Stationen und Tafel – sowie seit 2.13.0 eine **Delay-Cam** (Kamerabild mit Verzögerung).
 
+## Neu in 2.39.0
+
+- **Auftragskarte im Stil der Hilfehefte (`js/widgets.js`, `styles.css`):** Schritte als graue Karten mit gelber Nummer und dunkelblauem Text; steht am Zeilenanfang eine Nummer („6. Bug feilen“), wird sie übernommen – so passen die Nummern zum Hilfeheft, und die doppelte Nummer („1. 1. …“) entfällt. Zusatz als grüne, Hilfe als blaue Karte. Der Name des Objekts steht als Überschrift oben (außer beim Standardnamen „Auftragskarte“).
+- **Werkzeugbilder (`js/toolart.js`, neu):** Material und Werkzeug erscheinen als Kacheln mit Bild – standardmäßig an, abschaltbar im Zahnrad („Bilder zu Material und Werkzeug zeigen“, Feld `pics: false`). Erkannt werden u. a. Raspel, Feile, Feinsäge, Laubsäge, Laubsägetischchen, Schraubstock, Schraubzwinge, Winkel, Stahlmaßstab, Zollstock, Bleistift, Schablone, Schleifpapier, Tischbohrmaschine, Akkuschrauber, Bohrer, Hammer, Leim, Pinsel/Lack, Schutzbrille, Vorstecher, Rundstab/Dübel, Brett/Holz, Schraubendreher, Zange, Schere, Cutter, Laptop, Tablet, Hilfeheft, Arbeitsblatt, Stift; Unbekanntes bekommt eine Kiste. Eigene Zeichnungen, fachlich geprüft (Feinsäge schneidet auf Stoß, die Zähne der Laubsäge zeigen zum Griff). Mehrere Teile in einer Zeile („Raspel, Feile“) werden getrennt.
+- **Ganze Fläche nutzen:** Die Schrift wächst, bis die Karte gefüllt ist (Halbierungssuche 10–72 px, danach jede Spalte bis 1,6-fach für sich); vorher blieb bei kurzen Aufträgen viel Platz leer. Am Handy (Objekte untereinander) bleibt die Schrift fest.
+- **Fehler behoben:** Das Bearbeiten-Fenster kürzte Zeilen weiter auf 80 Zeichen, obwohl die Karte seit 2.38.0 160 zeigt.
+
 ## Neu in 2.38.0
 
 **Neuer Datenstand 21:** Ältere Fassungen würden überzählige Vorlagen beim Speichern löschen; sie speichern deshalb nichts mehr, bis sie aktualisiert sind.
