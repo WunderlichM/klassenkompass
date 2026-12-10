@@ -6,7 +6,7 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 ## Neu in 2.42.1
 
-- **Stundenplan:** Vorlagen ohne Klasse im Namen (z. B. „Projekt 6 12.01. 2 Arbeitsphase“) werden über das erste Wort des Fachs gefunden. Kein neuer Datenstand.
+- **Stundenplan:** Vorlagen ohne Klasse im Namen (z. B. „Projekt 6 12.01. 2 Arbeitsphase“) werden über das erste Wort des Fachs gefunden; die Leiste nennt das Fach nicht doppelt („7ab · Technik“). Kein neuer Datenstand.
 
 ## Neu in 2.42.0
 

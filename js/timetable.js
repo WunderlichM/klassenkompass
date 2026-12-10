@@ -92,7 +92,7 @@ export function nowNext(now = Date.now()) {
   return { cur: list.find(l => now >= l.start - LEAD && now < l.end) || null, next: list.find(l => l.start - LEAD > now) || null, list };
 }
 export const groupOf = r => (r?.gid ? groups.list().find(g => g.id === r.gid) || null : null);
-export const labelOf = r => { const g = groupOf(r); return g ? `${r.subject} · ${g.name}` : `${r.subject}${r.cls ? ' ' + r.cls : ''}`; };
+export const labelOf = r => { const g = groupOf(r); return g ? (norm(g.name).includes(norm(r.subject)) ? g.name : `${r.subject} · ${g.name}`) : `${r.subject}${r.cls ? ' ' + r.cls : ''}`; };
 const isSport = r => /sport/i.test(r.subject) || groups.isSport(groupOf(r));
 export function areaOf(r) {
   if (r.area && AREAS[r.area]) return r.area;
