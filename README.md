@@ -4,6 +4,10 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.52.2
+
+- **Link in der Phase:** Jede Folien-Phase kann einen Link haben (z. B. ein Video in Google Drive). Auf der Folie erscheint unten rechts „▶ Video öffnen“ bzw. „Öffnen“; der Link öffnet sich in einem neuen Tab, das Video selbst wird nicht in die App geladen. Im Import: `"url": "https://…"`.
+
 ## Neu in 2.52.1
 
 - **Heute:** „Stunde starten“ geht bei jeder geplanten Stunde – auch wenn sie schon vorbei ist oder später kommt; vergangene Stunden sind nur noch im Text blasser, die Knöpfe bleiben voll sichtbar.

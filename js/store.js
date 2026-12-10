@@ -320,7 +320,7 @@ export function normLessons(l) {
   const ml = (v, n = 1600) => String(v ?? '').replace(/\r/g, '').slice(0, n);
   const normPhase = p => ({
       id: String(p.id || uid()), kind: p.kind, title: str(p.title, 60), min: int(p.min, 0, 240, 0), must: ml(p.must), extra: ml(p.extra), material: ml(p.material, 800), help: ml(p.help, 800),
-      timer: ['egg', 'circle', 'none'].includes(p.timer) ? p.timer : '', set: str(p.set, 80), part: int(p.part, 0, 9, 0), note: ml(p.note, 800),
+      timer: ['egg', 'circle', 'none'].includes(p.timer) ? p.timer : '', set: str(p.set, 80), part: int(p.part, 0, 9, 0), note: ml(p.note, 800), url: /^https:\/\/\S+$/.test(String(p.url || '').trim()) ? String(p.url).trim().slice(0, 500) : '',   // seit 2.52.1: Link (z. B. Video in Google Drive)
       imgs: (Array.isArray(p.imgs) ? p.imgs : []).slice(0, 4).map(v => (IMG_RE.test(v) || POTM_IMG_RE.test(v) ? v : '')), cur: int(p.cur, -1, 19, -1), sol: int(p.sol, -1, 3, -1), grid: !!p.grid, ...(p.kind === 'gruppen' ? { view: p.view === 'teams' ? 'teams' : 'tische' } : {}) });
   const okPhase = p => p && LESSON_KINDS.includes(p.kind);
   // seit 2.49.1 bis zu 2000 Stunden (vorher 300); wird es mehr, bleiben die neuesten, die ältesten fallen weg

@@ -180,6 +180,7 @@ Import im Bereich **Stunden → Importieren** (JSON einfügen oder seit 2.44.0 *
   - `werkstueck` (Werkstück heute): `must` Arbeitsfolge (eine Zeile je Schritt), `imgs` ein Bild des Werkstücks, `cur` heutiger Schritt ab 1 (davor erledigt, danach offen).
   - `bild` (Erklärbild / Tafelbild): `title`, `must` Text (optional), `imgs` ein oder zwei Bilder, `grid: true` = kariert wie ein Tafelbild.
   - `abschluss`: `must` zwei Fragen (je Karte eine Zeile), `imgs` optional ein Bild je Karte.
+  - Seit 2.52.2 darf jede Folien-Phase `url` haben (nur `https://…`, z. B. ein Video in Google Drive): Auf der Folie erscheint ein Knopf „▶ Video öffnen“ bzw. „Öffnen“, der den Link in einem neuen Tab öffnet.
   - Seit 2.49.0 dürfen in `imgs` auch Bilder der PowerPoint-Vorlage stehen: `"potm:name"` (Dateien in `img/potm/`, z. B. `potm:tuer`, `potm:checkin_rakete`, `potm:quizkarte`). `checkin` und `text` nehmen bis zu zwei Bilder; `checkin` mit Zeilen „A …“ und „B …“ und zwei Bildern = Entweder – oder.
   - `imgs`: Liste aus data:-URLs (`data:image/png;base64,…`, transparente PNG bevorzugt) – leere Plätze als `""`. Die Bilder werden beim Import aufs Gerät übernommen und mit Konto auf alle Geräte gebracht.
   - Seit 2.45.0: `frage` (Frage mit Lösung): `title`, `must` Fragen/Aussagen (eine Zeile je Punkt; Zeilen mit `→` am Anfang sind die Lösung und erscheinen erst beim ersten Klick), `extra` Antwortform als Hinweisband unten (z. B. „Daumen hoch oder runter“), `imgs` bis zu vier Bilder.

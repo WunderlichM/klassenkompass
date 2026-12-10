@@ -1,5 +1,5 @@
 // Service Worker: speichert die App für den Offline-Betrieb.
-const VERSION = 'kk-2.52.1';
+const VERSION = 'kk-2.52.2';
 const FILES = ['./', 'index.html', 'styles.css', 'manifest.webmanifest',
   'js/app.js', 'js/more.js', 'js/export.js', 'js/store.js', 'js/engine.js', 'js/ui.js', 'js/groups.js', 'js/gruppen.js', 'js/turniere.js', 'js/hallen.js', 'js/screen.js', 'js/qr.js', 'js/sound.js', 'js/backup.js', 'js/account.js', 'js/merge.js', 'js/links.js', 'js/config.js',
   'js/quiz.js', 'js/jeopardy.js', 'js/lgwidget.js', 'js/scan.js', 'js/detect.js', 'js/cards.js', 'js/images.js', 'js/cloudimages.js', 'js/theme.js', 'js/hall.js', 'js/hallgear.js', 'js/hallfloor.js', 'js/hallplan.js', 'js/animals.js', 'js/lock.js', 'js/drag.js', 'js/hatch.js', 'js/importformat.js', 'js/importer.js', 'js/widgets.js', 'js/modeart.js', 'js/micsync.js', 'js/clock.js', 'js/calmart.js', 'js/toolart.js', 'js/checkin.js', 'js/timerart.js', 'js/room.js', 'js/roomart.js', 'js/delaycam.js', 'js/timetable.js', 'js/offline.js', 'js/lessons.js', 'js/slides.js', 'js/today.js', 'js/muster.js',

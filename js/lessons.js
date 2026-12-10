@@ -170,7 +170,7 @@ export function phaseImgs(l, p) {
   return DEF_IMGS[p.kind] || [];
 }
 function slideWidget(l, p) {
-  const K = KINDS[p.kind], imgs = phaseImgs(l, p), base = { id: uid(), label: titleOf(p), type: 'slide', fam: K.fam, head: titleOf(p), x: 20, y: 20, width: 1240, height: 680 };
+  const K = KINDS[p.kind], imgs = phaseImgs(l, p), base = { id: uid(), label: titleOf(p), type: 'slide', fam: K.fam, head: titleOf(p), x: 20, y: 20, width: 1240, height: 680, ...(p.url ? { link: p.url } : {}) };
   if (p.kind === 'wiederholung') {
     const t = textLines(p.extra), n = Math.min(4, Math.max(2, t.length, imgs.reduce((a, v, i) => (v ? i + 1 : a), 0)));
     return { ...base, layout: 'abcd', q: textLines(p.must).join(' '), items: Array.from({ length: n }, (_, i) => ({ t: t[i] || '', img: imgs[i] || '' })), sol: p.sol ?? -1, shown: false };
@@ -331,7 +331,7 @@ function draw() {
       : `<div class="card ls-empty"><p><b>Noch keine Stunde.</b> „Neue Stunde“ legt eine Stunde mit dem üblichen Ablauf an (Ankommen, Heute im Angebot, Check-in, Vor der praktischen Arbeit, Arbeitsphase, Aufräumen + Dienste, Abschluss) – Phasen lassen sich ändern, verschieben, löschen und ergänzen.</p><p class="muted small-text">Steht eine Stunde für heute im Stundenplan, öffnet die Leiste „Jetzt“ sie direkt.</p></div>`}
   </section>`;
 }
-const newPhase = k => ({ id: uid(), kind: k, title: '', min: KINDS[k].min, must: '', extra: '', material: '', help: '', timer: '', set: '', part: 0, note: '', imgs: [], cur: -1, sol: -1, grid: false });
+const newPhase = k => ({ id: uid(), kind: k, title: '', min: KINDS[k].min, must: '', extra: '', material: '', help: '', timer: '', set: '', part: 0, note: '', url: '', imgs: [], cur: -1, sol: -1, grid: false });
 // ---------- Woche ----------
 // Mo–Fr nach dem Stundenplan: je Stunde die geplante Stunde (Klick = bearbeiten, ▶ = starten) oder „+ planen“
 const isoOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -408,6 +408,7 @@ function drawEditor() {
       ${p.kind === 'wiederholung' ? `<label class="field ph-inline">Richtige Antwort<select class="select sm" data-f="sol"><option value="-1">– keine (ohne Aufdecken) –</option>${[0, 1, 2, 3].map(i => `<option value="${i}" ${p.sol === i ? 'selected' : ''}>${'ABCD'[i]}</option>`).join('')}</select><small class="muted">Der erste Klick deckt sie auf, der nächste blättert weiter.</small></label>` : ''}
       ${p.kind === 'werkstueck' ? `<label class="field ph-inline">Heute bei Schritt<select class="select sm" data-f="cur"><option value="-1">– noch keiner –</option>${String(p.must || '').split('\n').filter(x => x.trim()).map((x, i) => `<option value="${i}" ${p.cur === i ? 'selected' : ''}>${i + 1}. ${esc(x.trim().slice(0, 40))}</option>`).join('')}</select><small class="muted">Davor: erledigt, dieser: heute, danach: offen.</small></label>` : ''}
       ${p.kind === 'gruppen' ? `<label class="field ph-inline">Ansicht<select class="select sm" data-f="view"><option value="tische" ${p.view !== 'teams' ? 'selected' : ''}>Gruppentische</option><option value="teams" ${p.view === 'teams' ? 'selected' : ''}>Teams (z. B. vor Jeopardy)</option></select></label><p class="muted small-text">Zeigt die Lerngruppe der Stunde. Namen antippen = fehlt heute; Tische und Teams passen sich an.</p>` : ''}
+      ${KINDS[p.kind]?.slide ? `<label class="field ph-inline">Link <small class="muted">(z. B. Video in Google Drive – auf der Folie als Knopf „Öffnen“)</small><input class="input sm" type="url" data-f="url" value="${esc(p.url || '')}" placeholder="https://drive.google.com/file/d/…"></label>` : ''}
       ${p.kind === 'bild' ? `<label class="check"><input type="checkbox" data-f="grid" ${p.grid ? 'checked' : ''}> Kariert wie ein Tafelbild</label>` : ''}
       ${p.kind === 'checkin' ? '<p class="muted small-text">Ohne Text zieht das Objekt beim Zeigen einen Check-in mit Bild (Stimmungsbild und Frage im Wechsel). Auf dem Bildschirm wechselt „Zufall“ ihn; am Zahnrad wählst du nach Kategorie.</p>' : ''}
       ${p.kind === 'angebot' ? '<p class="muted small-text">Zeigt den Stundenablauf groß – aus den Phasen und Minuten dieser Stunde.</p>' : ''}

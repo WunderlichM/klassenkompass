@@ -64,7 +64,9 @@ export function html(w) {
     }
     body = `<div class="sl-media ${imgs.length ? 'with-img' : 'no-img'} ${text.length ? 'with-text' : 'no-text'} imgs${imgs.length}">${imgs.length ? `<div class="sl-pics">${imgs.map(i => pic(i.img)).join('')}</div>` : ''}${text.length ? `<ul class="sl-text">${text.map(i => `<li>${esc(i.t)}</li>`).join('')}</ul>` : ''}</div>`;
   }
-  return `<div class="sl sl-l-${esc(w.layout || 'media')} fam-${fam} ${w.grid ? 'grid' : ''}">${head ? `<h3 class="sl-head">${esc(head)}</h3>` : ''}${w.q ? `<p class="sl-q">${esc(w.q)}</p>` : ''}${body}</div>`;
+  // seit 2.52.1: Link der Phase (z. B. Video in Google Drive) als Knopf – öffnet in einem neuen Tab, nichts wird in die App geladen
+  const link = /^https:\/\/\S+$/.test(String(w.link || '')) ? `<a class="btn primary sm sl-link" href="${esc(w.link)}" target="_blank" rel="noopener">${/video|youtu|\.mp4|drive\.google/i.test(w.link + ' ' + head) ? '▶ Video öffnen' : 'Öffnen'}</a>` : '';
+  return `<div class="sl sl-l-${esc(w.layout || 'media')} fam-${fam} ${w.grid ? 'grid' : ''}">${head ? `<h3 class="sl-head">${esc(head)}</h3>` : ''}${w.q ? `<p class="sl-q">${esc(w.q)}</p>` : ''}${body}${link}</div>`;
 }
 // Klick auf „Lösung zeigen“; true = erledigt
 export function click(act, w, patch) {
