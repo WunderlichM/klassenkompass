@@ -146,6 +146,7 @@ Die verschlüsselte Sicherung („Daten exportieren“) und ältere unverschlüs
 | `questions[].img` | Optional (seit 2.21.0). Bild zur Frage als data:-URL wie bei den Fragensätzen. Es steht am Beamer groß unter der Frage. Das Bild soll die Frage erklären (Zeichnung, Werkzeug, Maße), aber die Antwort nicht verraten. Beim Export eines Spielbretts kommen die Bilder als data:-URL mit. |
 
 - Gespielt wird unter **Quiz → Jeopardy**; die Teams kommen aus Gruppen → Teams.
+- Seit 2.52.0 auch auf dem Bildschirm: Objekt „Jeopardy“ (unter „Klasse“). In einer Stunde startet `{ "kind": "quiz", "set": "<Titel des Spielbretts>" }` das Spiel dort mit den Teams der Lerngruppe der Stunde – ohne Wechsel in den Bereich.
 - Fragen je Kategorie **von leicht (20) nach schwer (100)** ordnen: oben Wissen aus dem Alltag, dann Fachbegriffe und mehrteilige Antworten, unten Begründen oder Rechnen in mehreren Schritten.
 - Jede Frage braucht genau **eine** eindeutige Antwort, die die Lehrkraft mündlich prüfen kann.
 
@@ -172,7 +173,7 @@ Import im Bereich **Stunden → Importieren** (JSON einfügen oder seit 2.44.0 *
 
 - `group`: Name der Lerngruppe (genau oder als Teil des Namens); ohne Treffer bleibt die Stunde ohne Lerngruppe.
 - `start` (HH:MM): Anfangszeit; der Stundenablauf rechnet damit die Uhrzeiten der Phasen, `follow` blättert zur Anfangszeit jeder Phase weiter (nur am Tag der Stunde).
-- `kind`: `ankommen`, `angebot` (Heute im Angebot), `checkin`, `text` (Impuls/Erklärung), `vorarbeit` (Vor der praktischen Arbeit), `arbeit` (Arbeitsphase: `must` Pflicht, `extra` Zusatz, `material`, `help`), `kurztest`, `vortrag`, `aufraeumen` (`must` Aufräumen, `extra` Dienste), `quiz` (`set`: Titel des Fragensatzes oder Jeopardy-Spielbretts; seit 2.51.0 `part`: Abschnitt 1–9, siehe „Abschnitte“), `abschluss`, `pause`, seit 2.43.0 `wiederholung`, `werkstueck`, `bild`, seit 2.45.0 `frage` (siehe unten).
+- `kind`: `ankommen`, `angebot` (Heute im Angebot), `checkin`, `text` (Impuls/Erklärung), `vorarbeit` (Vor der praktischen Arbeit), `arbeit` (Arbeitsphase: `must` Pflicht, `extra` Zusatz, `material`, `help`), `kurztest`, `vortrag`, `aufraeumen` (`must` Aufräumen, `extra` Dienste), `quiz` (`set`: Titel des Fragensatzes oder Jeopardy-Spielbretts; seit 2.51.0 `part`: Abschnitt 1–9, siehe „Abschnitte“), `abschluss`, `pause`, seit 2.52.0 `gruppen` (Gruppen einteilen: `"view": "tische"` Gruppentische oder `"teams"` Teams, z. B. vor Jeopardy; Namen antippen = fehlt heute), seit 2.43.0 `wiederholung`, `werkstueck`, `bild`, seit 2.45.0 `frage` (siehe unten).
 - Texte als String mit Zeilenumbrüchen oder als Liste; eine Zeile je Punkt. Ohne `must` nehmen Ankommen, Vor der praktischen Arbeit und Aufräumen + Dienste die **Bausteine**.
 - **Bildfolien (seit 2.43.0)** – über die ganze Bühne wie die Folie der POTM, ohne Timer:
   - `wiederholung` (Wiederholung A–D): `must` Frage, `extra` Antworten A–D (eine Zeile je Karte), `imgs` bis zu vier Bilder (A–D), `sol` richtige Antwort als Buchstabe (`"B"`) – der erste Klick deckt sie auf.

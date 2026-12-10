@@ -19,6 +19,8 @@ import { MUSTER, GROUPS } from './muster.js';
 import * as images from './images.js';
 import { previewHtml } from './screen.js';
 import { startSet as quizStartSet } from './quiz.js';
+import { startBoard as jeoStartBoard } from './jeopardy.js';
+import { create as lgwCreate } from './lgwidget.js';
 import * as exporter from './export.js';
 
 // Phasenarten: Name, Folienart (Farbe wie in der POTM: info blau, allg grün, auftrag terrakotta), Felder, Standardminuten, Timer
@@ -32,6 +34,7 @@ export const KINDS = {
   kurztest: { label: 'Kurztest', fam: 'auftrag', fields: { must: 'Auftrag' }, min: 15, timer: 'circle' },
   vortrag: { label: 'Vortrag', fam: 'auftrag', fields: { must: 'Auftrag' }, min: 5, timer: 'circle' },
   aufraeumen: { label: 'Aufräumen + Dienste', fam: 'allg', fields: { must: 'Aufräumen', extra: 'Dienste' }, block: 'aufraeumen', min: 15, timer: 'circle' },
+  gruppen: { label: 'Gruppen einteilen', fam: 'allg', fields: {}, min: 3, timer: 'none' },   // seit 2.52.0: Objekt Lerngruppe (Tische bzw. Teams, fehlt heute)
   quiz: { label: 'Kartenquiz / Jeopardy', fam: 'allg', fields: {}, min: 8, timer: 'none', slide: true },
   abschluss: { label: 'Abschluss', fam: 'allg', fields: { must: 'Zwei Fragen zur Reflexion (eine Zeile je Karte)', extra: 'Antwortform, z. B. „Erst still denken – dann Finger zeigen.“' }, min: 5, timer: 'none', imgs: 2, slide: true },
   pause: { label: 'Pause', fam: 'info', fields: {}, min: 15, timer: 'circle' },
@@ -44,12 +47,15 @@ export const KINDS = {
 };
 // Reihenfolge der Knöpfe „Phase hinzufügen“ (wie der Ablauf einer Stunde)
 // Quiz-Phase als Text mit Fragenzahl (AGENTS: die Fragenzahl steht immer dabei), seit 2.51.0 auch je Abschnitt
+const boardOf = p => { const name = String(p.set || '').trim().toLowerCase(); return name ? (store.get().quiz.boards || []).find(b => b.title.trim().toLowerCase() === name) || null : null; };
 function quizLabel(p) {
+  const jb = boardOf(p);   // Jeopardy (seit 2.52.0 mit Fragenzahl)
+  if (jb) { const n = jb.categories.reduce((a, c) => a + c.questions.filter(q => q?.text && q?.answer).length, 0); return `Jeopardy: ${p.set}${n ? ` · ${n} ${n === 1 ? 'Frage' : 'Fragen'}` : ''}`; }
   const name = String(p.set || '').trim().toLowerCase(), t = name ? (store.get().quiz.sets || []).find(x => x.title.trim().toLowerCase() === name) : null;
   const n = t ? t.questions.filter(q => q.options.length >= 2 && (!p.part || q.part === p.part)).length : 0;
   return `Kartenquiz${p.set ? ': ' + p.set : ''}${p.part ? ` · Abschnitt ${p.part}` : ''}${n ? ` · ${n} ${n === 1 ? 'Frage' : 'Fragen'}` : ''}`;
 }
-const ADD_ORDER = ['ankommen', 'angebot', 'checkin', 'wiederholung', 'frage', 'werkstueck', 'text', 'bild', 'vorarbeit', 'arbeit', 'kurztest', 'vortrag', 'aufraeumen', 'quiz', 'abschluss', 'pause'];
+const ADD_ORDER = ['ankommen', 'angebot', 'checkin', 'wiederholung', 'frage', 'werkstueck', 'text', 'bild', 'vorarbeit', 'arbeit', 'kurztest', 'vortrag', 'aufraeumen', 'gruppen', 'quiz', 'abschluss', 'pause'];
 // Bausteine: Vorgabe aus den KWS-Vorlagen (Stand 12.11.2026), in „Bausteine“ änderbar
 export const BLOCKS = {
   ankommen: { label: 'Ankommen', def: 'Vor der Tür warten.\nNur das Mäppchen mitnehmen.\nDen Raum nur mit der Lehrkraft betreten.\nLeise hinein, alle Stühle herunter.\nDer Lagerraumdienst verteilt die Kisten.' },
@@ -119,7 +125,8 @@ export function buildPhase(l, idx, now = clockNow()) {
   const hasTimer = timer !== 'none' && p.kind !== 'quiz';
   const lines = (v, k) => (String(v || '').trim() || (k ? block(k) : ''));
   const task = (fields, heads) => ({ id: uid(), label: titleOf(p), type: 'task', ...fields, ...(heads ? { heads } : {}), x: 20, y: 20, width: 860, height: 680 });
-  if (p.kind === 'quiz' && p.set) { ws.push({ id: uid(), label: 'Quiz', type: 'quizw', x: 20, y: 20, width: 1240, height: 680 }); return ws; }
+  if (p.kind === 'quiz' && p.set) { ws.push({ id: uid(), ...(boardOf(p) ? { label: 'Jeopardy', type: 'jeow' } : { label: 'Quiz', type: 'quizw' }), x: 20, y: 20, width: 1240, height: 680 }); return ws; }   // Jeopardy seit 2.52.0
+  if (p.kind === 'gruppen') { ws.push({ id: uid(), label: 'Lerngruppe', ...lgwCreate(p.view, l.gid), x: 20, y: 20, width: 1240, height: 680 }); return ws; }   // seit 2.52.0
   if (K.slide) { ws.push(slideWidget(l, p)); return ws; }
   switch (p.kind) {
     // seit 2.50.0 immer das Objekt Check-in (mit Bild, Zufall und Auswahl nach Kategorie); Text und Bilder der Phase stehen darin, bis „Zufall“ wechselt
@@ -172,6 +179,7 @@ function slideWidget(l, p) {
   if (p.kind === 'ankommen' || p.kind === 'vorarbeit') return { ...base, layout: 'steps', imgs: imgs.filter(Boolean), items: textLines(p.must || block(K.block)).slice(0, 10).map(t => ({ t: t.replace(/^\d+[.)]\s*/, ''), img: '' })) };
   if (p.kind === 'checkin') return { ...base, layout: 'ci', hint: textLines(p.extra).join(' '), imgs: imgs.filter(Boolean), items: textLines(p.must).slice(0, 8).map(t => ({ t })) };
   if (p.kind === 'angebot') return { ...base, layout: 'agenda', sub: l.title || '', items: agendaRows(l) };
+  if (p.kind === 'quiz' && boardOf(p)) return { ...base, layout: 'qa', hint: 'Das Team am Zug wählt ein Feld und antwortet gemeinsam.', imgs: [], shown: false, items: [{ t: quizLabel(p) }, { t: 'Bei falscher Antwort dürfen die anderen Teams klauen.' }] };
   if (p.kind === 'quiz') return { ...base, layout: 'qa', hint: 'Karte hochhalten, bis dein Tier bestätigt ist.', imgs: ['potm:quizkarte'], shown: false, items: [{ t: quizLabel(p) }, { t: 'Du antwortest mit deiner Karte – die Buchstabenseite oben zeigt deine Antwort.' }] };
   if (p.kind === 'text') return { ...base, layout: 'qa', hint: '', imgs: imgs.filter(Boolean), shown: false, items: textLines(p.must).slice(0, 14).map(t => ({ t })) };
   if (p.kind === 'frage') return { ...base, layout: 'qa', hint: textLines(p.extra).join(' '), imgs: imgs.filter(Boolean), shown: false, items: textLines(p.must).slice(0, 14).map(t => (/^(→|->)/.test(t) ? { t: t.replace(/^(→|->)\s*/, ''), sol: true } : { t })) };
@@ -181,14 +189,12 @@ function slideWidget(l, p) {
 // Phase auf den Bildschirm (ersetzt den jetzigen Bildschirm; „Rückgängig“ nur beim ersten Zeigen)
 export function show(l, idx, { from, big = false } = {}) {
   const p = l.phases[idx]; if (!p) return;
-  const board = p.kind === 'quiz' && p.set && (store.get().quiz.boards || []).some(b => b.title === p.set);
-  if (board) {   // Jeopardy läuft im eigenen Bereich; zurück über die Leiste oder die Stunde
-    store.update(s => { s.screen.lesson = { id: l.id, idx }; });
-    location.hash = '#/jeopardy?brett=' + encodeURIComponent(p.set);
-    return;
-  }
+  // seit 2.52.0 bleibt auch Jeopardy auf dem Bildschirm: Jeopardy-Objekt über die ganze Bühne, das Spiel startet mit den Teams der Lerngruppe der Stunde
+  if (p.kind === 'gruppen' && l.gid && groups.byId(l.gid)) { if (groups.active()?.id !== l.gid) groups.setActive(l.gid); groups.ensureTeams(groups.byId(l.gid)); }   // seit 2.52.0
+  const board = p.kind === 'quiz' && p.set && boardOf(p);
+  if (board && jeoStartBoard(p.set, l.gid) === 'teams') toast('Für Jeopardy braucht die Lerngruppe mindestens zwei Teams – im Objekt „Teams mischen“ tippen.', { kind: 'warn' });
   // seit 2.50.0 bleibt das Kartenquiz auf dem Bildschirm: Quiz-Objekt über die ganze Bühne, der Fragensatz startet darin
-  if (p.kind === 'quiz' && p.set && !quizStartSet(p.set, p.part || 0)) toast(`Kein Fragensatz „${p.set}“ gefunden. Den Titel im Quiz prüfen.`, { kind: 'warn' });
+  if (p.kind === 'quiz' && p.set && !board && !quizStartSet(p.set, p.part || 0)) toast(`Kein Fragensatz „${p.set}“ gefunden. Den Titel im Quiz prüfen.`, { kind: 'warn' });
   const before = from === 'start' ? { background: store.get().screen.background, widgets: store.get().screen.widgets } : null;
   store.update(s => { s.screen.background = 'paper'; s.screen.widgets = buildPhase(l, idx); s.screen.lesson = { id: l.id, idx }; });
   if (!location.hash.startsWith('#/bildschirm')) location.hash = '#/bildschirm' + (big ? '?ansicht=gross' : '');   // Große Ansicht über den Direktlink (navigate setzt sie sonst zurück)
@@ -401,6 +407,7 @@ function drawEditor() {
         return id ? `<span class="ph-img"><img data-img="${esc(id)}" alt=""><small>${lab}</small><button type="button" class="icon-btn xs" data-p="img-del" data-k="${k}" aria-label="Bild entfernen">${icon('x', 12)}</button></span>` : `<button type="button" class="ph-img add" data-p="img" data-k="${k}">${icon('plus', 14)}<small>${lab}</small></button>`; }).join('')}<span class="muted small-text">Bild aus Datei – transparente PNG bleiben transparent</span></div>` : ''}
       ${p.kind === 'wiederholung' ? `<label class="field ph-inline">Richtige Antwort<select class="select sm" data-f="sol"><option value="-1">– keine (ohne Aufdecken) –</option>${[0, 1, 2, 3].map(i => `<option value="${i}" ${p.sol === i ? 'selected' : ''}>${'ABCD'[i]}</option>`).join('')}</select><small class="muted">Der erste Klick deckt sie auf, der nächste blättert weiter.</small></label>` : ''}
       ${p.kind === 'werkstueck' ? `<label class="field ph-inline">Heute bei Schritt<select class="select sm" data-f="cur"><option value="-1">– noch keiner –</option>${String(p.must || '').split('\n').filter(x => x.trim()).map((x, i) => `<option value="${i}" ${p.cur === i ? 'selected' : ''}>${i + 1}. ${esc(x.trim().slice(0, 40))}</option>`).join('')}</select><small class="muted">Davor: erledigt, dieser: heute, danach: offen.</small></label>` : ''}
+      ${p.kind === 'gruppen' ? `<label class="field ph-inline">Ansicht<select class="select sm" data-f="view"><option value="tische" ${p.view !== 'teams' ? 'selected' : ''}>Gruppentische</option><option value="teams" ${p.view === 'teams' ? 'selected' : ''}>Teams (z. B. vor Jeopardy)</option></select></label><p class="muted small-text">Zeigt die Lerngruppe der Stunde. Namen antippen = fehlt heute; Tische und Teams passen sich an.</p>` : ''}
       ${p.kind === 'bild' ? `<label class="check"><input type="checkbox" data-f="grid" ${p.grid ? 'checked' : ''}> Kariert wie ein Tafelbild</label>` : ''}
       ${p.kind === 'checkin' ? '<p class="muted small-text">Ohne Text zieht das Objekt beim Zeigen einen Check-in mit Bild (Stimmungsbild und Frage im Wechsel). Auf dem Bildschirm wechselt „Zufall“ ihn; am Zahnrad wählst du nach Kategorie.</p>' : ''}
       ${p.kind === 'angebot' ? '<p class="muted small-text">Zeigt den Stundenablauf groß – aus den Phasen und Minuten dieser Stunde.</p>' : ''}

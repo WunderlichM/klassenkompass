@@ -4,6 +4,20 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.52.0
+
+- **Jeopardy auf dem Bildschirm:** Neues Objekt „Jeopardy“ (unter „Klasse“, neben Quiz).
+  - Ohne Spiel: Spielbrett wählen, die Teams der Lerngruppe sehen, „Spiel starten“. Namen antippen = fehlt heute, die Teams passen sich an.
+  - Im Spiel: Brett, Frage mit Bild, Richtig, Falsch, Klauen und „Antwort zeigen“ wie im Bereich Jeopardy, darunter die Teams mit Punkten.
+  - Am Ende eine Siegerehrung im Objekt; das Ergebnis steht wie gewohnt unter „Ergebnisse“.
+- **Jeopardy in der Stunde:** Eine Quiz-Phase mit einem Spielbrett springt nicht mehr in den Bereich Jeopardy. Sie zeigt das Jeopardy-Objekt über die ganze Bühne und startet das Spiel mit den Teams der Lerngruppe der Stunde (läuft es schon, geht es weiter). Die Phase nennt die Fragenzahl.
+- **Lerngruppe auf dem Bildschirm:** Neues Objekt „Lerngruppe“ (unter „Klasse“).
+  - Umschalter **Tische** (Gruppentische) und **Teams** – beides ist dieselbe Einteilung wie im Bereich Gruppen; Jeopardy übernimmt diese Teams.
+  - Anzahl 2 bis 8 und „Mischen“.
+  - Namen antippen = fehlt heute; unten stehen die Fehlenden, antippen holt sie zurück.
+- **Neue Phase „Gruppen einteilen“** (`gruppen`, Ansicht `"view": "tische"` oder `"teams"`), z. B. vor Jeopardy oder einer Gruppenarbeit. Sie zeigt das Objekt Lerngruppe mit der Lerngruppe der Stunde.
+- Datenstand 32: Ältere Fassungen speichern nichts mehr ins Konto – auf allen Geräten „Neue Version – jetzt laden“ tippen.
+
 ## Neu in 2.51.1
 
 - **Heute:** „Stunde starten“ gibt es jetzt auch bei geplanten Stunden des nächsten Schultags (vorher nur heute).

@@ -18,6 +18,8 @@ import * as lessons from './lessons.js';
 import * as slides from './slides.js';
 import * as images from './images.js';
 import * as quiz from './quiz.js';
+import * as jeopardy from './jeopardy.js';
+import * as lgw from './lgwidget.js';
 
 const MAX_WIDGETS = 30, MAX_RESULTS = 200, MAX_LAYOUTS = 100;   // seit 2.38.0 (2.36.0: 40, vorher 12): je Stunde und Phase eine Vorlage
 const ADD = [
@@ -28,13 +30,15 @@ const ADD = [
   { kind: 'mouse', label: 'Mäuse-Timer', ic: 'cheese' },
   { kind: 'qr', label: 'QR-Code', ic: 'qr' },
   { kind: 'quizw', label: 'Quiz', ic: 'cards' },   // seit 2.48.0
+  { kind: 'jeow', label: 'Jeopardy', ic: 'grid' },   // seit 2.52.0
+  { kind: 'lgw', label: 'Lerngruppe', ic: 'users' },   // seit 2.52.0: Gruppentische bzw. Teams, fehlt heute
   { kind: 'stopwatch', label: 'Stoppuhr', ic: 'stopwatch' },
   { kind: 'people', label: 'Mehrpersonen-Stoppuhr', ic: 'users' },
   { kind: 'interval', label: 'Intervalltimer', ic: 'repeat' },
   { kind: 'hall', label: 'Hallenplan', ic: 'hall' },
   { kind: 'dcam', label: 'Delay-Cam', ic: 'camera' },   // seit 2.41.0 Objekt statt eigener Bereich
 ];
-const MIN = { ...extra.MIN, mochi: [230, 300], mouse: [260, 280], hall: [260, 200], qr: [220, 300], stopwatch: [280, 210], people: [300, 380], interval: [300, 370], circle: [240, 320], egg: [240, 320], digital: [280, 210], dcam: delaycam.MIN };
+const MIN = { ...extra.MIN, mochi: [230, 300], mouse: [260, 280], hall: [260, 200], qr: [220, 300], stopwatch: [280, 210], people: [300, 380], interval: [300, 370], circle: [240, 320], egg: [240, 320], digital: [280, 210], dcam: delaycam.MIN, jeow: [420, 320], lgw: lgw.MIN };
 const minFor = w => MIN[w.type === 'timer' ? w.style : w.type === 'stopwatch' && w.mode === 'people' ? 'people' : w.type] || [220, 200];
 // Objekte mit Countdown (Timer, Anzeigetafel mit Spielzeit) und mit Phasen (Intervalltimer, Stationen)
 const isTimer = w => w.type === 'timer' || (w.type === 'score' && w.timed);
@@ -44,7 +48,7 @@ const allAdd = [...ADD, ...extra.ADD];
 const ADD_GROUPS = (() => {
   const g = [['Zeit', ['digital', 'circle', 'egg', 'mochi', 'mouse', 'stopwatch', 'people', 'interval']],
     ['Ablauf', ['checkin', 'agenda', 'mode', 'noise', 'calm', 'task', 'signal', 'stations']],
-    ['Klasse', ['quizw', 'pick', 'wheel', 'duty', 'queue', 'score']],
+    ['Klasse', ['quizw', 'jeow', 'lgw', 'pick', 'wheel', 'duty', 'queue', 'score']],
     ['Anzeige', ['board', 'qr', 'hall', 'dcam']]];
   const rest = allAdd.map(a => a.kind).filter(k => !g.some(([, ks]) => ks.includes(k)));
   return rest.length ? [...g, ['Weitere', rest]] : g;
@@ -376,6 +380,8 @@ function widgetHtml(w) {
   if (w.type === 'dcam') return frame(w, delaycam.widgetInner(), 'dcam-w');
   if (w.type === 'slide') return frame(w, slides.html(w), 'slide-w');
   if (w.type === 'quizw') return frame(w, quiz.widgetHtml(), 'quiz-w');
+  if (w.type === 'jeow') return frame(w, jeopardy.widgetHtml(), 'quiz-w jeo-w');   // seit 2.52.0
+  if (w.type === 'lgw') return frame(w, lgw.html(w), 'lgw-w');   // seit 2.52.0
   if (w.type === 'hall') {
     const p = w.planId ? hall.planById(w.planId) : null;
     return frame(w, p ? `<div class="hall-mini">${hall.boardSvg(p, { crop: true })}</div>`
@@ -611,7 +617,7 @@ function anyRunning(now) {
     : w.type === 'stopwatch' ? w.startedAt !== null : extra.wantsFrame(w));
 }
 // Läuft gerade etwas? (für die automatische App-Sperre)
-export const busy = () => anyRunning(clockNow());
+export const busy = () => anyRunning(clockNow()) || !!(root && scr().widgets.some(w => w.type === 'jeow') && jeopardy.widgetRunning());
 function keepAwake(want) {
   if (!('wakeLock' in navigator)) return;
   const held = wakeLock && !wakeLock.released;
@@ -715,6 +721,8 @@ function addWidget(kind) {
   if (['digital', 'circle', 'egg', 'mochi', 'mouse'].includes(kind)) w = { ...base, type: 'timer', style: kind, durationMs: kind === 'egg' ? 180000 : 300000, remainingMs: kind === 'egg' ? 180000 : 300000, endsAt: null, sound: true, width: kind === 'digital' ? 340 : kind === 'mouse' ? 340 : 280, height: kind === 'digital' ? 230 : 360 };
   else if (kind === 'qr') w = { ...base, type: 'qr', content: '', width: 280, height: 360 };
   else if (kind === 'quizw') w = { ...base, type: 'quizw', width: 760, height: 520 };
+  else if (kind === 'jeow') w = { ...base, type: 'jeow', width: 900, height: 600 };
+  else if (kind === 'lgw') w = { ...base, ...lgw.create() };
   else if (kind === 'stopwatch') w = { ...base, type: 'stopwatch', mode: 'single', elapsedMs: 0, startedAt: null, results: [], width: 340, height: 230 };
   else if (kind === 'people') w = { ...base, type: 'stopwatch', mode: 'people', elapsedMs: 0, startedAt: null, results: [], width: 340, height: 460 };
   else if (extra.TYPES.includes(kind)) w = { ...base, ...extra.create(kind) };
@@ -772,7 +780,7 @@ function tplNavClick(b) {
 }
 // Stunde wie in PowerPoint (seit 2.43.0): In der großen Ansicht blättert ein Klick auf die Bühne weiter – außer auf
 // Knöpfe, Eingaben, Tafel, Glücksrad und Kamera und direkt nach dem Verschieben eines Objekts. Rechtsklick = zurück.
-const NO_ADVANCE = 'button,input,textarea,select,a,label,form,summary,details,.bd-svg,.bd-bar,.wh-svg,.wh-box,.dcam,.dcw,.results,.w-resize,.qr-form';
+const NO_ADVANCE = 'button,input,textarea,select,a,label,form,summary,details,.jw,.bd-svg,.bd-bar,.wh-svg,.wh-box,.dcam,.dcw,.results,.w-resize,.qr-form';
 let lastDrag = 0;
 function clickAdvances(e) {
   if (!navActive() || !document.body.classList.contains('presenting') || remoteView) return false;
@@ -817,6 +825,8 @@ async function onClick(e) {
   const act = b.dataset.act, id = wEl?.dataset.wid, w = id ? wid(id) : null, now = clockNow();
   if (extra.click(act, w, b) || delaycam.click(act, w, b) || slides.click(act, w, patch)) return;
   if (act?.startsWith('qw-')) return quiz.widgetAct(act, b);
+  if (act?.startsWith('jw-')) return jeopardy.widgetAct(act, b);
+  if (lgw.click(act, w, b, patch)) return;
   switch (act) {
     case 'layouts': layoutsDialog(); break;
     case 'album': albumDialog(); break;
@@ -868,6 +878,7 @@ async function onClick(e) {
 }
 
 function onChange(e) {
+  const wEl = e.target.closest?.('[data-wid]'); if (wEl && lgw.change(e, wid(wEl.dataset.wid), patch)) return;
   if (e.target.id === 'zoom') { zoom = ZOOMS.includes(e.target.value) ? e.target.value : 'auto'; try { localStorage.setItem(ZOOM_KEY, zoom); } catch {} fit(); }
 }
 

@@ -12,6 +12,7 @@ import { esc, icon, dialog, confirmDialog, toast, displayDate, downloadFile, tog
 import * as sound from './sound.js';
 import * as images from './images.js';
 import * as links from './links.js';
+import { fit as lgFit } from './lgwidget.js';
 
 const ROWS = store.ROW_MAX, POINTS = Array.from({ length: ROWS }, (_, r) => (r + 1) * 20);
 const Q = () => store.get().quiz;
@@ -199,29 +200,29 @@ function drawRun(g) {
     </div>
   </section>`;
 }
-function boardHtml(g, b) {
+function boardHtml(g, b, pre = '') {   // p: Vorsatz der Aktionen ("jw-" im Bildschirm-Objekt)
   const color = id => { const i = g.teams.findIndex(t => t.id === id); return i >= 0 ? palStyle(i) : ''; };
   return `<div class="jb" style="--cols:${b.categories.length}">
     ${b.categories.map(c => `<div class="jb-cat">${esc(c.name)}</div>`).join('')}
     ${POINTS.map((p, r) => b.categories.map((c, ci) => { const k = key(ci, r), q = c.questions[r];
       if (!filled(q)) return '<div class="jb-tile none"></div>';
       if (k in g.used) { const w = g.used[k]; return `<div class="jb-tile used" ${w ? `style="${color(w)}"` : ''}>${w ? '<span class="gdot"></span>' : ''}</div>`; }
-      return `<button class="jb-tile" data-act="pick" data-c="${ci}" data-r="${r}">${p}</button>`; }).join('')).join('')}
+      return `<button class="jb-tile" data-act="${pre}pick" data-c="${ci}" data-r="${r}">${p}</button>`; }).join('')).join('')}
   </div>`;
 }
-function questionHtml(g, b) {
+function questionHtml(g, b, p = '') {
   const c = g.cur, cat = b.categories[c.c], q = cat.questions[c.r], pts = POINTS[c.r];
   const ti = id => g.teams.findIndex(t => t.id === id), team = g.teams[ti(c.team)], left = g.teams.filter(t => !c.tried.includes(t.id) && t.id !== c.team);
   const chip = (t, extra = '') => `<span class="jq-team" style="${palStyle(ti(t.id))}"><span class="gdot"></span>${esc(t.name)}${extra}</span>`;
   let ctrl = '';
   if (c.step === 'q') ctrl = `<p class="jq-who">${chip(team, c.tried.length ? ' klaut' : ' antwortet')}</p>
-      <div class="jq-ctrl"><button class="btn jq-ok" data-act="right">${icon('check', 20)} Richtig</button><button class="btn jq-no" data-act="wrong">${icon('x', 20)} Falsch</button>
-      <button class="btn ghost jq-show" data-act="show">${c.show ? 'Antwort verbergen' : 'Antwort zeigen'}</button></div>`;
+      <div class="jq-ctrl"><button class="btn jq-ok" data-act="${p}right">${icon('check', 20)} Richtig</button><button class="btn jq-no" data-act="${p}wrong">${icon('x', 20)} Falsch</button>
+      <button class="btn ghost jq-show" data-act="${p}show">${c.show ? 'Antwort verbergen' : 'Antwort zeigen'}</button></div>`;
   else if (c.step === 'steal') ctrl = `<p class="jq-who">Leider falsch. <b>Wer klaut?</b> Die anderen Teams dürfen antworten.</p>
-      <div class="jq-ctrl">${left.map(t => `<button class="btn jq-steal" style="${palStyle(ti(t.id))}" data-act="steal" data-id="${esc(t.id)}"><span class="gdot"></span>${esc(t.name)}</button>`).join('')}
-      <button class="btn ghost" data-act="nobody">Niemand – Antwort zeigen</button></div>`;
+      <div class="jq-ctrl">${left.map(t => `<button class="btn jq-steal" style="${palStyle(ti(t.id))}" data-act="${p}steal" data-id="${esc(t.id)}"><span class="gdot"></span>${esc(t.name)}</button>`).join('')}
+      <button class="btn ghost" data-act="${p}nobody">Niemand – Antwort zeigen</button></div>`;
   else ctrl = `<p class="jq-who">${c.won ? `${chip(g.teams[ti(c.won)])} bekommt <b>+${pts}</b> Punkte` : 'Diesmal keine Punkte.'}</p>
-      <div class="jq-ctrl"><button class="btn primary big" data-act="back">${icon('grid', 18)} Zurück zum Brett</button></div>`;
+      <div class="jq-ctrl"><button class="btn primary big" data-act="${p}back">${icon('grid', 18)} Zurück zum Brett</button></div>`;
   return `<div class="jq">
     <p class="jq-head"><span>${esc(cat.name)}</span><b>${pts} Punkte</b></p>
     <div class="qs-q jq-q ${q.img ? 'with-img' : ''}"><p>${esc(q.text)}</p>${q.img ? `<div class="qs-img jq-img">${images.imgTag(q.img)}</div>` : ''}</div>
@@ -273,9 +274,9 @@ function drawPodium(g) {
       ${rest.length ? `<p class="jeo-rest">${rest.map(t => `${place(t)}. ${esc(t.name)} · ${g.scores[t.id] ?? 0} Punkte`).join(' &nbsp; ')}</p>` : ''}</div>
   </section>`;
 }
-function confetti() {
+function confetti(delay = 3.5) {
   const cols = ['#e0533d', '#2f6fd0', '#e3a312', '#7a4fc4', '#3f9a5c', '#f2c14e'];
-  return `<div class="confetti" aria-hidden="true">${Array.from({ length: 70 }, (_, i) => `<i style="left:${(Math.random() * 100).toFixed(1)}%;background:${cols[i % cols.length]};animation-delay:${(3.5 + Math.random() * 1.4).toFixed(2)}s;animation-duration:${(2.6 + Math.random() * 1.8).toFixed(2)}s;--dx:${(Math.random() * 160 - 80).toFixed(0)}px;--r:${(Math.random() * 720 - 360).toFixed(0)}deg;width:${6 + Math.round(Math.random() * 6)}px"></i>`).join('')}</div>`;
+  return `<div class="confetti" aria-hidden="true">${Array.from({ length: 70 }, (_, i) => `<i style="left:${(Math.random() * 100).toFixed(1)}%;background:${cols[i % cols.length]};animation-delay:${(delay + Math.random() * 1.4).toFixed(2)}s;animation-duration:${(2.6 + Math.random() * 1.8).toFixed(2)}s;--dx:${(Math.random() * 160 - 80).toFixed(0)}px;--r:${(Math.random() * 720 - 360).toFixed(0)}deg;width:${6 + Math.round(Math.random() * 6)}px"></i>`).join('')}</div>`;
 }
 
 // ======================================================================
@@ -303,6 +304,16 @@ async function onClick(e) {
     case 'start': return start();
     case 'present': toggleFullscreen(); return draw();
     case 'sound': sound.setQuizSound({ on: !sound.quizSound().on }); return draw();
+    case 'result': return resultDialog(b.dataset.id);
+    case 'results-all': return resultsDialog();
+    case 'close': confettiFor = ''; if (document.body.classList.contains('presenting')) toggleFullscreen(); return store.update(s => { delete s.quiz.jgame; });
+    default: return gameAct(act, b);
+  }
+}
+// Spielzüge – im Bereich Jeopardy und im Bildschirm-Objekt (seit 2.52.0) gleich
+async function gameAct(act, b) {
+  const g = game();
+  switch (act) {
     case 'names': return play(x => { x.showNames = !x.showNames; });
     case 'pick': {
       const c = Number(b.dataset.c), r = Number(b.dataset.r);
@@ -332,9 +343,6 @@ async function onClick(e) {
       if (await confirmDialog('Spiel beenden', 'Spiel jetzt beenden und die Siegerehrung zeigen? Das Ergebnis wird unter „Ergebnisse“ gespeichert.', 'Siegerehrung')) play((x, st) => { x.cur = null; x.done = true; recordResult(x, st); });
       return;
     }
-    case 'result': return resultDialog(b.dataset.id);
-    case 'results-all': return resultsDialog();
-    case 'close': confettiFor = ''; if (document.body.classList.contains('presenting')) toggleFullscreen(); return store.update(s => { delete s.quiz.jgame; });
   }
 }
 
@@ -355,13 +363,16 @@ async function start() {
   const empty = b.categories.filter(c => !c.name).length;
   if (empty && !(await confirmDialog('Kategorie ohne Namen', `${empty === 1 ? 'Eine Kategorie hat' : empty + ' Kategorien haben'} noch keinen Namen. Trotzdem starten?`, 'Starten'))) return;
   if (game() && !(await confirmDialog('Neues Spiel', 'Es gibt noch ein Spiel. Dieses beenden und neu starten?', 'Neu starten'))) return;
+  createGame(b, lg, teams);
+  scrollTo(0, 0);
+}
+function createGame(b, lg, teams) {
   store.update(s => {
     s.quiz.jgame = { id: uid(), boardId: b.id, groupId: lg.id, title: b.title, teams: teams.map(t => ({ id: t.id, name: t.name, members: [...t.members] })),
       scores: Object.fromEntries(teams.map(t => [t.id, 0])), used: {}, turn: 0, cur: null, done: false, at: Date.now(), showNames: true };
   });
   confettiFor = '';
   sound.quizFx('go');
-  scrollTo(0, 0);
 }
 
 function scoreDialog(g, id) {
@@ -490,4 +501,83 @@ async function attachImages(todo) {
     catch { bad++; }
   }
   if (bad) toast(`${bad === 1 ? 'Ein Bild' : bad + ' Bilder'} ließ${bad === 1 ? '' : 'en'} sich nicht übernehmen.`, { kind: 'warn' });
+}
+
+// ======================================================================
+// Bildschirm-Objekt „Jeopardy“ (seit 2.52.0): dasselbe Spiel wie im Bereich, nur auf dem Bildschirm – eine Stunde
+// mit einer Jeopardy-Phase bleibt so auf dem Bildschirm (Stundenleiste, Weiter/Zurück wie bei jeder Phase).
+// Aktionen tragen den Vorsatz „jw-“ und laufen über dieselben Spielzüge wie im Bereich.
+// ======================================================================
+export const widgetRunning = () => !!(game() && board(game().boardId) && !game().done);
+export function widgetHtml() {
+  const g = game(), b = g && board(g.boardId);
+  if (g && b && g.done) return widgetPodium(g);
+  if (g && b) {
+    const members = teamNames(g), turn = g.teams[g.turn], done = fields(b).every(k => k in g.used), cur = g.cur;
+    const teamCards = g.teams.map((t, i) => `<button type="button" class="jt ${(!cur && t.id === turn.id) || (cur && t.id === cur.team && cur.step === 'q') ? 'turn' : ''}" style="${palStyle(i)}" data-act="jw-score" data-id="${esc(t.id)}" title="Punkte korrigieren">
+      <span class="jt-name"><span class="gdot"></span>${esc(t.name)}</span><span class="jt-pts">${g.scores[t.id] ?? 0}</span>
+      ${g.showNames ? `<span class="jt-mem">${members(t).map(esc).join(' · ')}</span>` : ''}</button>`).join('');
+    return `<div class="jw"><div class="jw-top"><span class="jw-kick">${icon('grid', 15)} Jeopardy</span><span class="jw-title">${esc(g.title)}</span>
+      ${!cur && !done ? `<span class="jw-turn">${esc(turn.name)} ist dran</span>` : ''}
+      <span class="jw-tools"><button type="button" class="icon-btn xs" data-act="jw-names" title="${g.showNames ? 'Namen ausblenden' : 'Namen zeigen'}">${icon(g.showNames ? 'users' : 'user', 15)}</button>
+      ${done && !cur ? `<button type="button" class="btn primary sm" data-act="jw-finish">${icon('trophy', 14)} Siegerehrung</button>` : ''}
+      <button type="button" class="btn ghost sm" data-act="jw-end" title="Spiel beenden">${icon('x', 14)} Beenden</button></span></div>
+      <div class="jw-main">${cur ? questionHtml(g, b, 'jw-') : boardHtml(g, b, 'jw-')}</div>
+      <div class="jt-row" style="--n:${g.teams.length}">${teamCards}</div></div>`;
+  }
+  // Kein Spiel: Spielbrett wählen, Teams der Lerngruppe, Start
+  const lg = groups.active();   // Teams passt startBoard bzw. das Antippen an, nicht das Zeichnen
+  const k = lg ? groups.sportView(lg) : null, teams = (k?.teams || []).filter(t => t.members.length), cb = curBoard();
+  const ready = boards().some(x => fields(x).length);
+  const names = new Map((lg?.students || []).map(p => [p.id, p.name])), off = lg ? groups.absent(lg.id) : new Set(), away = (lg?.students || []).filter(p => off.has(p.id));
+  return `<div class="jw jw-pick"><p class="jw-kick">${icon('grid', 18)} Jeopardy</p>
+    ${boards().length ? `<select class="select jw-sel" data-jw-board aria-label="Spielbrett">${boards().map(x => `<option value="${esc(x.id)}" ${x.id === cb?.id ? 'selected' : ''}>${esc(x.title)} (${fields(x).length} Fragen)</option>`).join('')}</select>` : '<p class="muted">Noch kein Spielbrett – im Bereich Jeopardy anlegen.</p>'}
+    ${lg ? `<p class="jw-teams">${esc(lg.name)} · ${teams.length ? `${teams.length} Teams` : 'noch keine Teams'}</p>` : '<p class="muted">Keine Lerngruppe gewählt.</p>'}
+    ${lg && teams.length ? `<div class="jw-pre" style="--n:${teams.length}">${teams.map((t, i) => `<div class="jw-pre-t" style="${palStyle(i)}"><b><span class="gdot"></span>${esc(t.name)}</b>${t.members.filter(id => names.has(id) && !off.has(id)).map(id => `<button type="button" class="lgw-kid" data-act="jw-absent" data-id="${esc(id)}" title="Antippen: fehlt heute">${esc(names.get(id))}</button>`).join('')}</div>`).join('')}</div>
+      ${away.length ? `<p class="jw-away">Fehlt heute: ${away.map(p => `<button type="button" class="lgw-kid off" data-act="jw-absent" data-id="${esc(p.id)}" title="Antippen: wieder da">${esc(p.name)}</button>`).join('')}</p>` : '<p class="jw-away">Namen antippen, wer heute fehlt</p>'}` : ''}
+    <div class="qw-ctl">${lg && teams.length < 2 ? `<button type="button" class="btn ghost sm" data-act="jw-mix">${icon('shuffle', 15)} Teams mischen</button>` : ''}
+      <button type="button" class="btn primary qw-go" data-act="jw-start" ${ready && lg && teams.length >= 2 ? '' : 'disabled'}>${icon('play', 18)} Spiel starten</button></div>
+    <a class="link small-text no-present" href="#/jeopardy">Zum Bereich Jeopardy</a></div>`;
+}
+function widgetPodium(g) {
+  const place = places(g), ti = id => g.teams.findIndex(t => t.id === id);
+  const sorted = g.teams.slice().sort((a, b) => (g.scores[b.id] ?? 0) - (g.scores[a.id] ?? 0));
+  const first = confettiFor !== g.id; if (first) { confettiFor = g.id; sound.quizFx('podium'); }
+  return `<div class="jw jw-podium">${first ? confetti(0.6) : ''}<p class="jw-kick">${icon('trophy', 18)} ${esc(g.title)}</p><h2 class="jw-h">Siegerehrung</h2>
+    <ol class="jw-pod">${sorted.map((t, k) => `<li class="p${place(t)}" style="${palStyle(ti(t.id))};--d:${(0.3 + (sorted.length - 1 - k) * 0.4).toFixed(2)}s"><span class="jw-place">${place(t)}</span><span class="jw-name"><span class="gdot"></span>${esc(t.name)}</span><span class="jw-pts">${g.scores[t.id] ?? 0} Punkte</span></li>`).join('')}</ol>
+    <div class="qw-ctl"><button type="button" class="btn ghost sm no-present" data-act="jw-reopen">${icon('back', 14)} Zurück zum Spiel</button><button type="button" class="btn primary sm" data-act="jw-close">${icon('check', 14)} Fertig</button></div></div>`;
+}
+// Klicks im Objekt (vom Bildschirm weitergereicht)
+export async function widgetAct(act, b) {
+  const a = act.slice(3);
+  if (a === 'start') {
+    const id = b.closest('.widget')?.querySelector('[data-jw-board]')?.value, x = board(id), lg = groups.active(); if (!x || !lg) return;
+    pickBoard(x.id);
+    const teams = groups.sportView(lg).teams.filter(t => t.members.length);
+    if (teams.length < 2) return toast('Es braucht mindestens zwei Teams.', { kind: 'warn' });
+    if (!fields(x).length) return toast('Auf dem Spielbrett steht noch keine Frage mit Antwort.', { kind: 'warn' });
+    return createGame(x, lg, teams);
+  }
+  if (a === 'mix') return mixTeams();
+  if (a === 'absent') { const lg = groups.active(); if (!lg) return; const off = groups.absent(lg.id), id = b.dataset.id; off.has(id) ? off.delete(id) : off.add(id); return lgFit(lg.id); }
+  if (a === 'close') { confettiFor = ''; return store.update(s => { delete s.quiz.jgame; }); }
+  return gameAct(a, b);
+}
+// Spielbrett aus einer Stunde starten (seit 2.52.0) – mit den Teams der Lerngruppe der Stunde. Läuft dasselbe Brett schon
+// (oder steht seine Siegerehrung), geht es dort weiter. Ein anderes begonnenes Spiel wird vorher mit Ergebnis beendet.
+// Rückgabe: 'ok' | 'none' (kein Spielbrett mit diesem Titel) | 'teams' (Objekt zeigt die Auswahl, z. B. „Teams mischen“)
+export function startBoard(title, groupId) {
+  const b = links.byName(boards(), title, 'title'); if (!b) return 'none';
+  pickBoard(b.id);
+  const g = game();
+  if (g && g.boardId === b.id && board(g.boardId)) return 'ok';
+  const lg = (groupId && groups.byId(groupId)) || groups.active();
+  if (!lg) return 'teams';
+  if (groups.active()?.id !== lg.id) groups.setActive(lg.id);
+  groups.ensureTeams(groups.byId(lg.id) || lg);
+  const teams = groups.sportView(groups.byId(lg.id) || lg).teams.filter(t => t.members.length);
+  if (teams.length < 2 || !fields(b).length) return 'teams';
+  if (g && Object.keys(g.used).length && !g.done) store.update(s => { const x = s.quiz.jgame; if (x) { x.cur = null; x.done = true; recordResult(x, s); } });
+  createGame(b, lg, teams);
+  return 'ok';
 }

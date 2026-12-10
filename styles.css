@@ -2863,3 +2863,81 @@ body:has(.ls-nav) .sl-wstrip, body:has(.ls-nav) .qw-kids { padding-right: 190px;
 .ph-quiz { display: grid; grid-template-columns: 2fr 1fr; gap: 8px 12px; align-items: end; } .ph-quiz > small { grid-column: 1 / -1; }
 .repeat-prev ol { margin: 4px 0 0; padding-left: 1.4em; } .repeat-prev li small { opacity: .8; margin-left: .4em; }
 .quiz #quiz-part { width: auto; max-width: 260px; }
+
+/* Bildschirm-Objekt Jeopardy (seit 2.52.0): Brett, Frage und Teams passen sich der Größe des Objekts an (cq-Einheiten) */
+.widget.jeo-w, body.presenting .stage-wrap.solo .widget.jeo-w { background: linear-gradient(150deg, #1d2f6e, #14204d) !important; color: #fff; }
+.widget.jeo-w .w-body { display: block; height: 100%; padding: 0; }
+.jw { position: relative; overflow: hidden; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 1.6cqh; padding: 2.2cqh 2.2cqw; font-size: clamp(11px, min(2cqw, 3.4cqh), 40px); }
+.jw-top { display: flex; align-items: center; gap: 1.4cqw; font-weight: 700; flex: none; padding-right: 100px; }
+.jw-kick { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; font-size: .8em; opacity: .85; margin: 0; }
+.jw-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .8; }
+.jw-turn { padding: .15em .7em; border-radius: 99px; background: #f6c945; color: #3b2a00; font-weight: 800; white-space: nowrap; }
+.jw-tools { display: inline-flex; gap: 6px; align-items: center; }
+.jw .btn.ghost, .jw .icon-btn { background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.28); }
+.jw .btn.ghost:hover, .jw .icon-btn:hover { background: rgba(255,255,255,.24); color: #fff; }
+body.presenting .jw-tools { opacity: .5; } body.presenting .jw-tools:hover { opacity: 1; }
+body.presenting .stage-wrap.solo .jw-top { padding-right: 190px; }
+.jw-main { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
+.jw .jb { flex: 1; min-height: 0; gap: 1.1cqh 1cqw; grid-auto-rows: minmax(0, 1fr); grid-template-rows: auto; }
+.jw .jb-cat { min-height: 0; font-size: clamp(11px, min(1.9cqw, 3.2cqh), 30px); border-radius: 10px; padding: .35em .4em; }
+.jw .jb-tile { min-height: 0; font-size: clamp(16px, min(4cqw, 6.4cqh), 64px); border-radius: 10px; }
+.jw .jb-tile.used .gdot { width: min(3cqh, 2cqw); height: min(3cqh, 2cqw); }
+.jw .jt-row { flex: none; gap: 1cqw; }
+.jw .jt { padding: .3em .5em .4em; border-radius: 12px; }
+.jw .jt-name { font-size: clamp(11px, min(1.8cqw, 3cqh), 28px); }
+.jw .jt-pts { font-size: clamp(16px, min(3.6cqw, 6cqh), 60px); }
+.jw .jt-mem { font-size: clamp(9px, min(1.1cqw, 1.9cqh), 17px); }
+.jw .jt.turn { transform: translateY(-3px); }
+.jw .jq { flex: 1; min-height: 0; gap: 1.4cqh; justify-content: center; }
+.jw .jq-head { font-size: clamp(12px, min(2.2cqw, 3.6cqh), 34px); }
+.jw .jq-q { min-height: 0; flex: 0 1 auto; background: #fff; color: #25272e; border-radius: 14px; padding: 1.6cqh 2cqw; overflow: hidden; }
+.jw .jq-q p { margin: 0; font-weight: 800; line-height: 1.2; font-size: clamp(14px, min(3.6cqw, 6.4cqh), 60px); }
+.jw .jq-img img, .jw .jq-img .img-missing { max-height: 30cqh; }
+.jw .jq-a p { font-size: clamp(13px, min(2.8cqw, 5cqh), 46px); }
+.jw .jq-who { font-size: clamp(12px, min(2.2cqw, 3.6cqh), 34px); }
+.jw .jq-ctrl .btn { font-size: clamp(12px, min(1.9cqw, 3.2cqh), 26px); }
+.jw-pick { align-items: center; justify-content: center; text-align: center; font-size: clamp(13px, min(2.4cqw, 4cqh), 40px); }
+.jw-sel { max-width: 90%; font-size: max(14px, .8em); color: #25272e; background-color: #fff; }
+.jw-teams { margin: 0; opacity: .85; }
+.jw .link { color: #cfdcff; }
+.jw-podium { align-items: center; justify-content: center; text-align: center; }
+.jw-h { margin: 0; font-size: 2em; }
+.jw-pod { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1.2cqh; width: min(90%, 760px); }
+.jw-pod li { display: flex; align-items: center; gap: 1em; padding: .4em .8em; border-radius: 14px; background: var(--g-bg); color: var(--g-ink); border: 3px solid var(--g-border); animation: qs-pop .5s cubic-bezier(.3,1.5,.5,1) both; animation-delay: var(--d); }
+.jw-pod li.p1 { font-size: 1.25em; box-shadow: 0 0 0 4px #f6c945; }
+.jw-place { font-weight: 900; font-size: 1.4em; min-width: 1.4em; }
+.jw-name { flex: 1; display: inline-flex; align-items: center; gap: 8px; font-weight: 800; text-align: left; }
+.jw-pts { font-weight: 800; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .jw-pod li { animation: none; } }
+
+/* Bildschirm-Objekt Lerngruppe (seit 2.52.0): Gruppentische bzw. Teams, Namen antippen = fehlt heute */
+.widget.lgw-w .w-body { display: block; height: 100%; padding: 0; }
+.lgw { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 1.6cqh; padding: 2.2cqh 2.2cqw; font-size: clamp(11px, min(1.9cqw, 3.2cqh), 34px); }
+.lgw-top { display: flex; align-items: center; flex-wrap: wrap; gap: .5em 1.2cqw; flex: none; padding-right: 100px; }
+.lgw-kick { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; font-size: .8em; color: var(--muted, #6b6d78); }
+.lgw-sel { width: auto; max-width: 16em; font-size: max(13px, .8em); }
+.lgw-seg { display: inline-flex; border-radius: 99px; background: rgba(0,0,0,.06); padding: 3px; }
+.lgw-seg button { border: 0; background: none; padding: .3em .9em; border-radius: 99px; font: inherit; font-size: max(13px, .75em); font-weight: 700; cursor: pointer; color: inherit; }
+.lgw-seg button.on { background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+.lgw-tools { display: inline-flex; gap: 6px; margin-left: auto; align-items: center; }
+.lgw-n { width: auto; font-size: max(13px, .7em); }
+body.presenting .lgw-tools, body.presenting .lgw-seg { opacity: .55; } body.presenting .lgw-tools:hover, body.presenting .lgw-seg:hover { opacity: 1; }
+.lgw-note { margin: 0; color: #b0412f; font-weight: 700; }
+.lgw-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(min(var(--n), 4), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 1.4cqh 1.2cqw; }
+.lgw-card { display: flex; flex-direction: column; gap: .4em; min-height: 0; overflow: hidden; padding: .5em .7em; border-radius: 14px; background: var(--g-bg); color: var(--g-ink); border: 3px solid var(--g-border); }
+.lgw-card.tisch { border-radius: 10px; box-shadow: inset 0 -6px 0 rgba(0,0,0,.06); }
+.lgw-ct { margin: 0; display: flex; align-items: center; gap: .45em; font-weight: 850; font-size: 1.15em; }
+.lgw-ct small { margin-left: auto; font-size: .7em; opacity: .7; }
+.lgw-kids { display: flex; flex-wrap: wrap; gap: .35em; align-content: flex-start; min-height: 0; overflow: hidden; }
+.lgw-kid { border: 0; border-radius: 99px; padding: .2em .7em; background: rgba(255,255,255,.75); color: inherit; font: inherit; font-weight: 700; cursor: pointer; line-height: 1.25; }
+.lgw-kid:hover { background: #fff; text-decoration: line-through; text-decoration-color: rgba(176,65,47,.6); }
+.lgw-kid.off { background: rgba(0,0,0,.06); color: #8a8b96; text-decoration: line-through; font-size: .85em; }
+.lgw-kid.off:hover { text-decoration: none; background: rgba(63,154,92,.15); color: #2d6b41; }
+.lgw-away { margin: 0; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: .35em; font-size: .85em; }
+.lgw-hint { color: var(--muted, #6b6d78); }
+.jw-pre { display: grid; grid-template-columns: repeat(min(var(--n), 4), minmax(0, 1fr)); gap: 1cqw; width: 100%; font-size: .7em; text-align: left; }
+.jw-pre-t { display: flex; flex-wrap: wrap; align-content: flex-start; gap: .3em; padding: .4em .5em; border-radius: 12px; background: var(--g-bg); color: var(--g-ink); border: 2px solid var(--g-border); }
+.jw-pre-t b { flex-basis: 100%; display: inline-flex; align-items: center; gap: 6px; }
+.jw-away { margin: 0; font-size: .65em; opacity: .9; display: flex; flex-wrap: wrap; gap: .3em; justify-content: center; align-items: center; }
+.jw .lgw-kid.off { background: rgba(255,255,255,.15); color: #dfe4f5; }
+.lgw-kids { font-size: 1.2em; } .lgw-grid[style*="--n:2"] .lgw-kids, .lgw-grid[style*="--n:3"] .lgw-kids { font-size: 1.35em; }
