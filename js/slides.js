@@ -7,7 +7,7 @@
 //   ci       Check-in (seit 2.49.0): Frage oben, darunter groß das Bild (Skala 1–5) bzw. bei „Entweder – oder“ zwei Bildkarten A und B
 //   agenda   Heute im Angebot (seit 2.49.0): die Phasen der Stunde mit Symbol, Uhrzeit und Minuten wie in der POTM
 // Farbfamilie wie in der POTM: info blau, allg grün, auftrag terrakotta. Bilder: <img data-img> (images.hydrate).
-import { esc } from './ui.js';
+import { esc, icon } from './ui.js';
 import { imgTag } from './images.js';
 
 const arr = v => (Array.isArray(v) ? v : []);
@@ -58,14 +58,18 @@ export function html(w) {
     body = `${w.sub ? `<p class="sl-agsub">${esc(w.sub)}</p>` : ''}<ol class="sl-agenda n${rows.length}">${rows.map((it, i) => `<li><span class="sl-agno">${i + 1}</span>${it.img ? pic(it.img, 'sl-agic') : '<span class="sl-agic"></span>'}<span class="sl-agt">${esc(it.t)}</span>${it.key ? `<span class="sl-agkey">${esc(it.key)}</span>` : '<span></span>'}${it.at ? `<span class="sl-agtime"><b>${esc(it.at)}</b></span>` : '<span></span>'}</li>`).join('')}</ol>`;
   } else if (w.layout === 'build') {
     // Stiller Impuls (seit 2.51.0): Ebenen übereinander, w.step = sichtbare Bilder; danach erscheint der Text
-    const imgs = arr(w.imgs).filter(Boolean), step = Math.max(1, Math.min(imgs.length + 1, Number(w.step) || 1)), rows = items.filter(i => i.t);
+    const imgs = arr(w.imgs).filter(Boolean), step = Math.max(0, Math.min(imgs.length + 1, stepOf(w))), rows = items.filter(i => i.t);
     body = `<div class="sl-build ${rows.length ? 'with-text' : ''}"><div class="sl-layers">${imgs.map((id, i) => `<span class="sl-layer ${i < step ? 'on' : ''}">${imgTag(id, 'sl-img')}</span>`).join('')}</div>${rows.length ? `<ul class="sl-btext ${step > imgs.length ? 'on' : ''}">${rows.map(r => `<li>${esc(r.t)}</li>`).join('')}</ul>` : ''}</div>`;
   } else if (w.layout === 'pause') {
     const imgs = arr(w.imgs).filter(Boolean), rows = items.filter(i => i.t);
     body = `<div class="sl-pause">${imgs.length ? `<div class="sl-ppic">${pic(imgs[0])}</div>` : ''}<div class="sl-ptext">${rows.map((r, i) => `<p class="${i === rows.length - 1 && /^Weiter um/.test(r.t) ? 'sl-pback' : ''}">${esc(r.t)}</p>`).join('')}</div></div>`;
   } else if (w.layout === 'two') {
     // seit 2.50.0 besser lesbar: Frage groß und dunkel oben, Bild darunter, Antwortform als Leiste
-    body = `<div class="sl-two">${items.slice(0, 2).map((it, i) => `<figure class="sl-card"><span class="sl-no">${i + 1}</span>${it.t ? `<figcaption>${esc(it.t)}</figcaption>` : ''}${pic(it.img)}</figure>`).join('')}</div>${w.hint ? `<p class="sl-hint">${esc(w.hint)}</p>` : ''}`;
+    // seit 2.56.0 wie der Check-in: andere Abschlussform wählen oder per Zufall (w.alts, w.alt; 0 = die der Stunde)
+    const alts = arr(w.alts), ai = alts.length > 1 ? Math.max(0, Math.min(alts.length - 1, Number(w.alt) || 0)) : 0, A = ai ? alts[ai] : null;
+    const its = A ? arr(A.items) : items, hint = A ? A.hint : w.hint;
+    const bar = alts.length > 1 ? `<div class="w-ctrl sl-altbar"><button class="round-btn" data-act="sl-alt-back" aria-label="Vorherige Abschlussform" title="Vorherige Abschlussform" ${Number.isInteger(w.altPrev) ? '' : 'disabled'}>${icon('back', 18)}</button><span class="sl-altname">${esc(alts[ai].name || '')}</span><button class="btn primary ci-go" data-act="sl-alt-next">${icon('dice', 17)} Zufall</button></div>` : '';
+    body = `<div class="sl-two">${its.slice(0, 2).map((it, i) => `<figure class="sl-card"><span class="sl-no">${i + 1}</span>${it.t ? `<figcaption>${esc(it.t)}</figcaption>` : ''}${pic(it.img)}</figure>`).join('')}</div>${hint || bar ? `<div class="sl-hintrow">${hint ? `<p class="sl-hint">${esc(hint)}</p>` : '<span></span>'}${bar}</div>` : ''}`;
   } else {
     const imgs = items.filter(i => i.img), text = items.filter(i => i.t);
     // Bildfolge (POTM 08): gleich viele Bilder und Zeilen (2–4) → nummerierte Bilder mit Unterschrift
@@ -81,14 +85,18 @@ export function html(w) {
 }
 // Klick auf „Lösung zeigen“; true = erledigt
 export function click(act, w, patch) {
+  if (w && act === 'sl-alt-next') { const n = arr(w.alts).length; if (n > 1) patch(w.id, x => { const cur = Number(x.alt) || 0; let k = cur; while (k === cur) k = Math.floor(Math.random() * n); x.altPrev = cur; x.alt = k; }); return true; }
+  if (w && act === 'sl-alt-back') { if (Number.isInteger(w.altPrev)) patch(w.id, x => { const c = Number(x.alt) || 0; x.alt = x.altPrev; x.altPrev = c; }); return true; }
   if (act !== 'sl-sol' || !w) return false;
   patch(w.id, x => { x.shown = !x.shown; });
   return true;
 }
+// seit 2.56.0 beginnt der stille Impuls leer (step 0), jeder Klick blendet ein Bild ein (Lehrkraft 10.12.2026)
+const stepOf = w => (Number.isFinite(Number(w.step)) && w.step !== '' && w.step !== null ? Math.max(0, Number(w.step)) : 1);
 // Weiterklicken wie in PowerPoint: zuerst die Lösung aufdecken, dann die nächste Phase. true = aufgedeckt
 export function reveal(widgets, patch) {
-  const b = arr(widgets).find(x => x.type === 'slide' && x.layout === 'build' && (Number(x.step) || 1) < arr(x.imgs).filter(Boolean).length + (arr(x.items).some(i => i.t) ? 1 : 0));
-  if (b) { patch(b.id, x => { x.step = (Number(x.step) || 1) + 1; }); return true; }
+  const b = arr(widgets).find(x => x.type === 'slide' && x.layout === 'build' && stepOf(x) < arr(x.imgs).filter(Boolean).length + (arr(x.items).some(i => i.t) ? 1 : 0));
+  if (b) { patch(b.id, x => { x.step = stepOf(x) + 1; }); return true; }
   const w = arr(widgets).find(x => x.type === 'slide' && !x.shown && ((x.layout === 'abcd' && Number.isInteger(x.sol) && x.sol >= 0) || (x.layout === 'qa' && arr(x.items).some(i => i.sol))));
   if (!w) return false;
   patch(w.id, x => { x.shown = true; });

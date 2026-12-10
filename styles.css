@@ -3089,3 +3089,76 @@ body.presenting .stage-wrap.solo .widget.sl-look:not(.ov) { background: #fff; }
 /* 2.55.1: Folie oder Check-in über den ganzen Bildschirm, rechts Platz für den Timer darüber */
 .sl.ovr > :not(.sl-head) { margin-right: var(--ovr); }
 .widget.has-ovr .w-body > * { margin-right: var(--ovr); }
+
+/* ---------- 2.56.0: Folien-Design einmal hell, einmal dunkel (Lehrkraft 10.12.2026) ----------
+   Alle Folien, Auftragskarten, Check-in, Dienste und Timer einer Stunde nehmen ihre Farben nur aus diesen Variablen.
+   Hell und Dunkel unterscheiden sich nur hier; Farbband und Nummern bleiben in der Farbe der Folienart (--fam). */
+.sl, .sl-look {
+  --sl-bg: #ffffff; --sl-card: #ffffff; --sl-soft: #f3f5f8; --sl-ink: #22252c; --sl-ink2: #3e4049; --sl-mute: #5d5f6a;
+  --sl-line: color-mix(in srgb, var(--fam) 40%, var(--sl-bg)); --sl-tint: color-mix(in srgb, var(--fam) 8%, var(--sl-bg));
+  --sl-famtx: var(--fam); --sl-help: #e8f0fb; --sl-grid: #d7dee6;
+}
+@media screen {
+  [data-theme="dark"] .sl, [data-theme="dark"] .sl-look {
+    --sl-bg: #181a20; --sl-card: #21242c; --sl-soft: #272b34; --sl-ink: #eef0f4; --sl-ink2: #d3d6de; --sl-mute: #a7abb7;
+    --sl-line: color-mix(in srgb, var(--fam) 60%, var(--sl-bg)); --sl-tint: color-mix(in srgb, var(--fam) 18%, var(--sl-bg));
+    --sl-famtx: color-mix(in srgb, var(--fam) 55%, #fff); --sl-help: #1f2c40; --sl-grid: #2c313b;
+  }
+}
+.widget.sl-look, body.presenting .stage-wrap.solo .widget.sl-look:not(.ov), .widget.sl-look:not(.ov).task, .widget.sl-look:not(.ov).checkin { background: var(--sl-bg); }
+.widget.sl-look { --ink: var(--sl-ink); --muted: var(--sl-mute); --line: var(--sl-line); --card: var(--sl-card); color: var(--sl-ink); }
+.widget.sl-look.ov { border: 1.5px solid var(--sl-line); }
+.sl { background: var(--sl-bg); color: var(--sl-ink); }
+.sl.grid { background-color: var(--sl-bg); background-image: linear-gradient(var(--sl-grid) 1px, transparent 1px), linear-gradient(90deg, var(--sl-grid) 1px, transparent 1px); }
+.sl-card { background: var(--sl-card); }
+.sl-l-two .sl-two .sl-card { background: var(--sl-tint); } .sl-l-two .sl-two .sl-card .sl-imgbox { background: var(--sl-card); }
+.sl-steps li, .sl-l-two .sl-two .sl-card figcaption, .sl-l-two .sl-hint, .sl-wcard b, .sl-wstrip li.cur { color: var(--sl-ink); }
+.sl-ciq .sl-qrow, .sl-wcard span, .sl-wstrip li.done { color: var(--sl-ink2); }
+.sl-agsub, .sl-agtime b, .sl-agtime small, .sl-hint, .sl-steps li.done .sl-tx, .sl-steps li.open .sl-tx, .sl .img-missing, .sl-wstrip li { color: var(--sl-mute); }
+.sl-wpic, .sl-wcard, .sl-wstrip li { background: var(--sl-soft); }
+.sl-wstrip li.cur, .sl-wsn { background: var(--sl-card); }
+.sl-sol { color: var(--sl-famtx); background: var(--sl-tint); }
+.sl-agno, .sl-no, .sl-look .tk-no { color: #fff; }
+.sl-agkey { color: var(--sl-famtx); }
+/* Auftragskarte, Check-in, Dienste in der Stunde */
+.sl-look .tk { color: var(--sl-ink); --tk-card: var(--sl-soft); }
+.sl-look .tk h4 { color: var(--sl-mute); }
+.sl-look .tk-plus { background: var(--sl-tint); color: var(--sl-famtx); border-color: var(--fam); }
+.sl-look .tk-help { background: var(--sl-help); color: var(--sl-ink); border-color: #6d8fc7; font-size: calc(20px * var(--sl-k, 1)); }
+.sl-look .tk-help h4 { color: var(--sl-ink2); }
+.sl-look .tk-plus li, .sl-look .tk-help li { color: var(--sl-ink); font-weight: 600; }
+.sl-look .tk-side { border-color: var(--sl-line); }
+.sl-look.checkin .ci-q, .sl-look.checkin .ci-how, .sl-look.checkin .ci-fixed .ci-how { color: var(--sl-ink); }
+.sl-look.duty .dt th { color: var(--sl-famtx); white-space: normal; }
+.sl-look.duty .dt td span { white-space: normal; color: var(--sl-ink); }
+.sl-look.duty .dt { width: 100%; table-layout: fixed; } .sl-look.duty .dt th { width: 44%; }
+.sl-look.duty .w-body { overflow: auto; }
+/* Dunkel: Bilder und Zeichnungen auf heller Karte, damit dunkle Linien und Beschriftungen lesbar bleiben */
+@media screen {
+  [data-theme="dark"] .sl .sl-imgbox, [data-theme="dark"] .sl .sl-layers { background: #f2f3ef; border-radius: var(--sl-r); padding: 12px; box-sizing: border-box; }
+  [data-theme="dark"] .sl .sl-agic, [data-theme="dark"] .sl .sl-agenda .sl-imgbox, [data-theme="dark"] .sl .sl-layers .sl-imgbox { background: none; padding: 0; }
+}
+.sl-look.duty .dt { font-size: calc(24px * var(--sl-k, 1)); }
+.sl-look.duty .dt th { width: 46%; font-size: .82em; hyphens: auto; overflow-wrap: anywhere; padding-right: 10px; }
+/* 2.56.0 Timer: nur Bild und Zeit – Klick aufs Bild = Start/Pause, Klick auf die Zeit = Zeit ändern, Zurücksetzen oben */
+.widget.timer [data-act="toggle"], .widget.timer .time[data-act] { cursor: pointer; }
+.widget.timer .w-ctrl { display: none; }
+.stage-wrap.stack .widget.timer .w-ctrl, .screen.remote .widget.timer .w-ctrl { display: flex; }
+.widget.timer.running .w-state { visibility: hidden; }
+.widget.timer .w-state { font-size: 13px; }
+.widget.timer .egg-timer, .widget.timer .art-timer { flex: 1 1 auto; min-height: 0; }
+.widget.timer .egg-timer svg, .widget.timer .art-timer svg { height: 100%; width: auto; max-width: 100%; }
+.widget.timer .egg-timer { width: min(84cqw, 64cqh); flex: none; }
+.widget.timer .circle-timer { width: min(94cqw, 88cqh); }
+.widget.timer .ct-total { display: none; }
+.widget.timer.circle .ct-center .time { font-size: min(21cqw, 19cqh); }
+.widget.timer.egg .time, .widget.timer.mochi .time, .widget.timer.mouse .time { font-size: min(22cqw, 22cqh); }
+.widget.timer.digital .time.big { font-size: min(30cqw, 45cqh); }
+.widget.timer .w-state:empty { display: none; }
+/* Abschluss: Hinweis links, Wechsel/Zufall rechts (wie beim Check-in) */
+.sl-hintrow { display: flex; align-items: center; gap: 16px; }
+.sl-hintrow .sl-hint { flex: 1; padding-right: 0; }
+.sl-altbar { flex: none; display: flex; align-items: center; gap: 10px; margin: 0; }
+.sl-altname { font-size: var(--sl-xs); color: var(--sl-mute); font-weight: 700; max-width: 220px; text-align: right; }
+.sl-hintrow:has(.sl-altbar) { padding-bottom: 38px; }
+@media screen { [data-theme="dark"] .sl-l-two .sl-two .sl-card .sl-imgbox { background: #f2f3ef; } }

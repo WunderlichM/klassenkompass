@@ -4,6 +4,14 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.56.0
+
+- **Folien hell und dunkel** (Lehrkraft 10.12.2026): Das Folien-Design gibt es einmal für den hellen und einmal für den dunklen Modus. Alle Farben kommen aus Variablen (`--sl-bg`, `--sl-card`, `--sl-soft`, `--sl-ink`, `--sl-ink2`, `--sl-mute`, `--sl-line`, `--sl-tint`, `--sl-famtx`, `--sl-help`) – Check-in, Hilfe, Dienste und Timer sind in beiden Modi gut lesbar. Im Dunkeln liegen Bilder und Zeichnungen auf einer hellen Karte.
+- **Timer aufgeräumt:** nur Bild und Zeit, deutlich größer. Klick auf Ei, Kreis oder Bild = Start/Pause, Klick auf die Zeit = Zeit ändern, Zurücksetzen oben neben dem Zahnrad. Ton ist immer an und lässt sich in den Einstellungen abschalten. Ohne Album-Zeile und ohne „läuft“.
+- **Stiller Impuls beginnt leer:** erst nichts, dann Klick für Klick jedes Bild (z. B. Heft, dann Blatt), zuletzt die Frage.
+- **Abschluss wie der Check-in:** „Zufall“ wechselt zu einer anderen Abschlussform (Blitzlicht, Daumen-Check, Problem des Tages, Ziel erreicht?, Fachbegriff reihum, Stolz und Plan, Tipp für andere), der Pfeil geht zurück; „Fragen der Stunde“ ist die eigene Form.
+- **Dienste** brechen lange Namen um statt sie abzuschneiden.
+
 ## Neu in 2.55.1
 
 - **Jede Phase mit Timer über den ganzen Bildschirm** (Lehrkraft 10.12.2026: „allgemein sollte das immer so sein“): auch Pause und Check-in; der Timer liegt klein oben rechts darüber, die Folie lässt dort Platz.

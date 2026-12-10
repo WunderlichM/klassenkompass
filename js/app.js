@@ -25,7 +25,7 @@ import * as offline from './offline.js';
 import { hooks } from './ui.js';
 import { MUSIC_MODES, musicMode, musicSupported, setMusicMode, testMusic } from './sound.js';
 
-export const VERSION = '2.55.1';
+export const VERSION = '2.56.0';
 // Bereiche (seit 2.0.0 nach Werkzeugen statt nach Fächern)
 // Seit 2.46.0 nur vier Punkte, seit 2.48.0 Heute, Bildschirm, Lerngruppen und Mehr – Stunden (über Heute erreichbar), Quiz und Sport liegen unter „Mehr“
 const ROUTES = { '': { mod: gruppen, title: 'Lerngruppen', theme: '#c4501e', cls: 't-technik' },

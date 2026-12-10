@@ -365,7 +365,7 @@ function frame(w, inner, cls = '') {
   if (w.ovr > 0 && !['slide', 'task'].includes(w.type)) cls += ' has-ovr';
   return `<div class="widget ${cls} ${selected === w.id ? 'selected' : ''}" data-wid="${esc(w.id)}" tabindex="0" aria-label="${esc(w.label || '')}" style="left:${w.x}px;top:${w.y}px;width:${w.width}px;height:${w.height}px;order:${Math.round(w.y / 20) * 10000 + Math.round(w.x)}${w.k > 0 && w.k < 2 ? `;--sl-k:${Number(w.k)}` : ''}${w.ovr > 0 && !['slide', 'task'].includes(w.type) ? `;--ovr:${Math.min(600, Number(w.ovr))}px` : ''}">
     <div class="w-head" data-drag>
-      <span class="w-tools"><button class="icon-btn xs" data-act="fav" title="Als Favorit speichern – steht dann oben in der Leiste">${icon('star', 15)}</button><button class="icon-btn xs" data-act="settings" title="Einstellungen">${icon('gear', 15)}</button><button class="icon-btn xs" data-act="remove" title="Entfernen">${icon('trash', 15)}</button></span></div>
+      <span class="w-tools">${w.type === 'timer' ? `<button class="icon-btn xs" data-act="reset" title="Zurücksetzen">${icon('reset', 15)}</button>${w.style === 'egg' && albumGroup() ? `<button class="icon-btn xs" data-act="album" title="Album: geschlüpfte Tiere">${icon('star', 15)}</button>` : ''}` : ''}<button class="icon-btn xs" data-act="fav" title="Als Favorit speichern – steht dann oben in der Leiste">${icon('star', 15)}</button><button class="icon-btn xs" data-act="settings" title="Einstellungen">${icon('gear', 15)}</button><button class="icon-btn xs" data-act="remove" title="Entfernen">${icon('trash', 15)}</button></span></div>
     ${sl && w.band ? `<h3 class="sl-band">${esc(String(w.band).slice(0, 70))}</h3>` : ''}<div class="w-body">${inner}</div><div class="w-resize" data-resize title="Größe ändern"></div></div>`;
 }
 const ctrl = (w, running, extra = '') => `<div class="w-ctrl">
@@ -376,13 +376,13 @@ function widgetHtml(w) {
   if (w.type === 'timer') {
     const running = w.endsAt !== null;
     const sound = `<button class="round-btn" data-act="sound" aria-label="Ton ein/aus" title="${w.sound ? 'Ton an' : 'Ton aus'}">${icon(w.sound ? 'volume' : 'mute', 18)}</button>`;
-    if (w.style === 'circle') return frame(w, `<div class="circle-timer"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="49" class="ct-rim"/><circle cx="50" cy="50" r="43" class="track"/><path data-live="pie" class="pie"/>${CT_TICKS}<circle cx="50" cy="50" r="30" class="ct-hole"/><circle data-live="knob" cx="50" cy="7" r="2.4" class="ct-knob"/></svg><div class="ct-center"><div class="time" data-live="time"></div><small class="ct-total" data-live="total"></small></div></div>${ctrl(w, running, sound)}<p class="w-state" data-live="state"></p>${endPickHtml(w)}`, 'timer circle');
+    if (w.style === 'circle') return frame(w, `<div class="circle-timer"><svg viewBox="0 0 100 100" data-act="toggle" role="button" aria-label="Start oder Pause"><circle cx="50" cy="50" r="49" class="ct-rim"/><circle cx="50" cy="50" r="43" class="track"/><path data-live="pie" class="pie"/>${CT_TICKS}<circle cx="50" cy="50" r="30" class="ct-hole"/><circle data-live="knob" cx="50" cy="7" r="2.4" class="ct-knob"/></svg><div class="ct-center"><div class="time" data-live="time" data-act="settings" role="button" title="Zeit ändern"></div><small class="ct-total" data-live="total"></small></div></div>${ctrl(w, running)}<p class="w-state" data-live="state"></p>${endPickHtml(w)}`, 'timer circle' + (running ? ' running' : ''));
     const ep = endPickHtml(w);
-    if (w.style === 'egg') return frame(w, `<div class="egg-timer" data-live="egg">${eggSvg()}</div><div class="time" data-live="time"></div>${ctrl(w, running, sound)}<p class="w-state" data-live="state"></p>${albumBtn()}${ep}`, 'timer egg');
+    if (w.style === 'egg') return frame(w, `<div class="egg-timer" data-live="egg" data-act="toggle" role="button" aria-label="Start oder Pause">${eggSvg()}</div><div class="time" data-live="time" data-act="settings" role="button" title="Zeit ändern"></div>${ctrl(w, running)}<p class="w-state" data-live="state"></p>${ep}`, 'timer egg' + (running ? ' running' : ''));
     // seit 2.31.0: Mochi wird Biss für Biss gegessen, die Maus frisst ihren Käse
-    if (w.style === 'mochi') return frame(w, `<div class="art-timer" data-live="mochi">${mochiSvg(w.id, w.vseed ?? w.id.length)}</div><div class="time" data-live="time"></div>${ctrl(w, running, sound)}<p class="w-state" data-live="state"></p>${ep}`, 'timer mochi');
-    if (w.style === 'mouse') return frame(w, `<div class="art-timer" data-live="mouse">${mouseSvg(w.id)}</div><div class="time" data-live="time"></div>${ctrl(w, running, sound)}<p class="w-state" data-live="state"></p>${ep}`, 'timer mouse');
-    return frame(w, `<div class="time big" data-live="time"></div><div class="bar"><span data-live="bar"></span></div>${ctrl(w, running, sound)}<p class="w-state" data-live="state"></p>${ep}`, 'timer digital');
+    if (w.style === 'mochi') return frame(w, `<div class="art-timer" data-live="mochi" data-act="toggle" role="button" aria-label="Start oder Pause">${mochiSvg(w.id, w.vseed ?? w.id.length)}</div><div class="time" data-live="time" data-act="settings" role="button" title="Zeit ändern"></div>${ctrl(w, running)}<p class="w-state" data-live="state"></p>${ep}`, 'timer mochi' + (running ? ' running' : ''));
+    if (w.style === 'mouse') return frame(w, `<div class="art-timer" data-live="mouse" data-act="toggle" role="button" aria-label="Start oder Pause">${mouseSvg(w.id)}</div><div class="time" data-live="time" data-act="settings" role="button" title="Zeit ändern"></div>${ctrl(w, running)}<p class="w-state" data-live="state"></p>${ep}`, 'timer mouse' + (running ? ' running' : ''));
+    return frame(w, `<div class="time big" data-live="time" data-act="settings" role="button" title="Zeit ändern"></div><div class="bar" data-act="toggle" role="button" aria-label="Start oder Pause"><span data-live="bar"></span></div>${ctrl(w, running)}<p class="w-state" data-live="state"></p>${ep}`, 'timer digital' + (running ? ' running' : ''));
   }
   if (w.type === 'qr') {
     let svg = '';
@@ -846,7 +846,8 @@ function onDocKey(e) {
 async function onClick(e) {
   const ls = e.target.closest('[data-ls]'); if (ls) return lessons.navClick(ls);
   const tn = e.target.closest('[data-tpl]'); if (tn) return tplNavClick(tn);   // Phasen einer Stunde (seit 2.42.0)
-  const b = e.target.closest('[data-act]');
+  // Ändert sich das Objekt zwischen Drücken und Loslassen (z. B. Auswahl), landet der Klick auf dem Rahmen – dann zählt, was unter dem Finger liegt (seit 2.56.0)
+  const b = e.target.closest('[data-act]') || (e.target.matches?.('.widget') && e.clientX ? document.elementFromPoint(e.clientX, e.clientY)?.closest('.widget [data-act]') : null);
   const wEl = e.target.closest('[data-wid]');
   if (wEl && selected !== wEl.dataset.wid) { selected = wEl.dataset.wid; root.querySelectorAll('.widget.selected').forEach(x => x.classList.remove('selected')); wEl.classList.add('selected'); }
   if (!b) { if (clickAdvances(e)) stepAny(1); return; }
@@ -880,6 +881,8 @@ async function onClick(e) {
       toast(`„${backup.label || 'Objekt'}“ entfernt.`, { action: 'Rückgängig', onAction: () => store.update(s => { s.screen.widgets.splice(idx, 0, backup); }) });
       break;
     }
+    // seit 2.56.0: Klick auf Ei, Kreis oder Bild startet bzw. pausiert (Lehrkraft 10.12.2026)
+    case 'toggle': if (isTimer(w)) patch(id, x => { if (x.endsAt !== null) { x.remainingMs = timerRemaining(x, now); x.endsAt = null; if (x.remainingMs <= 0) x.remainingMs = x.durationMs; } else { const rem = x.remainingMs > 0 ? x.remainingMs : x.durationMs; if (rem >= x.durationMs && x.style === 'mochi') x.vseed = Math.floor(Math.random() * 1e9); x.remainingMs = rem; x.endsAt = now + rem; } }); break;
     case 'start':
       if (isTimer(w)) patch(id, x => { const rem = x.remainingMs > 0 ? x.remainingMs : x.durationMs; if (rem >= x.durationMs && x.style === 'mochi') x.vseed = Math.floor(Math.random() * 1e9); x.remainingMs = rem; x.endsAt = now + rem; });   // Mochi: jeder neue Durchlauf eine neue Variante
       else if (isPhased(w)) patch(id, x => { if (swElapsed(x, now) >= ivTotal(x)) x.elapsedMs = 0; x.startedAt = now; lastPhase.delete(id); if (!muted) play({ ...DEFAULT_INTERVAL_TONES, ...(x.tones || {}) }.start, (x.volume ?? 70) / 100); });

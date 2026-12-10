@@ -207,6 +207,17 @@ function buildPhase0(l, idx, now) {
   else ws[0].width = 1240;
   return ws;
 }
+// Abschlussformen ohne Inhalt der Stunde (seit 2.56.0, Lehrkraft 10.12.2026: „wie beim Check-in wechseln oder randomisieren“)
+const AF = (name, a, b, hint, ia, ib) => ({ name, hint, items: [{ t: a, img: 'potm:' + ia }, { t: b, img: 'potm:' + ib }] });
+const ABSCHLUSS_FORMS = [
+  AF('Blitzlicht', 'Ein Wort zur Stunde', 'Was nimmst du mit?', 'Reihum · „Weiter“ erlaubt', 'abschluss_halbkreis', 'agenda_fragen'),
+  AF('Daumen-Check', 'Wie lief deine Arbeit?', 'Was klappt nächstes Mal besser?', 'Daumen zeigen · per Los', 'smiley', 'gesicht_werkzeug'),
+  AF('Problem des Tages', 'Welches Problem hattest du?', 'Wie hast du es gelöst?', 'Zu zweit · dann per Los', 'agenda_fragen', 'gesicht_werkzeug'),
+  AF('Ziel erreicht?', 'Ziel heute: 1 bis 5?', 'Was fehlt noch?', 'Finger zeigen · per Los', 'ziel_berg', 'akku_gesicht'),
+  AF('Fachbegriff reihum', 'Ein Fachbegriff von heute', 'Erklär ihn deinem Partner', 'Keiner doppelt · dann zu zweit', 'agenda_abschluss', 'abschluss_halbkreis'),
+  AF('Stolz und Plan', 'Worauf bist du stolz?', 'Nächstes Mal mache ich …', 'Still denken · Partner sagen', 'smiley', 'ziel_berg'),
+  AF('Tipp für andere', 'Dein bester Tipp heute', 'Wem hilft er?', 'Zu zweit · dann per Los', 'agenda_fragen', 'abschluss_halbkreis'),
+];
 // Bildfolie (Objekt „Folie“, slides.js) über die ganze Bühne
 // Stichpunkte ohne Schlusspunkt (seit 2.55.0), „…“ bleibt
 const noDot = t => t.replace(/([^.])\.$/, '$1');
@@ -247,10 +258,11 @@ function slideWidget(l, p) {
   if (p.kind === 'quiz' && boardOf(p)) return { ...base, layout: 'qa', hint: 'Das Team am Zug wählt ein Feld und antwortet gemeinsam.', imgs: [], shown: false, items: [{ t: quizLabel(p) }, { t: 'Bei falscher Antwort dürfen die anderen Teams klauen.' }] };
   if (p.kind === 'quiz') return { ...base, layout: 'qa', hint: 'Karte hochhalten, bis dein Tier bestätigt ist.', imgs: ['potm:quizkarte'], shown: false, items: [{ t: quizLabel(p) }, { t: 'Du antwortest mit deiner Karte – die Buchstabenseite oben zeigt deine Antwort.' }] };
   // Stiller Impuls Stück für Stück auch bei „Impuls / Erklärung“ mit Bildern (seit 2.55.0)
-  if ((p.kind === 'bild' || p.kind === 'text') && p.cur >= 0 && imgs.some(Boolean) && (p.imgs || []).some(Boolean)) return { ...base, layout: 'build', imgs: imgs.filter(Boolean), step: 1, items: textLines(p.must).slice(0, 6).map(t => ({ t })) };
+  if ((p.kind === 'bild' || p.kind === 'text') && p.cur >= 0 && imgs.some(Boolean) && (p.imgs || []).some(Boolean)) return { ...base, layout: 'build', imgs: imgs.filter(Boolean), step: 0, items: textLines(p.must).slice(0, 6).map(t => ({ t })) };
   if (p.kind === 'text') return { ...base, layout: 'qa', hint: '', imgs: imgs.filter(Boolean), shown: false, items: textLines(p.must).slice(0, 14).map(t => ({ t: noDot(t) })) };
   if (p.kind === 'frage') return { ...base, layout: 'qa', hint: textLines(p.extra).join(' '), imgs: imgs.filter(Boolean), shown: false, items: textLines(p.must).slice(0, 14).map(t => (/^(→|->)/.test(t) ? { t: t.replace(/^(→|->)\s*/, ''), sol: true } : { t })) };
-  if (p.kind === 'abschluss') { const t = textLines(p.must); return { ...base, layout: 'two', hint: textLines(p.extra).join(' ') || 'Erst still denken – dann antworten alle gleichzeitig.', items: [0, 1].map(i => ({ t: t[i] || (i ? 'Frage zum zweiten Lernziel' : 'Frage zum ersten Lernziel'), img: imgs[i] || '' })) }; }
+  if (p.kind === 'abschluss') { const t = textLines(p.must), hint = textLines(p.extra).join(' ') || 'Erst still denken – dann antworten alle gleichzeitig.', items = [0, 1].map(i => ({ t: t[i] || (i ? 'Frage zum zweiten Lernziel' : 'Frage zum ersten Lernziel'), img: imgs[i] || '' }));
+    return { ...base, layout: 'two', hint, items, alt: 0, alts: [{ name: 'Fragen der Stunde', hint, items }, ...ABSCHLUSS_FORMS] }; }
   // Stiller Impuls (seit 2.51.0, wie in PowerPoint): Bilder als Ebenen übereinander, jeder Klick blendet das nächste ein;
   // die Frage erscheint erst, wenn das ganze Bild steht („Was ist das? Was weißt du darüber?“)
   return { ...base, layout: 'media', grid: !!p.grid, items: [...imgs.filter(Boolean).map(img => ({ t: '', img })), ...textLines(p.must).slice(0, 12).map(t => ({ t, img: '' }))] };
