@@ -1411,7 +1411,7 @@ body.presenting .quiz-rank .rank-table { font-size: clamp(18px, 2vw, 28px); }
 .ql-title { font-size: clamp(32px, 5vw, 76px); font-weight: 850; letter-spacing: -.03em; margin: 8px 0 6px; animation: qs-pop .6s cubic-bezier(.3,1.5,.5,1) var(--ti) both; overflow-wrap: anywhere; }
 .ql-sub { margin: 0; font-size: clamp(15px, 1.6vw, 24px); opacity: .85; }
 .ql-animals { display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(8px, 1vw, 14px); max-width: 980px; margin: clamp(20px, 3vw, 40px) 0; }
-.ql-animals span { display: grid; place-items: center; width: clamp(48px, 5vw, 78px); aspect-ratio: 1; border-radius: 50%; background: #fff; font-size: clamp(30px, 3.2vw, 50px); box-shadow: 0 5px 0 rgba(0,0,0,.2); animation: qs-pop .5s cubic-bezier(.3,1.6,.5,1) calc(.2s + var(--d, 0s) + var(--ti)) both, ql-bob 2.6s ease-in-out calc(.8s + var(--d, 0s) + var(--ti)) infinite; }
+.ql-animals span, .ql-animals .ql-a { border: 0; padding: 0; cursor: pointer; color: inherit; font-family: inherit; display: grid; place-items: center; width: clamp(48px, 5vw, 78px); aspect-ratio: 1; border-radius: 50%; background: #fff; font-size: clamp(30px, 3.2vw, 50px); box-shadow: 0 5px 0 rgba(0,0,0,.2); animation: qs-pop .5s cubic-bezier(.3,1.6,.5,1) calc(.2s + var(--d, 0s) + var(--ti)) both, ql-bob 2.6s ease-in-out calc(.8s + var(--d, 0s) + var(--ti)) infinite; }
 .ql-ready { margin: 0 0 18px; font-size: clamp(18px, 2vw, 32px); font-weight: 750; }
 .qs .btn.ql-go { font-size: clamp(18px, 1.8vw, 28px); padding: clamp(14px, 1.4vw, 22px) clamp(26px, 3vw, 48px); border-radius: 99px; animation: ql-glow 1.8s ease-in-out infinite; }
 
@@ -2628,3 +2628,10 @@ body.t-today #nowbar { display: none; }
 .wk-plan { align-self: flex-start; font-size: 13px; color: #a9552b; font-weight: 600; display: inline-flex; align-items: center; gap: 3px; }
 .wk-free { margin: 4px; }
 .ls-prev { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+/* Quiz-Startbildschirm (2.44.2): Tier antippen = fehlt heute, „+“ = Kind hinzufügen */
+.ql-animals .ql-a:hover { transform: translateY(-3px) scale(1.06); }
+.ql-animals .ql-a.ql-fly { animation: ql-fly .42s cubic-bezier(.5,-0.4,.7,.2) forwards !important; pointer-events: none; }
+@keyframes ql-fly { 0% { transform: none; opacity: 1; } 100% { transform: translate(60px, -260px) rotate(200deg) scale(.3); opacity: 0; } }
+.ql-animals .ql-add { background: transparent; border: 3px dashed rgba(255,255,255,.85); box-shadow: none; color: #fff; }
+.ql-animals .ql-add:hover { background: rgba(255,255,255,.18); }
+.ql-pick { display: flex; flex-wrap: wrap; gap: 6px; } .ql-pick .btn { display: inline-flex; align-items: center; gap: 6px; }

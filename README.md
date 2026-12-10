@@ -4,6 +4,11 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.44.2
+
+- **Quiz startet direkt:** Ein Quiz-Link (aus einer Stunde, der Leiste oder einer Folie, `#/quiz?satz=…`) startet das Quiz gleich in der großen Ansicht; läuft derselbe Fragensatz schon, geht es dort weiter (`&start=0` wählt nur aus).
+- **Startbildschirm des Quiz:** Tier antippen = das Kind fehlt heute (fliegt raus); der Kreis mit „+“ nimmt fehlende Kinder wieder dazu oder ein neues Kind mit der nächsten freien Karte auf (nur für dieses Quiz).
+
 ## Neu in 2.44.1
 
 - **Bildschirm-Vorlagen einer Stunde durchblättern wie in PowerPoint:** Vorlagen mit Datum und Nummer im Namen („7ab Technik 10.12. 1 Ablauf“, „… 2 Arbeitsphase“) bilden eine Folge. Klick auf die Bühne, Leertaste, → bzw. Rechtsklick, ← blättern; Timer laufen beim Weiterblättern gleich los. Leiste unten mit „1/3“ zum Springen. Kein neuer Datenstand.

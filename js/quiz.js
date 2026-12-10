@@ -108,7 +108,12 @@ export function openLink(p) {
       }
       s.quiz.activeSetId = t.id;
     });
-    toast(`Fragensatz „${t.title}“ gewählt.`);
+    // seit 2.44.2: Link aus einer Stunde bzw. Folie startet das Quiz gleich (start=0 wählt nur aus). Läuft derselbe
+    // Fragensatz schon, geht es dort weiter.
+    if (/^(0|nein)$/i.test(p.get('start') || '')) return toast(`Fragensatz „${t.title}“ gewählt.`);
+    const r = running();
+    if (!(r && r.setId === t.id)) start(false);
+    if (running()) { document.body.classList.add('presenting'); draw(); }
   }, `Kein Fragensatz „${title}“ gefunden. Den Titel im Quiz prüfen.`);
 }
 
@@ -351,7 +356,7 @@ function drawRun(s) {
       <p class="ql-kicker">Kartenquiz</p>
       <h2 class="ql-title">${esc(s.title)}</h2>
       <p class="ql-sub">${s.questions.length === 1 ? '1 Frage' : s.questions.length + ' Fragen'} · ${pres.length === 1 ? '1 Tier' : pres.length + ' Tiere'} am Start</p>
-      <div class="ql-animals" aria-hidden="true">${pres.slice().sort((x, y) => x.card - y.card).map((x, k) => `<span style="--d:${(k * 0.06).toFixed(2)}s">${sym(x.card, '1em')}</span>`).join('')}</div>
+      <div class="ql-animals">${pres.slice().sort((x, y) => x.card - y.card).map((x, k) => `<button type="button" class="ql-a" data-act="ql-out" data-id="${esc(x.id)}" style="--d:${(k * 0.06).toFixed(2)}s" title="${esc(x.name)} (Karte ${x.card}) – antippen, wenn das Kind heute fehlt" aria-label="${esc(x.name)} fehlt heute">${sym(x.card, '1em')}</button>`).join('')}<button type="button" class="ql-a ql-add" data-act="ql-add" style="--d:${(pres.length * 0.06).toFixed(2)}s" title="Kind hinzufügen" aria-label="Kind hinzufügen">${icon('plus', 26)}</button></div>
       <p class="ql-ready">Karten bereithalten!</p>
       <button class="btn primary big ql-go" data-act="begin">${icon('play', 20)} Los geht's</button>
     </div>
@@ -514,6 +519,9 @@ function onClick(e) {
       return speak(split(s, q) ? `${q.text}. M-Fassung. ${say(q)} G-Fassung. ${q.g.text ? q.g.text + '. ' : ''}${say(q.g)}` : `${q.text}. ${say(q)}`); }
     case 'diff': return diffDialog();
     case 'level': { const c = cls(), card = Number(b.dataset.card); if (!c) return; return store.update(s => { const k = s.quiz.classes.find(x => x.id === c.id); if (!k) return; const g = new Set(k.g || []); g.has(card) ? g.delete(card) : g.add(card); k.g = [...g].sort((x, y) => x - y); }); }
+    // Startbildschirm (seit 2.44.2): Tier antippen = Kind fehlt heute (fliegt raus), „+“ = Kind wieder bzw. neu dabei
+    case 'ql-out': { const id = b.dataset.id; b.classList.add('ql-fly'); b.disabled = true; setTimeout(() => setAbsent(id, true), 420); return; }
+    case 'ql-add': return lobbyAddDialog();
     case 'begin': { const s = running(); if (s) begun.add(s.id); sound.quizFx('go'); return draw(); }
     case 'board': { const s = running(); if (!s) return; const id = s.questions[s.index].id; boardFor = boardFor === id ? '' : id; return draw(); }
     case 'sound': return soundDialog();
@@ -569,6 +577,27 @@ async function endRun() {
   scrollTo(0, 0);
 }
 
+function setAbsent(studentId, on) {
+  const s = running(); if (!s) return;
+  const off = absentFor(s.classId); on ? off.add(studentId) : off.delete(studentId);
+  updateRun(x => { x.absent ||= []; if (!on) x.absent = x.absent.filter(y => y !== studentId); else if (!x.absent.includes(studentId)) x.absent.push(studentId); });
+}
+// „+“ auf dem Startbildschirm: fehlende Kinder wieder dazunehmen oder ein Kind neu aufnehmen (nur für dieses Quiz,
+// mit der nächsten freien Karte)
+function lobbyAddDialog() {
+  const s = running(); if (!s) return;
+  const off = s.students.filter(x => s.absent?.includes(x.id)).sort((a, b) => a.card - b.card);
+  const next = Math.max(0, ...s.students.map(x => x.card)) + 1, free = next <= ANIMALS.length;
+  dialog({ title: 'Kind hinzufügen', submit: free ? 'Neu aufnehmen' : null, cancel: 'Schließen', body: `
+    ${off.length ? `<p class="muted small-text">Fehlt laut Liste – antippen, wenn es doch da ist:</p><div class="ql-pick">${off.map(x => `<button type="button" class="btn ghost" data-back="${esc(x.id)}">${sym(x.card, '1.4em')} ${esc(x.name)} <small class="muted">Karte ${x.card}</small></button>`).join('')}</div><hr>` : ''}
+    ${free ? `<label class="field">Neues Kind (Vorname)<input class="input" name="name" maxlength="40" placeholder="z. B. Gastkind"></label><p class="muted small-text">Bekommt Karte ${next} (${esc(ANIMALS[next - 1])}) – nur für dieses Quiz. Dauerhaft in der Klasse: im Quiz unter der Klasse eintragen.</p>` : '<p class="muted small-text">Alle Karten sind vergeben.</p>'}`,
+    onOpen: (el, close) => el.querySelectorAll('[data-back]').forEach(btn => btn.onclick = () => { setAbsent(btn.dataset.back, false); close(); }),
+    onSubmit: fd => {
+      const name = String(fd.get('name') || '').trim().slice(0, 40) || `Kind ${next}`;
+      updateRun(x => { x.students.push({ id: uid(), name, card: next }); });
+      toast(`${name} ist dabei – Karte ${next} (${ANIMALS[next - 1]}).`);
+    } });
+}
 function tileDialog(studentId) {
   const s = running(); if (!s) return;
   const stu = s.students.find(x => x.id === studentId), q = s.questions[s.index], cur = q.answers[studentId], mine = { options: optsFor(s, q, studentId) };
