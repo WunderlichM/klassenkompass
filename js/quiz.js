@@ -28,7 +28,25 @@ const fits = (t, classId) => !t.classId || t.classId === ALL || t.classId === cl
 const setsFor = () => { const c = cls(); return c ? Q().sets.filter(t => fits(t, c.id)) : Q().sets; };
 const qset = () => { const v = setsFor(); return v.find(t => t.id === Q().activeSetId) || v[0] || null; };
 const setTag = t => (t.classId === ALL ? ' · alle Klassen' : t.classId ? '' : ' · ohne Klasse');
-const running = () => Q().sessions.find(s => !s.done && s.device === DEVICE) || null;
+const running = () => Q().sessions.find(s => !s.done && !s.paused && s.device === DEVICE) || null;
+// ---------- Abschnitte (seit 2.51.0): Fragen mit „part“ 1–9 lassen sich abschnittsweise spielen ----------
+// Ein Abschnitt startet nur seine Fragen. Danach wird das Quiz pausiert (paused), der nächste Abschnitt hängt seine Fragen an
+// denselben Durchgang an – die Punkte laufen weiter, Podium und Ergebnis erst nach dem letzten Abschnitt.
+const partsOf = t => [...new Set((t?.questions || []).map(x => x.part).filter(Boolean))].sort((a, b) => a - b);
+const partCount = (t, n) => (t?.questions || []).filter(x => x.options.length >= 2 && (!n || x.part === n)).length;
+const pausedFor = setId => Q().sessions.find(x => x.paused && !x.done && x.setId === setId && x.date === todayISO()) || null;
+const from = s => s.from || 0;                                       // erste Frage des laufenden Abschnitts
+const partQs = s => s.questions.slice(from(s));
+const nextPart = s => { const t = Q().sets.find(x => x.id === s.setId); return partsOf(t).find(n => n > (s.part || 0)) || 0; };
+const bkey = s => s.id + ':' + (s.part || 0);                          // Startbildschirm je Abschnitt
+const partNote = s => (s.part ? `Abschnitt ${s.part}` : '');
+// Gewählter Abschnitt im Bereich Quiz: eigene Auswahl, sonst der nächste nach einer Pause, sonst Abschnitt 1
+function partOf(t) {
+  const ps = partsOf(t); if (!ps.length) return 0;
+  if (partSel.set === t.id && (partSel.part === 0 || ps.includes(partSel.part))) return partSel.part;
+  const pz = pausedFor(t.id), nx = pz && nextPart(pz);
+  return nx || ps[0];
+}
 const present = s => s.students.filter(x => !s.absent?.includes(x.id));
 const autoDone = new Set();
 // „Fehlt heute“ vor dem Start – gilt nur bis zum nächsten Öffnen der App und wird nicht gespeichert
@@ -40,9 +58,10 @@ const optLabel = (q, i) => q.options[i] ? `${LETTERS[i]} · ${q.options[i]}` : L
 // second = Zweite Chance (erst Verteilung zeigen, beraten, neu scannen), levels = G- und M-Fassung einer Frage,
 // goal = Klassenziel in Prozent (0 = aus), podium = Podium und Zwischenstand mit den Besten, speak = Vorlesen.
 // Je Frage (immer möglich): bonus = Sternchenfrage (zählt nur, wenn sie richtig ist), tag = Thema, hint = Tipp, g = G-Fassung.
-const DIFF0 = { second: false, levels: false, goal: 0, podium: true, speak: false };
+const DIFF0 = { second: false, levels: false, goal: 0, podium: true, speak: false, shuffle: false };
 const diff = () => ({ ...DIFF0, ...(Q().diff || {}) });
 const sdiff = s => ({ ...DIFF0, ...(s?.diff || {}) });           // Einstellungen, mit denen dieses Quiz gestartet wurde
+const diffFor = t => (t?.diff ? { ...DIFF0, ...t.diff } : diff());   // seit 2.51.0: eigene Einstellung des Fragensatzes vor der allgemeinen
 const onG = (s, id) => !!s.g?.includes(id);                        // Kind arbeitet auf G-Niveau (s.g = Kennungen)
 const split = (s, q) => !!(q.g && s.g?.length);                    // Frage steht in zwei Fassungen am Beamer
 const optsFor = (s, q, id) => (split(s, q) && onG(s, id) ? q.g.options : q.options);
@@ -69,7 +88,7 @@ function speak(text) {
   speechSynthesis.speak(u);
 }
 
-let root = null, showNames = false, scanner = null, homeTimer = null, podiumId = null, rankId = null;
+let root = null, showNames = false, scanner = null, homeTimer = null, podiumId = null, rankId = null, partDoneId = null, partSel = { set: '', part: -1 };
 // Nur für die Optik: welche Antworten schon gezeigt wurden (Kachel „springt“ nur beim ersten Mal), welche Auflösung schon animiert wurde, welches Podium schon Konfetti hatte
 const seenAns = new Set(); let seenQ = '', revealAnim = '', confettiFor = '';
 // Bühne: Animationen laufen ab einem festen Startzeitpunkt. Weil bei jeder Änderung neu gezeichnet wird, setzt die
@@ -89,6 +108,7 @@ export function mount(el) {
   addEventListener('kk-images', onImages);
   root.onclick = onClick;
   root.onchange = onChange;
+  closeStale();
   draw();
   const offView = onViewportChange(fitPresent);
   homeTimer = setInterval(pollHome, 4000); pollHome();
@@ -107,9 +127,9 @@ function onKey(e) {
   const sol = e.key === 'Enter' || e.key === 'l' || e.key === 'L';
   if (!next && !prev && !sol) return;
   e.preventDefault();
-  if (!begun.has(s.id)) { if (next || sol) { begun.add(s.id); sound.quizFx('go'); draw(); } return; }
+  if (!begun.has(bkey(s))) { if (next || sol) { begun.add(bkey(s)); sound.quizFx('go'); draw(); } return; }
   if (sol) { boardFor = ''; return updateRun(x => setReveal(x, !x.reveal)); }
-  if (next && s.index >= s.questions.length - 1) return toast('Das war die letzte Frage. „Beenden“ oben rechts zeigt die Auswertung.');
+  if (next && s.index >= s.questions.length - 1) return toast(s.part && nextPart(s) ? `Das war die letzte Frage von Abschnitt ${s.part}. „Abschnitt ${s.part} fertig“ pausiert das Quiz.` : 'Das war die letzte Frage. „Beenden“ oben rechts zeigt die Auswertung.');
   go(next ? 1 : -1);
 }
 
@@ -128,8 +148,9 @@ export function openLink(p) {
     // seit 2.44.2: Link aus einer Stunde bzw. Folie startet das Quiz gleich (start=0 wählt nur aus). Läuft derselbe
     // Fragensatz schon, geht es dort weiter.
     if (/^(0|nein)$/i.test(p.get('start') || '')) return toast(`Fragensatz „${t.title}“ gewählt.`);
+    const part = Math.max(0, Math.min(9, Math.round(Number(p.get('abschnitt') || p.get('part') || 0)) || 0));   // seit 2.51.0
     const r = running();
-    if (!(r && r.setId === t.id)) start(false);
+    if (!(r && r.setId === t.id && (r.part || 0) === part)) start(false, part);
     if (running()) { enterPresenting(); draw(); }
   }, `Kein Fragensatz „${title}“ gefunden. Den Titel im Quiz prüfen.`);
 }
@@ -138,10 +159,10 @@ function draw() {
   if (!root) return;
   const s = running();
   if (s) { drawRun(s); startScanPoll(); syncControl(s); checkAuto(s); }
-  else { sound.quizMusic(false); stopScanPoll(); const p = podiumId && Q().sessions.find(x => x.id === podiumId), r = !p && rankId && Q().classes.find(x => x.id === rankId);
-    if (p) drawPodium(p); else if (r) drawRanking(r); else { podiumId = rankId = null; drawHome(); } }
+  else { sound.quizMusic(false); stopScanPoll(); const p = podiumId && Q().sessions.find(x => x.id === podiumId), pd = !p && partDoneId && Q().sessions.find(x => x.id === partDoneId && x.paused && !x.done), r = !p && !pd && rankId && Q().classes.find(x => x.id === rankId);
+    if (p) drawPodium(p); else if (pd) drawPartDone(pd); else if (r) drawRanking(r); else { podiumId = rankId = partDoneId = null; drawHome(); } }
   images.hydrate(root);
-  keepAwake(!!(s || podiumId));
+  keepAwake(!!(s || podiumId || partDoneId));
   fitPresent();
 }
 
@@ -229,6 +250,31 @@ function drawPodium(s) {
 }
 
 // Konfetti nur beim ersten Anzeigen eines Podiums (bei „weniger Bewegung“ per CSS ausgeblendet)
+// Zwischenstation nach einem Abschnitt (seit 2.51.0): nur das gemeinsame Ergebnis dieses Abschnitts, keine Namen –
+// die Platzierung kommt erst nach dem letzten Abschnitt
+function partHtml(s) {
+  const st = stats({ ...s, questions: partQs(s) }), all = stats(s), nx = nextPart(s);
+  return `<p class="ql-kicker">${esc(s.title)}</p><h2 class="ql-title">Abschnitt ${s.part} geschafft!</h2>
+    ${st.pct !== null ? `<div class="pod-class"><b>${st.pct} %</b><span>der Antworten in diesem Abschnitt waren richtig</span></div>` : ''}
+    <p class="ql-sub">${nx ? `Weiter geht's in Abschnitt ${nx}. Eure Punkte bleiben stehen${all.pct !== null && s.from ? ` (bisher ${all.pct} % richtig)` : ''} – wer vorne liegt, zeigt das Podium am Ende.` : 'Das war der letzte Abschnitt.'}</p>`;
+}
+function drawPartDone(s) {
+  const a = animT('part|' + s.id + '|' + s.part); if (a.first) sound.quizFx('reveal');
+  root.innerHTML = `
+  <section class="page quiz quiz-podium">
+    <div class="run-head">
+      <div><p class="eyebrow">Kartenquiz · ${esc(s.className)} · ${esc(s.title)}</p><h1>Zwischenstopp<span class="dot">.</span></h1></div>
+      <div class="tools">
+        <button class="icon-btn" data-act="present" title="Vollbild" aria-label="Vollbild">${icon(document.body.classList.contains('presenting') ? 'shrink' : 'expand')}</button>
+        <button class="btn ghost sm no-present" data-act="part-finish" data-id="${esc(s.id)}" title="Keine weiteren Abschnitte: jetzt auswerten und das Podium zeigen">${icon('trophy', 16)} Jetzt auswerten</button>
+        ${nextPart(s) ? `<button class="btn ghost sm no-present" data-act="part-resume" data-id="${esc(s.id)}">${icon('play', 16)} Abschnitt ${nextPart(s)} starten</button>` : ''}
+        <button class="btn primary sm" data-act="part-close">${icon('check', 16)} Fertig</button>
+      </div>
+    </div>
+    <div class="qs pod-card no-podium part-done" style="--tp:${a.t}">${partHtml(s)}</div>
+  </section>`;
+}
+
 function confetti(id, delay = 3.5) {
   if (confettiFor === id) return '';
   confettiFor = id;
@@ -244,7 +290,9 @@ function drawHome() {
   // Ergebnisse nur der gewählten Klasse; Ergebnisse gelöschter Klassen bleiben überall sichtbar (sonst wären sie unerreichbar)
   const known = id => q.classes.some(k => k.id === id);
   const done = q.sessions.filter(x => x.done && (x.classId === c?.id || !known(x.classId))).slice().reverse();
-  const other = q.sessions.filter(x => !x.done && x.device !== DEVICE && x.id !== live.remote?.sessionId);
+  const other = q.sessions.filter(x => !x.done && !x.paused && x.device !== DEVICE && x.id !== live.remote?.sessionId);
+  const held = q.sessions.filter(x => x.paused && !x.done && (x.classId === c?.id || !known(x.classId)));
+  const parts = partsOf(t), part = partOf(t), pz = t && pausedFor(t.id);
   root.innerHTML = `
   <section class="page quiz">
     <div class="page-head">
@@ -277,17 +325,21 @@ function drawHome() {
           </div>
           ${t && c ? (!t.classId ? `<p class="notice">Dieser Fragensatz hat noch keine Klasse und lässt sich so nicht starten. <button class="link" data-act="set-assign">„${esc(c.name)}“ zuordnen</button> · <button class="link" data-act="set-edit">andere Auswahl</button></p>`
             : `<p class="muted small-text">${t.classId === ALL ? 'Für <b>alle Klassen</b> freigegeben.' : `Nur für <b>${esc(c.name)}</b> – in anderen Klassen erscheint dieser Fragensatz nicht.`}</p>`) : ''}
+          ${pz ? `<p class="notice">${icon('pause', 15)} Pausiert nach Abschnitt ${pz.part}: ${nextPart(pz) ? `<button class="link" data-act="part-resume" data-id="${esc(pz.id)}">Abschnitt ${nextPart(pz)} starten</button> · ` : ''}<button class="link" data-act="part-finish" data-id="${esc(pz.id)}">jetzt auswerten</button></p>` : ''}
           ${t ? questionList(t) : `<p class="muted">Lege einen Fragensatz an oder starte „Ohne Fragen“ und stelle die Fragen mündlich oder an der Tafel.</p>`}
           <div class="card-foot">
-            <button class="btn ghost" data-act="q-add" ${t ? '' : 'disabled'}>${icon('plus', 16)} Frage hinzufügen</button>
+            <div class="tools"><button class="btn ghost" data-act="q-add" ${t ? '' : 'disabled'}>${icon('plus', 16)} Frage hinzufügen</button>
+            <button class="btn ghost" data-act="repeat" ${c ? '' : 'disabled'} title="Wiederholung: Fragen aus allen Fragensätzen der Klasse zusammenstellen – schwierige und lange nicht gefragte zuerst">${icon('repeat', 16)} Wiederholung</button></div>
             <div class="tools">
               <button class="btn ghost" data-act="start-quick" ${c ? '' : 'disabled'} title="Ohne vorbereitete Fragen: Du stellst jede Frage mündlich oder an der Tafel, die Kinder antworten mit den Karten A–D">Ohne Fragen starten</button>
-              <button class="btn primary big" data-act="start" ${c && t?.questions.length ? '' : 'disabled'}>${icon('play', 16)} Quiz starten</button>
+              ${parts.length ? `<select id="quiz-part" class="select" title="Abschnitte der Stunde: jeder Abschnitt nur mit seinen Fragen, die Punkte laufen weiter, das Podium kommt am Ende" aria-label="Abschnitt"><option value="0" ${part ? '' : 'selected'}>Ganzer Fragensatz (${partCount(t)})</option>${parts.map(n => `<option value="${n}" ${part === n ? 'selected' : ''}>Abschnitt ${n} (${partCount(t, n)} ${partCount(t, n) === 1 ? 'Frage' : 'Fragen'})${pz && pz.part >= n ? ' ✓' : ''}</option>`).join('')}</select>` : ''}
+              <button class="btn primary big" data-act="start" ${c && t?.questions.length ? '' : 'disabled'}>${icon('play', 16)} ${part ? `Abschnitt ${part} starten` : 'Quiz starten'}</button>
             </div>
           </div>
         </div>
         <div class="card">
           <h3>${icon('chart', 16)} Ergebnisse</h3>
+          ${held.map(x => `<p class="notice">${icon('pause', 15)} Pausiert: ${esc(x.title)} nach Abschnitt ${x.part} · ${esc(x.className)}${x.date !== todayISO() ? ` · ${esc(displayDate(x.date))}` : ''} ${nextPart(x) && x.date === todayISO() ? `<button class="link" data-act="part-resume" data-id="${esc(x.id)}">Abschnitt ${nextPart(x)} starten</button> · ` : ''}<button class="link" data-act="part-finish" data-id="${esc(x.id)}">jetzt auswerten</button></p>`).join('')}
           ${other.length ? other.map(x => `<p class="notice">Auf einem anderen Gerät läuft noch: ${esc(x.title)} · ${esc(x.className)} <button class="link" data-act="end-other" data-id="${esc(x.id)}">als beendet markieren</button></p>`).join('') : ''}
           ${done.length ? `<ul class="result-list">${done.map(x => { const st = stats(x); return `<li><button class="result-row" data-act="result" data-id="${esc(x.id)}"><span class="r-date">${esc(displayDate(x.date))}</span><span class="r-title"><b>${esc(x.title)}</b><small>${esc(x.className)} · ${x.questions.length} Frage(n) · ${st.answered} Antworten</small></span><span class="r-score">${st.pct === null ? '–' : st.pct + ' %'}</span></button></li>`; }).join('')}</ul>` : `<p class="muted small-text">Noch keine Ergebnisse${c ? ' für diese Klasse' : ''}. Nach jedem Quiz erscheinen sie hier.</p>`}
         </div>
@@ -300,14 +352,15 @@ function drawHome() {
             ${c ? `<div class="tools"><button class="icon-btn sm" data-act="student-add" title="Kind hinzufügen (nächstes Tier)" aria-label="Kind hinzufügen" ${c.count >= CARD_COUNT ? 'disabled' : ''}>${icon('plus', 16)}</button><button class="icon-btn sm" data-act="class-edit" title="Name oder Kinderzahl ändern" aria-label="Klasse bearbeiten">${icon('edit', 16)}</button></div>` : ''}
           </div>
           ${c ? linkNote(c) : ''}
-          ${c ? (() => { const off = absentFor(c.id), n = c.students.filter(x => off.has(x.id)).length, lv = diff().levels; return `<ul class="student-list card-list">${c.students.slice().sort((a, b) => a.card - b.card).map(s => `<li class="${off.has(s.id) ? 'off' : ''}"><span class="card-no">${s.card}</span>${sym(s.card)}<span class="name">${esc(s.name)}</span>${off.has(s.id) ? '<small class="muted">fehlt heute</small>' : ''}${lv ? `<button class="lv-btn ${c.g?.includes(s.card) ? 'g' : ''}" data-act="level" data-card="${s.card}" title="Fassung wechseln: ${c.g?.includes(s.card) ? 'bearbeitet G' : 'bearbeitet M'}">${c.g?.includes(s.card) ? 'G' : 'M'}</button>` : ''}<button class="icon-btn xs ${off.has(s.id) ? 'active' : ''}" data-act="student-absent" data-id="${esc(s.id)}" title="${off.has(s.id) ? 'Ist doch da' : 'Fehlt heute'}" aria-pressed="${off.has(s.id)}">${icon(off.has(s.id) ? 'sick' : 'user', 14)}</button></li>`).join('')}</ul>
+          ${c ? (() => { const off = absentFor(c.id), n = c.students.filter(x => off.has(x.id)).length, lv = diff().levels || diffFor(t).levels; return `<ul class="student-list card-list">${c.students.slice().sort((a, b) => a.card - b.card).map(s => `<li class="${off.has(s.id) ? 'off' : ''}"><span class="card-no">${s.card}</span>${sym(s.card)}<span class="name">${esc(s.name)}</span>${off.has(s.id) ? '<small class="muted">fehlt heute</small>' : ''}${lv ? `<button class="lv-btn ${c.g?.includes(s.card) ? 'g' : ''}" data-act="level" data-card="${s.card}" title="Fassung wechseln: ${c.g?.includes(s.card) ? 'bearbeitet G' : 'bearbeitet M'}">${c.g?.includes(s.card) ? 'G' : 'M'}</button>` : ''}<button class="icon-btn xs ${off.has(s.id) ? 'active' : ''}" data-act="student-absent" data-id="${esc(s.id)}" title="${off.has(s.id) ? 'Ist doch da' : 'Fehlt heute'}" aria-pressed="${off.has(s.id)}">${icon(off.has(s.id) ? 'sick' : 'user', 14)}</button></li>`).join('')}</ul>
+          ${lv ? `<button class="btn ghost sm full" data-act="g-suggest" title="Aus den letzten Quiz: Wer lag unter der Hälfte? Du bestätigst die Auswahl.">${icon('sliders', 15)} G- und M-Einteilung vorschlagen</button>` : ''}
           <p class="muted small-text">${n ? `<b>${n === 1 ? '1 Kind fehlt' : n + ' Kinder fehlen'} heute</b> – im Quiz ist keine Antwort nötig. ` : ''}„Fehlt heute“ gilt bis zum nächsten Öffnen der App. Jedes Kind hat ein festes Tier (Karte 1 Adler, 2 Biber …) – in allen Klassen gleich. Wer welches Tier ist, steht nur auf deinem Zuordnungsblatt.</p>`; })() : `<p class="muted">Lege eine Klasse an: Name und Anzahl der Kinder genügen.</p><button class="btn primary full" data-act="class-new">${icon('plus')} Neue Klasse</button>`}
           <button class="btn ghost full" data-act="print">${icon('print', 16)} Karten drucken</button>
           <button class="btn ghost full" data-act="print-sheet" style="margin-top:8px">${icon('print', 16)} Zuordnungsblatt drucken</button>
         </div>
         <div class="card">
           <div class="card-head small"><h3>${icon('sliders', 16)} Differenzierung</h3><div class="tools"><button class="btn ghost sm" data-act="diff">Einstellen</button></div></div>
-          <p class="muted small-text">${esc(diffSummary())}</p>
+          <p class="muted small-text">${t?.diff ? `<b>„${esc(t.title)}“:</b> ${esc(diffSummary(t.diff))} <small>(eigene Einstellung des Fragensatzes, unter „Bearbeiten“)</small><br>Allgemein: ` : ''}${esc(diffSummary())}</p>
         </div>
         ${helpCard('quiz', `${icon('help', 16)} So geht’s`, `          <ol class="help-list steps small-text">
             <li>Einen Kartensatz drucken (am besten auf festem Papier) – er passt für alle Klassen. Jede Karte trägt Nummer und Tier. Mit dem Zuordnungsblatt notieren die Kinder einmal, welches Tier sie haben; das Blatt bleibt bei dir.</li>
@@ -326,7 +379,7 @@ function questionList(t) {
   return `<ol class="q-list">${t.questions.map((x, i) => `<li>
     ${x.img ? images.imgTag(x.img, 'q-thumb') : ''}<div class="q-main"><b>${esc(x.text) || (x.img ? '<span class="muted">(Bildfrage)</span>' : '<span class="muted">(Frage ohne Text)</span>')}</b>
       <span class="q-opts">${x.options.map((o, k) => `<span class="l${k} ${x.correct === k ? 'ok' : ''}"><i>${LETTERS[k]}</i>${x.optImgs?.[k] ? ' ' + images.imgTag(x.optImgs[k], 'opt-thumb') : ''}${o ? ' ' + esc(o) : ''}</span>`).join('')}</span>
-      ${x.bonus || x.tag || x.hint || x.g ? `<span class="q-marks">${x.bonus ? `<span title="Sternchenfrage: zählt nur, wenn sie richtig ist">${icon('star', 12)} Sternchen</span>` : ''}${x.tag ? `<span title="Thema">${esc(x.tag)}</span>` : ''}${x.hint ? `<span title="${esc(x.hint)}">${icon('bulb', 12)} Tipp</span>` : ''}${x.g ? `<span title="G-Fassung: ${esc(x.g.options.map((o, k) => LETTERS[k] + ' ' + o).join(' · '))}">G-Fassung${diff().levels ? '' : ' (aus)'}</span>` : ''}</span>` : ''}</div>
+      ${x.part || x.bonus || x.tag || x.hint || x.g ? `<span class="q-marks">${x.part ? `<span title="Abschnitt der Stunde">Abschnitt ${x.part}</span>` : ''}${x.bonus ? `<span title="Sternchenfrage: zählt nur, wenn sie richtig ist">${icon('star', 12)} Sternchen</span>` : ''}${x.tag ? `<span title="Thema">${esc(x.tag)}</span>` : ''}${x.hint ? `<span title="${esc(x.hint)}">${icon('bulb', 12)} Tipp</span>` : ''}${x.g ? `<span title="G-Fassung: ${esc(x.g.options.map((o, k) => LETTERS[k] + ' ' + o).join(' · '))}">G-Fassung${diffFor(t).levels ? '' : ' (aus)'}</span>` : ''}</span>` : ''}</div>
     <div class="q-tools">
       <button class="icon-btn xs" data-act="q-up" data-i="${i}" ${i ? '' : 'disabled'} title="Nach oben" aria-label="Nach oben">${icon('back', 14)}</button>
       <button class="icon-btn xs" data-act="q-edit" data-i="${i}" title="Bearbeiten" aria-label="Bearbeiten">${icon('edit', 14)}</button>
@@ -346,6 +399,11 @@ function stats(sess) {
 // ======================================================================
 // Beamer-Ansicht eines laufenden Quiz
 // ======================================================================
+// Untertitel des Startbildschirms: Fragen (im Abschnitt), Tiere, bei späteren Abschnitten der Hinweis auf die Punkte
+function lobbySub(s, pres) {
+  const n = partQs(s).length;
+  return `${s.part ? partNote(s) + ' · ' : ''}${n === 1 ? '1 Frage' : n + ' Fragen'} · ${pres.length === 1 ? '1 Tier' : pres.length + ' Tiere'} am Start${s.part && from(s) ? ' · eure Punkte laufen weiter' : ''}`;
+}
 function drawRun(s) {
   const q = s.questions[s.index];
   const byStudent = q.answers, pres = present(s), answered = pres.filter(x => byStudent[x.id] !== undefined).length;
@@ -371,20 +429,20 @@ function drawRun(s) {
   const phone = account.loggedIn() ? (Date.now() - live.phoneAt < 8000 ? `${icon('check', 14)} Handy verbunden` : `${icon('camera', 14)} Handy: auf dem Handy mit demselben Konto anmelden → Quiz → „Karten scannen“`) : `${icon('camera', 14)} Ohne Konto: auf diesem Gerät scannen oder das Quiz auf dem Handy starten`;
 
   // Startbildschirm, bis „Los geht's“ gedrückt oder die erste Antwort erfasst ist
-  if (!begun.has(s.id) && (s.index > 0 || s.reveal || s.questions.some(x => Object.keys(x.answers).length))) begun.add(s.id);
-  if (!begun.has(s.id)) {
+  if (!begun.has(bkey(s)) && (s.index > from(s) || s.reveal || partQs(s).some(x => Object.keys(x.answers).length))) begun.add(bkey(s));
+  if (!begun.has(bkey(s))) {
     sound.quizMusic(false);
     const a = animT('lobby|' + s.id);
     root.innerHTML = `
   <section class="page quiz quiz-run">
     <div class="run-head">
-      <div><p class="eyebrow">Kartenquiz · ${esc(s.className)}</p><h1>Gleich geht's los<span class="dot">.</span></h1></div>
+      <div><p class="eyebrow">Kartenquiz · ${esc(s.className)}${s.part ? ' · ' + partNote(s) : ''}</p><h1>Gleich geht's los<span class="dot">.</span></h1></div>
       <div class="tools">${snd}${fs}<button class="btn ghost sm" data-act="end">${icon('x', 16)} Beenden</button></div>
     </div>
     <div class="qs qs-lobby" style="--ti:${a.t}">
       <p class="ql-kicker">Kartenquiz</p>
       <h2 class="ql-title">${esc(s.title)}</h2>
-      <p class="ql-sub">${s.questions.length === 1 ? '1 Frage' : s.questions.length + ' Fragen'} · ${pres.length === 1 ? '1 Tier' : pres.length + ' Tiere'} am Start</p>
+      <p class="ql-sub">${lobbySub(s, pres)}</p>
       <div class="ql-animals">${pres.slice().sort((x, y) => x.card - y.card).map((x, k) => `<button type="button" class="ql-a" data-act="ql-out" data-id="${esc(x.id)}" style="--d:${(k * 0.06).toFixed(2)}s" title="${esc(x.name)} (Karte ${x.card}) – antippen, wenn das Kind heute fehlt" aria-label="${esc(x.name)} fehlt heute">${sym(x.card, '1em')}</button>`).join('')}<button type="button" class="ql-a ql-add" data-act="ql-add" style="--d:${(pres.length * 0.06).toFixed(2)}s" title="Kind hinzufügen" aria-label="Kind hinzufügen">${icon('plus', 26)}</button></div>
       <p class="ql-ready">Karten bereithalten!</p>
       <button class="btn primary big ql-go" data-act="begin">${icon('play', 20)} Los geht's</button>
@@ -428,8 +486,8 @@ function drawRun(s) {
   root.innerHTML = `
   <section class="page quiz quiz-run">
     <div class="run-head">
-      <div><p class="eyebrow">Kartenquiz · ${esc(s.className)} · ${esc(s.title)}</p><h1>Frage ${s.index + 1}<span class="muted"> / ${s.questions.length}</span></h1>
-        ${s.questions.length > 1 ? `<div class="run-dots" aria-hidden="true">${s.questions.map((_, k) => `<i class="${k < s.index ? 'past' : k === s.index ? 'now' : ''}"></i>`).join('')}</div>` : ''}</div>
+      <div><p class="eyebrow">Kartenquiz · ${esc(s.className)} · ${esc(s.title)}${s.part ? ' · ' + partNote(s) : ''}</p><h1>Frage ${s.index - from(s) + 1}<span class="muted"> / ${partQs(s).length}</span></h1>
+        ${partQs(s).length > 1 ? `<div class="run-dots" aria-hidden="true">${partQs(s).map((_, k) => `<i class="${k + from(s) < s.index ? 'past' : k + from(s) === s.index ? 'now' : ''}"></i>`).join('')}</div>` : ''}</div>
       <div class="tools">
         <button class="btn ghost sm" data-act="scan-here">${icon('camera', 16)} Hier scannen</button>
         <button class="btn ghost sm no-present" data-act="add-q" title="Weitere Frage spontan anhängen">${icon('plus', 16)} Frage</button>
@@ -452,11 +510,11 @@ function drawRun(s) {
           ${q.correct === null ? `<label class="run-correct no-present">Richtig: <select class="select sm" data-act="set-correct"><option value="">–</option>${q.options.map((_, i) => `<option value="${i}">${LETTERS[i]}</option>`).join('')}</select></label>` : ''}
           ${d.speak && (q.text || q.options.some(Boolean)) ? `<button class="btn ghost" data-act="speak" title="Frage und Antworten vorlesen">${icon('volume', 16)} Vorlesen</button>` : ''}
           ${q.hint && !s.reveal ? `<button class="btn ghost" data-act="hint">${icon('bulb', 16)} ${hintFor === q.id ? 'Tipp ausblenden' : 'Tipp'}</button>` : ''}
-          <button class="btn ghost" data-act="prev" ${s.index ? '' : 'disabled'}>${icon('back', 16)} Zurück</button>
+          <button class="btn ghost" data-act="prev" ${s.index > from(s) ? '' : 'disabled'}>${icon('back', 16)} Zurück</button>
           ${canSecond ? `<button class="btn ${full ? 'primary' : 'ghost'}" data-act="second" ${answered ? '' : 'disabled'} title="Zeigt die Verteilung ohne Lösung; die Kinder beraten sich und zeigen ihre Karten noch einmal">${icon('repeat', 16)} Zweite Chance</button>` : ''}
           <button class="btn ${s.reveal || (canSecond && full) ? 'ghost' : 'primary'}" data-act="reveal">${icon('chart', 16)} ${s.reveal ? 'Verbergen' : 'Auflösen'}</button>
           ${s.reveal && d.podium ? `<button class="btn ghost" data-act="board">${icon('trophy', 16)} ${board ? 'Antworten' : 'Zwischenstand'}</button>` : ''}
-          ${s.index < s.questions.length - 1 ? `<button class="btn ${s.reveal ? 'primary' : 'ghost'}" data-act="next">Weiter ${icon('forward', 16)}</button>` : `<button class="btn ${s.reveal ? 'primary' : 'ghost'}" data-act="end">${icon('check', 16)} Fertig</button>`}
+          ${s.index < s.questions.length - 1 ? `<button class="btn ${s.reveal ? 'primary' : 'ghost'}" data-act="next">Weiter ${icon('forward', 16)}</button>` : `<button class="btn ${s.reveal ? 'primary' : 'ghost'}" data-act="end">${icon('check', 16)} ${s.part && nextPart(s) ? `Abschnitt ${s.part} fertig` : 'Fertig'}</button>`}
         </div>
       </div>
     </div>
@@ -502,6 +560,7 @@ function onChange(e) {
   const t = e.target;
   if (t.id === 'quiz-class') store.update(s => { s.quiz.activeClassId = t.value; const g = groups.groupOfQuiz(s.quiz.classes.find(x => x.id === t.value), s); if (g) s.active = g.id; });   // verknüpfte Lerngruppe mitwählen
   else if (t.id === 'quiz-set') store.update(s => { s.quiz.activeSetId = t.value; });
+  else if (t.id === 'quiz-part') { partSel = { set: qset()?.id || '', part: Number(t.value) }; draw(); }
   else if (t.dataset.act === 'names') { showNames = t.checked; draw(); }
   else if (t.dataset.act === 'auto') store.update(s => { s.quiz.autoReveal = t.checked; });
   else if (t.dataset.act === 'set-correct' && t.value !== '') updateRun(s => { s.questions[s.index].correct = Number(t.value); });
@@ -532,7 +591,12 @@ function onClick(e) {
     case 'set-assign': { const t = qset(), c = cls(); if (t && c) store.update(s => { const x = s.quiz.sets.find(y => y.id === t.id); if (x) x.classId = c.id; }); return; }
     case 'q-up': return store.update(s => { const id = qset()?.id, t = s.quiz.sets.find(x => x.id === id); [t.questions[i - 1], t.questions[i]] = [t.questions[i], t.questions[i - 1]]; });
     case 'q-del': return (async () => { if (await confirmDialog('Frage löschen', `„${qset().questions[i].text || 'Frage ' + (i + 1)}“ löschen?`)) { const id = qset().id; store.update(s => { s.quiz.sets.find(x => x.id === id).questions.splice(i, 1); }); } })();
-    case 'start': return start(false);
+    case 'start': return start(false, partOf(qset()));
+    case 'part-resume': return resumePaused(b.dataset.id);
+    case 'part-finish': return finishPaused(b.dataset.id);
+    case 'part-close': partDoneId = null; if (document.body.classList.contains('presenting')) toggleFullscreen(); return draw();
+    case 'g-suggest': return gSuggestDialog(cls());
+    case 'repeat': return repeatDialog();
     case 'start-quick': return start(true);
     case 'result': return resultDialog(b.dataset.id);
     case 'end-other': return store.update(s => { const x = s.quiz.sessions.find(y => y.id === b.dataset.id); if (x) x.done = true; });
@@ -551,7 +615,7 @@ function onClick(e) {
     // Startbildschirm (seit 2.44.2): Tier antippen = Kind fehlt heute (fliegt raus), „+“ = Kind wieder bzw. neu dabei
     case 'ql-out': { const id = b.dataset.id; b.classList.add('ql-fly'); b.disabled = true; setTimeout(() => setAbsent(id, true), 420); return; }
     case 'ql-add': return lobbyAddDialog();
-    case 'begin': { const s = running(); if (s) begun.add(s.id); sound.quizFx('go'); return draw(); }
+    case 'begin': { const s = running(); if (s) begun.add(bkey(s)); sound.quizFx('go'); return draw(); }
     case 'board': { const s = running(); if (!s) return; const id = s.questions[s.index].id; boardFor = boardFor === id ? '' : id; return draw(); }
     case 'sound': return soundDialog();
     case 'end': return endRun();
@@ -563,10 +627,31 @@ function onClick(e) {
   }
 }
 
-function updateRun(fn) { store.update(st => { const s = st.quiz.sessions.find(x => !x.done && x.device === DEVICE); if (s) fn(s); }); }
-function go(d) { hintFor = ''; window.speechSynthesis?.cancel(); updateRun(s => { const n = Math.max(0, Math.min(s.questions.length - 1, s.index + d)); if (n !== s.index) { s.index = n; s.reveal = false; } }); }
+function updateRun(fn) { store.update(st => { const s = st.quiz.sessions.find(x => !x.done && !x.paused && x.device === DEVICE); if (s) fn(s); }); }
+function go(d) { hintFor = ''; window.speechSynthesis?.cancel(); updateRun(s => { const n = Math.max(from(s), Math.min(s.questions.length - 1, s.index + d)); if (n !== s.index) { s.index = n; s.reveal = false; } }); }
 
-function start(quick) {
+// Antworten neu mischen (seit 2.51.0, Differenzierung „Antworten mischen“): nicht bei Richtig/Falsch, Ja/Nein und
+// Antworten, die sich auf andere beziehen („A und B“, „alle genannten“)
+const FIXED = /^(richtig|falsch|ja|nein|stimmt|stimmt nicht)$/i, REFERS = /\b([A-D] und [A-D]|alle(?: oben)? genannten|keine der|beide)\b/i;
+function mixed(o) {
+  if (!o || o.options.length < 3 && o.options.every(x => FIXED.test(x.trim())) || o.options.some(x => REFERS.test(x))) return o;
+  const order = o.options.map((_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  const out = { ...o, options: order.map(i => o.options[i]) };
+  if (o.optImgs) out.optImgs = order.map(i => o.optImgs[i]);
+  if (o.correct !== null && o.correct !== undefined) out.correct = order.indexOf(o.correct);
+  return out;
+}
+const prep = (x, d) => { let q = { ...structuredClone(x), id: uid(), answers: {} }; if (d.shuffle) { q = mixed(q); if (q.g) q.g = mixed(q.g); } return q; };
+// Pausierte Durchgänge von früheren Tagen werden beendet (mit Antworten) bzw. verworfen (ohne)
+function closeStale() {
+  const today = todayISO(), old = Q().sessions.filter(x => x.paused && !x.done && x.date !== today);
+  if (old.length) store.update(s => { s.quiz.sessions = s.quiz.sessions.filter(x => { if (!(x.paused && !x.done && x.date !== today)) return true; if (!x.questions.some(q => Object.keys(q.answers).length)) return false; x.done = true; delete x.paused; return true; }); });
+}
+
+// part (seit 2.51.0): nur die Fragen dieses Abschnitts; gibt es heute einen pausierten Durchgang des Satzes mit einem
+// früheren Abschnitt, geht es dort weiter (Punkte laufen weiter)
+function start(quick, part = 0) {
   const c = cls(), t = qset(); if (!c) return;
   if (!c.students.length) return toast('Die Klasse hat noch keine Schüler.', { kind: 'warn' });
   if (!quick) {
@@ -575,35 +660,82 @@ function start(quick) {
     if (!t.classId) return toast(`„${t.title}“ hat noch keine Klasse. Bitte zuerst zuordnen.`, { kind: 'warn', action: `„${c.name}“ zuordnen`, onAction: () => store.update(s => { const x = s.quiz.sets.find(y => y.id === t.id); if (x) x.classId = c.id; }) });
     if (t.classId !== ALL && t.classId !== c.id) return toast(`„${t.title}“ gehört zu einer anderen Klasse.`, { kind: 'warn' });
   }
-  const old = Q().sessions.find(x => !x.done && x.device === DEVICE);
-  const questions = quick ? [{ id: uid(), text: '', options: ['', '', '', ''], correct: null }] : t.questions.filter(x => x.options.length >= 2);
-  store.update(s => {
-    if (old) s.quiz.sessions.find(x => x.id === old.id).done = true;
-    s.quiz.sessions.push({ id: uid(), device: DEVICE, classId: c.id, className: c.name, setId: quick ? '' : t.id, title: quick ? 'Schnellstart' : t.title, date: todayISO(), at: Date.now(), index: 0, reveal: false, done: false, absent: c.students.filter(x => absentFor(c.id).has(x.id)).map(x => x.id),
-      diff: diff(), g: diff().levels ? c.students.filter(x => c.g?.includes(x.card)).map(x => x.id) : [],
-      students: c.students.map(x => ({ id: x.id, name: x.name, card: x.card })), questions: questions.map(x => ({ ...structuredClone(x), id: uid(), answers: {} })) });
-  });
+  closeStale();
+  if (quick) part = 0;
+  const d = quick ? diff() : diffFor(t), parts = quick ? [] : partsOf(t);
+  if (part && !parts.includes(part)) { toast(`„${t.title}“ hat keinen Abschnitt ${part} – das ganze Quiz startet.`, { kind: 'warn' }); part = 0; }
+  const old = Q().sessions.find(x => !x.done && !x.paused && x.device === DEVICE);
+  const questions = quick ? [{ id: uid(), text: '', options: ['', '', '', ''], correct: null }] : t.questions.filter(x => x.options.length >= 2 && (!part || x.part === part));
+  const pz = part ? pausedFor(t.id) : null, last = parts[parts.length - 1] || 0;
+  if (pz && pz.classId === c.id && (pz.part || 0) < part) {
+    store.update(s => {
+      if (old) s.quiz.sessions.find(x => x.id === old.id).done = true;
+      const x = s.quiz.sessions.find(y => y.id === pz.id); if (!x) return;
+      delete x.paused; x.device = DEVICE; x.part = part; x.last = last; x.from = x.questions.length; x.index = x.questions.length; x.reveal = false;
+      x.questions.push(...questions.map(q => prep(q, sdiff(x))));
+    });
+  } else {
+    // Ein älterer pausierter Durchgang desselben Satzes (z. B. Abschnitt 1 noch einmal) wird mit seinen Antworten beendet
+    store.update(s => {
+      if (old) s.quiz.sessions.find(x => x.id === old.id).done = true;
+      if (pz) { const x = s.quiz.sessions.find(y => y.id === pz.id); if (x) { delete x.paused; x.done = true; } }
+      s.quiz.sessions.push({ id: uid(), device: DEVICE, classId: c.id, className: c.name, setId: quick ? '' : t.id, title: quick ? 'Schnellstart' : t.title, date: todayISO(), at: Date.now(), index: 0, reveal: false, done: false, absent: c.students.filter(x => absentFor(c.id).has(x.id)).map(x => x.id),
+        diff: d, g: d.levels ? c.students.filter(x => c.g?.includes(x.card)).map(x => x.id) : [],
+        ...(part ? { part, from: 0, last } : {}),
+        students: c.students.map(x => ({ id: x.id, name: x.name, card: x.card })), questions: questions.map(x => prep(x, d)) });
+    });
+  }
   live.applied.clear(); live.lastCmd = null; live.lastControl = '';
   scrollTo(0, 0);
 }
 
 async function endRun({ keepView = false } = {}) {
   const s = running(); if (!s) return;
-  const st = stats(s);
-  if (!(await new Promise(res => { let ok = false; const d = dialog({ title: 'Quiz beenden', submit: 'Beenden', body: `<p>${st.answered ? `Die Ergebnisse (${st.answered} Antworten) werden unter „Ergebnisse“ gespeichert.` : 'Es wurden noch keine Antworten erfasst. Das Quiz wird ohne Ergebnis beendet.'}</p>`, onSubmit: () => { ok = true; res(true); } }); d.el.addEventListener('close', () => { if (!ok) res(false); }); }))) return;
+  const st = stats(s), nx = s.part ? nextPart(s) : 0;
+  // Abschnitte (seit 2.51.0): Kommt noch ein Abschnitt, wird nur pausiert – auf Wunsch gleich ganz beenden
+  let whole = !nx;
+  if (!(await new Promise(res => { let ok = false; const d = dialog({ title: nx ? `Abschnitt ${s.part} beenden` : 'Quiz beenden', submit: nx ? 'Pausieren' : 'Beenden',
+    body: nx ? `<p>Das Quiz pausiert bis <b>Abschnitt ${nx}</b>. Die Punkte bleiben stehen; Podium und Ergebnis kommen nach dem letzten Abschnitt.</p><label class="check"><input type="checkbox" name="whole"> Quiz jetzt ganz beenden und auswerten</label>`
+      : `<p>${st.answered ? `Die Ergebnisse (${st.answered} Antworten) werden unter „Ergebnisse“ gespeichert.` : 'Es wurden noch keine Antworten erfasst. Das Quiz wird ohne Ergebnis beendet.'}</p>`,
+    onSubmit: fd => { ok = true; if (fd?.get?.('whole') === 'on') whole = true; res(true); } }); d.el.addEventListener('close', () => { if (!ok) res(false); }); }))) return;
   scanner?.close();
+  stopScanPoll();
+  account.liveClear().catch(() => {});
+  live.lastControl = '';
+  if (!whole) {
+    hintFor = '';
+    if (!keepView) partDoneId = s.id;
+    store.update(x => { const ses = x.quiz.sessions.find(y => y.id === s.id); if (ses) { ses.paused = true; ses.reveal = false; } });
+    toast(`Abschnitt ${s.part} geschafft – weiter mit Abschnitt ${nx}.`);
+    if (!keepView) scrollTo(0, 0);
+    return;
+  }
   const showPodium = st.answered && (sdiff(s).podium ? ranking(s).places.length : st.pct !== null);
   if (showPodium && !keepView) podiumId = s.id;
   else if (!keepView && document.body.classList.contains('presenting')) toggleFullscreen();
   store.update(x => {
     const ses = x.quiz.sessions.find(y => y.id === s.id); if (!ses) return;
-    if (!st.answered) x.quiz.sessions.splice(x.quiz.sessions.indexOf(ses), 1); else { ses.done = true; ses.reveal = false; }
+    if (!st.answered) x.quiz.sessions.splice(x.quiz.sessions.indexOf(ses), 1); else { ses.done = true; ses.reveal = false; delete ses.paused; }
   });
-  stopScanPoll();
-  account.liveClear().catch(() => {});
-  live.lastControl = '';
   toast(st.answered ? 'Quiz beendet – Ergebnis gespeichert.' : 'Quiz beendet.');
   if (!keepView) scrollTo(0, 0);
+}
+// Pausierten Durchgang ohne weitere Abschnitte auswerten (Podium wie nach dem letzten Abschnitt)
+function finishPaused(id, { keepView = false } = {}) {
+  const s = Q().sessions.find(x => x.id === id && x.paused && !x.done); if (!s) return;
+  const st = stats(s);
+  if (st.answered && !keepView && (sdiff(s).podium ? ranking(s).places.length : st.pct !== null)) podiumId = s.id;
+  partDoneId = null;
+  store.update(x => { const ses = x.quiz.sessions.find(y => y.id === id); if (!ses) return; if (!st.answered) x.quiz.sessions.splice(x.quiz.sessions.indexOf(ses), 1); else { delete ses.paused; ses.done = true; } });
+}
+// Nächsten Abschnitt eines pausierten Durchgangs starten (Klasse und Fragensatz werden mitgewählt)
+function resumePaused(id) {
+  const s = Q().sessions.find(x => x.id === id && x.paused && !x.done), nx = s && nextPart(s); if (!s) return false;
+  if (!nx) { finishPaused(id); return false; }
+  store.update(x => { if (x.quiz.classes.some(c => c.id === s.classId)) x.quiz.activeClassId = s.classId; x.quiz.activeSetId = s.setId; });
+  partDoneId = null;
+  start(false, nx);
+  return true;
 }
 
 function setAbsent(studentId, on) {
@@ -923,6 +1055,11 @@ function setDialog(t) {
       ${cur ? '' : '<option value="" selected>Bitte wählen …</option>'}
       ${q.classes.map(x => `<option value="${esc(x.id)}" ${x.id === cur ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}
       <option value="${ALL}" ${cur === ALL ? 'selected' : ''}>Alle Klassen (bewusst freigeben)</option></select></label>
+    <details class="q-diff" ${t?.diff ? 'open' : ''}><summary>Differenzierung dieses Fragensatzes</summary>
+      <label class="check"><input type="radio" name="own" value="" ${t?.diff ? '' : 'checked'}> Allgemeine Einstellung verwenden <small class="muted">(${esc(diffSummary())})</small></label>
+      <label class="check"><input type="radio" name="own" value="1" ${t?.diff ? 'checked' : ''}> Eigene Einstellung – gilt bei jedem Start dieses Fragensatzes, auch aus einer Stunde:</label>
+      <div class="own-diff">${diffFields(t?.diff ? { ...DIFF0, ...t.diff } : diff())}</div>
+    </details>
     ${t ? `<div class="tools"><button type="button" class="btn ghost sm" data-m="copy" title="Legt eine Kopie für die oben gewählte Klasse an">Kopie für gewählte Klasse</button><button type="button" class="btn ghost sm" data-m="export">${icon('download', 15)} Exportieren</button><button type="button" class="btn ghost sm danger-text" data-m="del">${icon('trash', 15)} Löschen</button></div>` : ''}`,
     onOpen: (el, close) => {
       el.querySelector('[data-m=copy]')?.addEventListener('click', () => {
@@ -939,10 +1076,11 @@ function setDialog(t) {
       const classId = String(fd.get('classId') || '');
       if (!classId) throw new Error(q.classes.length ? 'Bitte eine Klasse wählen (oder bewusst „Alle Klassen“).' : 'Bitte zuerst eine Klasse anlegen (oder bewusst „Alle Klassen“ wählen).');
       if (t) {
-        store.update(s => { const x = s.quiz.sets.find(y => y.id === t.id); x.title = title; x.classId = classId; });
+        const own = fd.get('own') === '1' ? readDiff(fd) : null;
+        store.update(s => { const x = s.quiz.sets.find(y => y.id === t.id); x.title = title; x.classId = classId; if (own) x.diff = own; else delete x.diff; });
         if (c && !fits({ classId }, c.id)) toast(`„${title}“ gehört jetzt zu „${className(classId)}“ und erscheint nur noch dort.`);
       } else {
-        const n = { id: uid(), title, classId, questions: [] }; store.update(s => { s.quiz.sets.push(n); if (fits(n, s.quiz.activeClassId)) s.quiz.activeSetId = n.id; });
+        const n = { id: uid(), title, classId, questions: [], ...(fd.get('own') === '1' ? { diff: readDiff(fd) } : {}) }; store.update(s => { s.quiz.sets.push(n); if (fits(n, s.quiz.activeClassId)) s.quiz.activeSetId = n.id; });
         if (c && !fits(n, c.id)) toast(`Fragensatz für „${className(classId)}“ angelegt – wechsle die Klasse, um Fragen einzugeben.`);
         else setTimeout(() => questionDialog(qset()), 50);
       }
@@ -952,8 +1090,8 @@ function setDialog(t) {
 // ---------- Fragensätze als Datei: nur Texte (Bilder liegen auf dem Gerät und werden nicht mitgegeben)
 const SETS_KIND = 'quiz-sets';
 function exportSets(sets) {
-  return JSON.stringify({ app: 'KlassenKompass', kind: SETS_KIND, v: 1, sets: sets.map(t => ({ title: t.title,
-    questions: t.questions.map(x => ({ text: x.text, options: x.options, correct: x.correct === null ? null : LETTERS[x.correct], ...(x.bonus ? { bonus: true } : {}), ...(x.tag ? { tag: x.tag } : {}), ...(x.hint ? { hint: x.hint } : {}),
+  return JSON.stringify({ app: 'KlassenKompass', kind: SETS_KIND, v: 1, sets: sets.map(t => ({ title: t.title, ...(t.diff ? { diff: t.diff } : {}),
+    questions: t.questions.map(x => ({ text: x.text, options: x.options, correct: x.correct === null ? null : LETTERS[x.correct], ...(x.part ? { part: x.part } : {}), ...(x.bonus ? { bonus: true } : {}), ...(x.tag ? { tag: x.tag } : {}), ...(x.hint ? { hint: x.hint } : {}),
       ...(x.g ? { g: { ...(x.g.text ? { text: x.g.text } : {}), options: x.g.options, correct: x.g.correct === null ? null : LETTERS[x.g.correct] } } : {}) })) })) }, null, 2);
 }
 // Fragensätze lesen: js/importformat.js (parseSets bleibt hier erreichbar). Importiert wird im gemeinsamen Dialog (js/importer.js).
@@ -1002,7 +1140,8 @@ function questionDialog(t, index = -1) {
   dialog({ title: old ? `Frage ${index + 1} bearbeiten` : 'Neue Frage', submit: old ? 'Speichern' : 'Hinzufügen', wide: true, body: `
     <label class="field">Frage<textarea name="text" class="input" rows="3" maxlength="400" placeholder="Was möchtest du fragen?">${esc(old?.text || '')}</textarea></label>
     <div class="q-img-row"><span class="muted small-text">Bild zur Frage (optional) – auch mit Strg+V einfügen</span><div data-qslot>${slot('q', qImg)}</div></div>
-    <label class="field">Antwortart<select name="type" class="select">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}" ${k === type ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label>
+    <div class="two"><label class="field">Antwortart<select name="type" class="select">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}" ${k === type ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label>
+    <label class="field">Abschnitt der Stunde <small class="muted">(optional)</small><select name="part" class="select"><option value="0">– ohne –</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<option value="${n}" ${(old ? old.part : t.questions[t.questions.length - 1]?.part) === n ? 'selected' : ''}>Abschnitt ${n}</option>`).join('')}</select></label></div>
     <p class="eyebrow">Antworten · Kreis = richtige Antwort · Bild statt oder zusätzlich zum Text möglich</p>
     <div data-opts>${optHtml()}</div>
     <details class="q-diff" ${old?.bonus || old?.tag || old?.hint || old?.g ? 'open' : ''}><summary>Differenzierung (optional)</summary>
@@ -1050,6 +1189,7 @@ function questionDialog(t, index = -1) {
       if (oi.some(Boolean)) q.optImgs = oi;
       if (!q.text && !q.img && options.every(o => !o) && !oi.some(Boolean)) throw new Error('Bitte eine Frage, ein Bild oder Antworten eintragen.');
       if (fd.get('bonus') === 'on') q.bonus = true;
+      const part = Math.round(Number(fd.get('part')) || 0); if (part >= 1 && part <= 9) q.part = part;
       const tag = String(fd.get('tag') || '').trim().slice(0, 40), hint = String(fd.get('hint') || '').trim().slice(0, 160);
       if (tag) q.tag = tag; if (hint) q.hint = hint;
       // G-Fassung: Antworten lückenlos von A an
@@ -1180,21 +1320,113 @@ function csv(s) {
 // ======================================================================
 // Differenzierung einstellen (gilt für alle Klassen; jedes Quiz merkt sich die Einstellung, mit der es gestartet wurde)
 // ======================================================================
-function diffSummary() {
-  const d = diff(), on = [d.second && 'Zweite Chance', d.levels && 'G- und M-Fassung', d.goal > 0 && `Klassenziel ${d.goal} %`, !d.podium && 'ohne Podium', d.speak && 'Vorlesen'].filter(Boolean);
+function diffSummary(dv = diff()) {
+  const d = { ...DIFF0, ...dv }, on = [d.second && 'Zweite Chance', d.levels && 'G- und M-Fassung', d.shuffle && 'Antworten mischen', d.goal > 0 && `Klassenziel ${d.goal} %`, !d.podium && 'ohne Podium', d.speak && 'Vorlesen'].filter(Boolean);
   return on.length ? on.join(' · ') : 'Alles aus – das Quiz läuft wie gewohnt.';
 }
-function diffDialog() {
-  const d = diff();
-  dialog({ title: 'Differenzierung im Quiz', submit: 'Speichern', body: `
-    <p class="muted small-text">Alles ist freiwillig und einzeln schaltbar. Ausgeschaltet läuft das Quiz wie bisher.</p>
+// Schalter der Differenzierung – allgemein (diffDialog) und je Fragensatz (setDialog, seit 2.51.0)
+const diffFields = d => `
     <label class="check"><input type="checkbox" name="second" ${d.second ? 'checked' : ''}> <span><b>Zweite Chance</b> – nach dem ersten Scannen zeigt „Zweite Chance“ nur die Verteilung, die Kinder beraten sich mit dem Nachbarn und zeigen ihre Karten noch einmal. Gewertet wird die zweite Antwort.</span></label>
-    <label class="check"><input type="checkbox" name="levels" ${d.levels ? 'checked' : ''}> <span><b>G- und M-Fassung</b> – Fragen mit G-Fassung stehen in zwei Fassungen nebeneinander. Bei „Klasse &amp; Karten“ legst du fest, welches Tier G bearbeitet; alle anderen bearbeiten M.</span></label>
+    <label class="check"><input type="checkbox" name="levels" ${d.levels ? 'checked' : ''}> <span><b>G- und M-Fassung</b> – Fragen mit G-Fassung stehen in zwei Fassungen nebeneinander. Bei „Klasse &amp; Karten“ legst du fest, welches Tier G bearbeitet (auch per Vorschlag aus den letzten Quiz); alle anderen bearbeiten M.</span></label>
+    <label class="check"><input type="checkbox" name="shuffle" ${d.shuffle ? 'checked' : ''}> <span><b>Antworten mischen</b> – bei jedem Start stehen die Antworten in neuer Reihenfolge. Gut für Wiederholungen: Niemand merkt sich nur „B“. Richtig/Falsch und Antworten wie „A und B“ bleiben, wie sie sind.</span></label>
     <label class="check"><input type="checkbox" name="podium" ${d.podium ? 'checked' : ''}> <span><b>Podium und Zwischenstand mit den Besten</b> – ausgeschaltet erscheint am Ende nur das gemeinsame Ergebnis der Klasse, ohne Tiernamen.</span></label>
     <label class="field">Klassenziel in Prozent <small class="muted">(0 = kein Ziel)</small><input class="input" type="number" name="goal" min="0" max="100" step="5" value="${d.goal}"></label>
-    <label class="check"><input type="checkbox" name="speak" ${d.speak ? 'checked' : ''}> <span><b>Vorlesen</b> – ein Knopf im Quiz liest Frage und Antworten vor (Stimme des Geräts).</span></label>
+    <label class="check"><input type="checkbox" name="speak" ${d.speak ? 'checked' : ''}> <span><b>Vorlesen</b> – ein Knopf im Quiz liest Frage und Antworten vor (Stimme des Geräts).</span></label>`;
+const readDiff = fd => ({ second: fd.get('second') === 'on', levels: fd.get('levels') === 'on', shuffle: fd.get('shuffle') === 'on', podium: fd.get('podium') === 'on', goal: Math.max(0, Math.min(100, Math.round(Number(fd.get('goal')) || 0))), speak: fd.get('speak') === 'on' });
+function diffDialog() {
+  dialog({ title: 'Differenzierung im Quiz', submit: 'Speichern', body: `
+    <p class="muted small-text">Alles ist freiwillig und einzeln schaltbar. Ausgeschaltet läuft das Quiz wie bisher. Ein Fragensatz kann eine eigene Einstellung haben (Fragensatz → Bearbeiten); dann gilt beim Start seine.</p>
+    ${diffFields(diff())}
     <p class="muted small-text">Je Frage, im Fenster der Frage unter „Differenzierung“: <b>Sternchenfrage</b> (zählt nur, wenn sie richtig ist), <b>Thema</b> (die Auswertung zeigt je Thema, wer noch Hilfe braucht), <b>Tipp</b> und die <b>G-Fassung</b>. Welches Tier G bearbeitet, steht nur in der App; wer das Tier ist, weiterhin nur auf deinem Zuordnungsblatt.</p>`,
-    onSubmit: fd => store.update(s => { s.quiz.diff = { second: fd.get('second') === 'on', levels: fd.get('levels') === 'on', podium: fd.get('podium') === 'on', goal: Math.max(0, Math.min(100, Math.round(Number(fd.get('goal')) || 0))), speak: fd.get('speak') === 'on' }; }) });
+    onSubmit: fd => store.update(s => { s.quiz.diff = readDiff(fd); }) });
+}
+
+// ======================================================================
+// G- und M-Einteilung vorschlagen (seit 2.51.0): Anteil richtig je Tier in den letzten fünf Quiz der Klasse.
+// Vorgeschlagen für G: mindestens zwei gewertete Antworten und weniger als die Hälfte richtig. Die Lehrkraft bestätigt.
+// ======================================================================
+function gSuggestDialog(c) {
+  if (!c) return;
+  const ses = rankSessions(c).slice().sort((a, b) => sessTime(b) - sessTime(a)).filter(x => gradedOf(x).length).slice(0, 5);
+  if (!ses.length) return toast('Noch keine Ergebnisse dieser Klasse – nach ein, zwei Quiz gibt es hier einen Vorschlag.', { kind: 'warn' });
+  const rows = c.students.slice().sort((a, b) => a.card - b.card).map(stu => {
+    let right = 0, asked = 0;
+    for (const x of ses) { const me = x.students.find(y => y.card === stu.card); if (!me) continue; const t = tally(x, me.id, gradedOf(x).filter(q => q.answers[me.id] !== undefined)); right += t.right; asked += t.asked; }
+    return { stu, right, asked, pct: asked ? Math.round(right / asked * 100) : null };
+  });
+  const draw = lim => rows.map(r => `<label class="check g-row"><input type="checkbox" name="g" value="${r.stu.card}" ${(r.asked >= 2 && r.pct < lim) ? 'checked' : ''}> ${sym(r.stu.card)} <span>${esc(r.stu.name)}</span> <small class="muted">${r.pct === null ? 'noch ohne Antwort' : `${r.pct} % richtig (${r.right}/${r.asked})`}${c.g?.includes(r.stu.card) ? ' · bisher G' : ''}</small></label>`).join('');
+  dialog({ title: 'G- und M-Einteilung', submit: 'Übernehmen', body: `
+    <p class="muted small-text">Grundlage: die letzten ${ses.length === 1 ? 'Quiz' : ses.length + ' Quiz'} von „${esc(c.name)}“. Angehakt = bearbeitet die G-Fassung. Vorgeschlagen sind Tiere unter der Grenze mit mindestens zwei Antworten – prüfe die Auswahl, du kennst die Kinder.</p>
+    <label class="field ph-inline">Grenze <select class="select sm" data-lim>${[30, 40, 50, 60, 70].map(v => `<option value="${v}" ${v === 50 ? 'selected' : ''}>unter ${v} %</option>`).join('')}</select></label>
+    <div class="g-list" data-rows>${draw(50)}</div>`,
+    onOpen: el => { const sel = el.querySelector('[data-lim]'), box = el.querySelector('[data-rows]'); sel.onchange = () => { box.innerHTML = draw(Number(sel.value)); }; },
+    onSubmit: fd => {
+      const g = fd.getAll('g').map(Number).filter(n => n >= 1).sort((a, b) => a - b);
+      store.update(s => { const k = s.quiz.classes.find(x => x.id === c.id); if (k) { if (g.length) k.g = g; else delete k.g; } });
+      toast(g.length ? `${g.length === 1 ? '1 Tier bearbeitet' : g.length + ' Tiere bearbeiten'} jetzt die G-Fassung.` : 'Alle bearbeiten jetzt die M-Fassung.');
+    } });
+}
+
+// ======================================================================
+// Wiederholung zusammenstellen (seit 2.51.0): Fragen aus den Fragensätzen der Klasse, wahlweise nach Thema. Vorrang haben
+// Fragen, die in früheren Quiz der Klasse schlecht liefen bzw. lange nicht dran waren. Ergebnis: ein neuer Fragensatz.
+// Eine Frage erkennt die App an Text und Antworten (auch in Kopien und nach dem Mischen).
+// ======================================================================
+const qKey = q => `${String(q.text || '').trim().toLowerCase()}|${q.options.map(o => String(o).trim().toLowerCase()).sort().join('|')}`;
+function history(classId) {
+  const h = new Map();
+  for (const x of Q().sessions) {
+    if (!x.done || x.classId !== classId) continue;
+    for (const q of x.questions) {
+      const e = Object.entries(q.answers || {}); if (q.correct === null || !e.length) continue;
+      const k = qKey(q), r = h.get(k) || { right: 0, n: 0, last: 0 };
+      r.right += e.filter(([id, v]) => v === keyFor(x, q, id)).length; r.n += e.length; r.last = Math.max(r.last, sessTime(x));
+      h.set(k, r);
+    }
+  }
+  return h;
+}
+function repeatDialog() {
+  const c = cls(); if (!c) return;
+  const sets = Q().sets.filter(t => fits(t, c.id) && t.questions.length);
+  if (!sets.length) return toast('Für diese Klasse gibt es noch keine Fragensätze.', { kind: 'warn' });
+  const h = history(c.id), tags = [...new Set(sets.flatMap(t => t.questions.map(q => q.tag)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
+  const today = new Date(), title0 = `Wiederholung ${c.name} ${String(today.getDate()).padStart(2, '0')}.${String(today.getMonth() + 1).padStart(2, '0')}.`;
+  // Auswahl: Pool filtern, doppelte Fragen nur einmal, nach Vorrang sortieren, am Ende von leicht nach schwer
+  const pick = (fd, n) => {
+    const use = new Set(fd.getAll('set')), want = new Set(fd.getAll('tag')), mode = fd.get('mode') || 'hard', seen = new Set();
+    const pool = sets.filter(t => use.has(t.id)).flatMap(t => t.questions).filter(q => q.options.length >= 2 && q.correct !== null && (!want.size || want.has(q.tag)))
+      .filter(q => { const k = qKey(q); if (seen.has(k)) return false; seen.add(k); return true; })
+      .map(q => { const r = h.get(qKey(q)); return { q, pct: r ? r.right / r.n : null, last: r?.last || 0, rnd: Math.random() }; });
+    const hard = x => (x.pct === null ? 0.6 : x.pct);
+    const order = { hard: (a, b) => hard(a) - hard(b) || a.last - b.last || a.rnd - b.rnd, old: (a, b) => a.last - b.last || hard(a) - hard(b) || a.rnd - b.rnd, random: (a, b) => a.rnd - b.rnd }[mode];
+    const chosen = pool.sort(order).slice(0, n);
+    return { pool: pool.length, chosen: chosen.sort((a, b) => hard(b) - hard(a)) };
+  };
+  dialog({ title: 'Wiederholung zusammenstellen', submit: 'Anlegen', wide: true, body: `
+    <p class="muted small-text">Die App sucht Fragen aus den Fragensätzen von „${esc(c.name)}“ und legt daraus einen neuen Fragensatz an. Was in früheren Quiz der Klasse schlecht lief oder lange nicht dran war, kommt zuerst. Die Fragen stehen am Ende von leicht nach schwer.</p>
+    <div class="two"><label class="field">Titel<input name="title" class="input" maxlength="80" value="${esc(title0)}"></label>
+    <label class="field">Anzahl Fragen <small class="muted">(Einzelstunde 3–4, Doppelstunde 6–8)</small><input name="n" type="number" class="input" min="1" max="20" value="4"></label></div>
+    <p class="eyebrow">Vorrang</p>
+    <div class="ql-pick"><label class="check"><input type="radio" name="mode" value="hard" checked> Schwierige zuerst</label><label class="check"><input type="radio" name="mode" value="old"> Lange nicht gefragt</label><label class="check"><input type="radio" name="mode" value="random"> Zufall</label></div>
+    ${tags.length ? `<p class="eyebrow">Themen <small class="muted">(keins angehakt = alle)</small></p><div class="ql-pick">${tags.map(v => `<label class="check"><input type="checkbox" name="tag" value="${esc(v)}"> ${esc(v)}</label>`).join('')}</div>` : ''}
+    <p class="eyebrow">Aus diesen Fragensätzen</p><div class="ql-pick">${sets.map(t => `<label class="check"><input type="checkbox" name="set" value="${esc(t.id)}" checked> ${esc(t.title)} <small class="muted">(${t.questions.length})</small></label>`).join('')}</div>
+    <label class="check"><input type="checkbox" name="shuffle" checked> Antworten bei jedem Start neu mischen</label>
+    <div class="repeat-prev muted small-text" data-prev></div>`,
+    onOpen: el => {
+      const form = el.querySelector('form') || el, pv = el.querySelector('[data-prev]');
+      const upd = () => { const fd = new FormData(form), n = Math.max(1, Math.min(20, Math.round(Number(fd.get('n')) || 4))), r = pick(fd, n);
+        pv.innerHTML = r.chosen.length ? `<p><b>${r.chosen.length} von ${r.pool} passenden Fragen:</b></p><ol>${r.chosen.map(x => `<li>${esc(x.q.text || '(Bildfrage)')} <small>${x.pct === null ? 'noch nie gefragt' : Math.round(x.pct * 100) + ' % richtig'}${x.q.tag ? ' · ' + esc(x.q.tag) : ''}</small></li>`).join('')}</ol>` : '<p>Keine passende Frage (nur Fragen mit richtiger Antwort).</p>'; };
+      el.addEventListener('input', upd); el.addEventListener('change', upd); upd();
+    },
+    onSubmit: fd => {
+      const n = Math.max(1, Math.min(20, Math.round(Number(fd.get('n')) || 4))), { chosen } = pick(fd, n);
+      if (!chosen.length) throw new Error('Keine passende Frage gefunden – andere Themen oder Fragensätze wählen.');
+      const titles = new Set(Q().sets.map(x => x.title)); let title = String(fd.get('title') || '').trim().slice(0, 80) || title0; const base = title; let k = 2; while (titles.has(title)) title = `${base} (${k++})`.slice(0, 80);
+      const set = { id: uid(), title, classId: c.id, questions: chosen.map(x => { const q = structuredClone(x.q); q.id = uid(); delete q.part; return q; }), ...(fd.get('shuffle') === 'on' ? { diff: { ...diff(), shuffle: true } } : {}) };
+      store.update(s => { s.quiz.sets.push(set); s.quiz.activeSetId = set.id; });
+      toast(`Fragensatz „${title}“ mit ${set.questions.length} ${set.questions.length === 1 ? 'Frage' : 'Fragen'} angelegt.`);
+    } });
 }
 
 // ======================================================================
@@ -1205,8 +1437,28 @@ function diffDialog() {
 // Quiz-Objekt auf dem Bildschirm (seit 2.48.0, seit 2.50.0 im Aussehen der großen Quiz-Ansicht): Startbildschirm mit den
 // Tieren, Fragekarte mit Zähler, Antworten mit Form und Farbe, nach dem Auflösen die Verteilung, unten die Tiere.
 // Keine Fragenliste und keine Lösungen vorab – die stehen nur im Bereich Quiz.
+// Nach dem letzten Abschnitt bzw. am Ende im Objekt (seit 2.51.0): die Platzierung – wie das Podium, nur kompakt
+let wPodium = '';
+function widgetPodium(s) {
+  const d = sdiff(s), { graded, places } = ranking(s), pct = stats(s).pct, show = d.podium && places.length > 0, a = animT('wpod|' + s.id);
+  if (a.first) sound.quizFx(show ? 'podium' : 'reveal');
+  return `<div class="qw qw-big"><div class="qs qs-lobby qw-podium" style="--ti:${a.t}">${show ? confetti(s.id, 0.6) : ''}
+    <p class="ql-kicker">${esc(s.title)}</p><h2 class="ql-title">${show ? 'Unsere Besten' : 'Unser Ergebnis'}</h2>
+    ${show ? `<ol class="qw-pod">${places.map(p => `<li class="p${p.place}" style="--d:${(0.3 + (3 - p.place) * 0.5).toFixed(2)}s"><span class="qp-place">${p.place}</span><span class="qp-names">${p.names.map(x => `<span>${sym(x.card, '1.1em')} ${esc(x.name)}</span>`).join('')}</span><span class="qp-score">${p.score} / ${graded}</span></li>`).join('')}</ol>` : ''}
+    ${pct !== null ? `<p class="ql-sub">${pct} % aller Antworten waren richtig${d.goal > 0 ? ` · Klassenziel ${d.goal} % ${pct >= d.goal ? 'geschafft!' : 'knapp verpasst'}` : ''}</p>` : ''}
+    <div class="qw-ctl"><button type="button" class="btn ghost sm" data-act="qw-pod-close">${icon('check', 14)} Fertig</button></div></div></div>`;
+}
 export function widgetHtml() {
   const s = running();
+  const wp = !s && wPodium && Q().sessions.find(x => x.id === wPodium && x.done);
+  if (wp) return widgetPodium(wp);
+  // Pausiert zwischen zwei Abschnitten (seit 2.51.0): Zwischenstand ohne Namen, Start des nächsten Abschnitts
+  const pz = !s && Q().sessions.find(x => x.paused && !x.done && x.device === DEVICE && x.date === todayISO() && x.setId === Q().activeSetId);
+  if (pz) {
+    const nx = nextPart(pz), a = animT('wpart|' + pz.id + '|' + pz.part);
+    return `<div class="qw qw-big"><div class="qs qs-lobby part-done" style="--ti:${a.t}">${partHtml(pz)}
+      <div class="qw-ctl">${nx ? `<button class="btn primary ql-go" data-act="qw-resume" data-id="${esc(pz.id)}">${icon('play', 18)} Abschnitt ${nx} starten</button>` : ''}<button type="button" class="btn ghost sm no-present" data-act="qw-finish" data-id="${esc(pz.id)}">${icon('trophy', 14)} Jetzt auswerten</button></div></div></div>`;
+  }
   if (!s) {
     const sets = Q().sets.filter(t => t.questions.length), cur = Q().activeSetId;
     return `<div class="qw qw-pick"><p class="qw-kick">${icon('cards', 18)} Kartenquiz</p>
@@ -1215,12 +1467,12 @@ export function widgetHtml() {
       <a class="link small-text no-present" href="#/quiz">Zum Bereich Quiz</a></div>`;
   }
   const pres = present(s);
-  if (!begun.has(s.id) && (s.index > 0 || s.reveal || s.questions.some(x => Object.keys(x.answers).length))) begun.add(s.id);
-  if (!begun.has(s.id)) {
+  if (!begun.has(bkey(s)) && (s.index > from(s) || s.reveal || partQs(s).some(x => Object.keys(x.answers).length))) begun.add(bkey(s));
+  if (!begun.has(bkey(s))) {
     const a = animT('lobby|' + s.id);
     return `<div class="qw qw-big"><div class="qs qs-lobby" style="--ti:${a.t}">
-      <p class="ql-kicker">Kartenquiz</p><h2 class="ql-title">${esc(s.title)}</h2>
-      <p class="ql-sub">${s.questions.length === 1 ? '1 Frage' : s.questions.length + ' Fragen'} · ${pres.length === 1 ? '1 Tier' : pres.length + ' Tiere'} am Start</p>
+      <p class="ql-kicker">Kartenquiz${s.part ? ' · ' + partNote(s) : ''}</p><h2 class="ql-title">${esc(s.title)}</h2>
+      <p class="ql-sub">${lobbySub(s, pres)}</p>
       <div class="ql-animals">${pres.slice().sort((x, y) => x.card - y.card).map((x, k) => `<span class="ql-a" style="--d:${(k * 0.06).toFixed(2)}s" title="${esc(x.name)}">${sym(x.card, '1em')}</span>`).join('')}</div>
       <p class="ql-ready">Karten bereithalten!</p>
       <div class="qw-ctl"><button class="btn primary ql-go" data-act="qw-begin">${icon('play', 18)} Los geht's</button><button type="button" class="btn ghost sm qw-end no-present" data-act="qw-end">${icon('x', 14)} Beenden</button></div></div></div>`;
@@ -1233,24 +1485,25 @@ export function widgetHtml() {
   const right = s.reveal && q.correct !== null && answered ? Math.round(pres.filter(x => byStudent[x.id] !== undefined && byStudent[x.id] === keyFor(s, q, x.id)).length / answered * 100) : null;
   const last = s.index >= s.questions.length - 1;
   return `<div class="qw qw-big"><div class="qs ${s.reveal ? 'revealed' : ''}" style="--ti:${intro.t};--tr:${rev ? rev.t : '0ms'}">
-    <div class="qw-top"><span class="qw-pos">Frage ${s.index + 1}/${s.questions.length}</span>${s.questions.length > 1 ? `<span class="run-dots" aria-hidden="true">${s.questions.map((_, k) => `<i class="${k < s.index ? 'past' : k === s.index ? 'now' : ''}"></i>`).join('')}</span>` : ''}<span class="qw-title">${esc(s.title)}</span></div>
+    <div class="qw-top"><span class="qw-pos">${s.part ? partNote(s) + ' · ' : ''}Frage ${s.index - from(s) + 1}/${partQs(s).length}</span>${partQs(s).length > 1 ? `<span class="run-dots" aria-hidden="true">${partQs(s).map((_, k) => `<i class="${k + from(s) < s.index ? 'past' : k + from(s) === s.index ? 'now' : ''}"></i>`).join('')}</span>` : ''}<span class="qw-title">${esc(s.title)}</span></div>
     <div class="qs-head"><div class="qs-q">${q.text || !q.img ? `<p>${esc(q.text) || '<span class="qs-oral">Frage mündlich oder an der Tafel</span>'}</p>` : ''}${q.img ? `<div class="qs-img">${images.imgTag(q.img)}</div>` : ''}</div>
       <div class="qs-count ${full ? 'full' : ''}" title="${answered} von ${pres.length} haben geantwortet"><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="r-bg" cx="20" cy="20" r="17"/><circle class="r-fg" cx="20" cy="20" r="17" pathLength="100" stroke-dasharray="${ring.toFixed(1)} 100"/></svg><span><b>${answered}</b><small>von ${pres.length}</small></span></div></div>
     <div class="qs-opts n${q.options.length} ${q.optImgs?.some(Boolean) ? 'with-img' : ''}">${q.options.map((t, i) => `<div class="qs-opt l${i} ${s.reveal && q.correct === i ? 'correct' : ''} ${s.reveal && q.correct !== null && q.correct !== i ? 'wrong' : ''}" style="--d:${(0.35 + i * 0.12).toFixed(2)}s">
       ${shape(i)}${q.optImgs?.[i] ? `<span class="qs-opt-img">${images.imgTag(q.optImgs[i])}</span>` : ''}<span class="qs-text">${esc(t)}</span>
       ${shown ? `<span class="qs-stat"><b>${counts[i]}</b><small>${pct(i)} %</small></span><span class="qs-fill" style="--w:${pct(i)}%"></span>` : ''}${s.reveal && q.correct === i ? `<span class="qs-ok">${icon('check', 20)}</span>` : ''}</div>`).join('')}</div>
     <div class="qs-foot"><div class="qs-info">${right !== null ? `<span class="qs-right"><b>${right} %</b> richtig</span>` : s.reveal ? '' : full ? '<span class="qs-wait done">Alle haben geantwortet!</span>' : '<span class="qs-wait">Karten hochhalten …</span>'}</div>
-      <div class="qw-ctl"><button type="button" class="btn ghost sm" data-act="qw-prev" ${s.index ? '' : 'disabled'}>${icon('back', 15)}</button>
+      <div class="qw-ctl"><button type="button" class="btn ghost sm" data-act="qw-prev" ${s.index > from(s) ? '' : 'disabled'}>${icon('back', 15)}</button>
         <button type="button" class="btn ${s.reveal ? 'ghost' : 'primary'} sm" data-act="qw-reveal">${s.reveal ? 'Verbergen' : 'Auflösen'}</button>
-        ${last ? `<button type="button" class="btn ${s.reveal ? 'primary' : 'ghost'} sm" data-act="qw-end">${icon('check', 15)} Fertig</button>` : `<button type="button" class="btn ${s.reveal ? 'primary' : 'ghost'} sm" data-act="qw-next">Weiter ${icon('forward', 15)}</button>`}
+        ${last ? `<button type="button" class="btn ${s.reveal ? 'primary' : 'ghost'} sm" data-act="qw-end">${icon('check', 15)} ${s.part && nextPart(s) ? `Abschnitt ${s.part} fertig` : 'Fertig'}</button>` : `<button type="button" class="btn ${s.reveal ? 'primary' : 'ghost'} sm" data-act="qw-next">Weiter ${icon('forward', 15)}</button>`}
         ${last ? '' : `<button type="button" class="btn ghost sm qw-end no-present" data-act="qw-end" title="Quiz beenden">${icon('x', 14)}</button>`}</div></div>
     <div class="qw-kids">${pres.slice().sort((x, y) => x.card - y.card).map(x => { const has = byStudent[x.id] !== undefined; return `<span class="qw-kid ${has ? 'done' : ''}" title="${esc(x.name)}">${sym(x.card, '1em')}${has ? `<i>${icon('check', 10)}</i>` : ''}</span>`; }).join('')}</div>
   </div></div>`;
 }
 // Fragensatz aus einer Stunde im Quiz-Objekt starten (seit 2.50.0) – ohne Wechsel in den Bereich Quiz und ohne Vollbild.
 // Läuft derselbe Fragensatz schon, geht es dort weiter. true = gefunden
-export function startSet(title) {
+export function startSet(title, part = 0) {
   const t = links.byName(Q().sets, title, 'title'); if (!t) return false;
+  wPodium = '';
   store.update(s => {
     if (t.classId && t.classId !== ALL && s.quiz.classes.some(c => c.id === t.classId)) {
       s.quiz.activeClassId = t.classId;
@@ -1258,7 +1511,11 @@ export function startSet(title) {
     }
     s.quiz.activeSetId = t.id;
   });
-  const r = running(); if (!(r && r.setId === t.id)) start(false);
+  // Abschnitt (seit 2.51.0): Läuft derselbe Abschnitt schon, geht es dort weiter; ist er schon gespielt (pausiert danach), bleibt der Zwischenstopp stehen
+  const r = running(), pz = part ? pausedFor(t.id) : null;
+  if (r && r.setId === t.id && (r.part || 0) === part) return true;
+  if (pz && (pz.part || 0) >= part && !r) return true;
+  start(false, part);
   return true;
 }
 export const widgetRunning = () => !!running();
@@ -1266,14 +1523,15 @@ export const widgetRunning = () => !!running();
 // false = nicht zuständig (keine laufende Runde) oder letzte Frage → der Bildschirm blättert zur nächsten Phase
 export function widgetKey(dir, sol = false) {
   const s = running(); if (!s) return false;
-  if (!begun.has(s.id)) { if (dir > 0 || sol) { begun.add(s.id); sound.quizFx('go'); store.update(() => {}); return true; } return false; }
+  if (!begun.has(bkey(s))) { if (dir > 0 || sol) { begun.add(bkey(s)); sound.quizFx('go'); store.update(() => {}); return true; } return false; }
   if (sol) { updateRun(x => setReveal(x, !x.reveal)); return true; }
   if (dir > 0 && s.index >= s.questions.length - 1) return false;
-  if (dir < 0 && s.index === 0) return false;
+  if (dir < 0 && s.index <= from(s)) return false;
   go(dir); return true;
 }
 export function widgetAct(act, b) {
   if (act === 'qw-start') {
+    wPodium = '';
     const id = b.closest('.widget')?.querySelector('[data-qw-set]')?.value, t = Q().sets.find(x => x.id === id); if (!t) return;
     store.update(s => {
       if (t.classId && t.classId !== ALL && s.quiz.classes.some(c => c.id === t.classId)) s.quiz.activeClassId = t.classId;
@@ -1283,10 +1541,13 @@ export function widgetAct(act, b) {
     start(false);
     return;
   }
-  if (act === 'qw-begin') { const s = running(); if (s) begun.add(s.id); sound.quizFx('go'); return store.update(() => {}); }
+  if (act === 'qw-begin') { const s = running(); if (s) begun.add(bkey(s)); sound.quizFx('go'); return store.update(() => {}); }
   if (act === 'qw-prev' || act === 'qw-next') return go(act === 'qw-next' ? 1 : -1);
   if (act === 'qw-reveal') return updateRun(x => setReveal(x, !x.reveal));
-  if (act === 'qw-end') return endRun({ keepView: true });
+  if (act === 'qw-end') { const s = running(); return endRun({ keepView: true }).then(() => { const x = s && Q().sessions.find(y => y.id === s.id && y.done); if (x && stats(x).answered) { wPodium = x.id; store.update(() => {}); } }); }
+  if (act === 'qw-pod-close') { wPodium = ''; return store.update(() => {}); }
+  if (act === 'qw-resume') { wPodium = ''; return resumePaused(b.dataset.id); }
+  if (act === 'qw-finish') { finishPaused(b.dataset.id, { keepView: true }); const x = Q().sessions.find(y => y.id === b.dataset.id && y.done); if (x) wPodium = x.id; return store.update(() => {}); }
 }
 // Handy-Abgleich und automatisches Auflösen, solange ein Quiz-Objekt auf dem Bildschirm steht und der Bereich Quiz zu ist
 let bgOff = null;

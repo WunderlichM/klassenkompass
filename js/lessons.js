@@ -43,6 +43,12 @@ export const KINDS = {
   frage: { label: 'Frage mit Lösung', fam: 'allg', fields: { must: 'Fragen (Lösung in eigener Zeile mit → davor)', extra: 'Antwortform, z. B. „Erst still denken – dann Finger zeigen.“' }, min: 5, timer: 'none', imgs: 4, slide: true },
 };
 // Reihenfolge der Knöpfe „Phase hinzufügen“ (wie der Ablauf einer Stunde)
+// Quiz-Phase als Text mit Fragenzahl (AGENTS: die Fragenzahl steht immer dabei), seit 2.51.0 auch je Abschnitt
+function quizLabel(p) {
+  const name = String(p.set || '').trim().toLowerCase(), t = name ? (store.get().quiz.sets || []).find(x => x.title.trim().toLowerCase() === name) : null;
+  const n = t ? t.questions.filter(q => q.options.length >= 2 && (!p.part || q.part === p.part)).length : 0;
+  return `Kartenquiz${p.set ? ': ' + p.set : ''}${p.part ? ` · Abschnitt ${p.part}` : ''}${n ? ` · ${n} ${n === 1 ? 'Frage' : 'Fragen'}` : ''}`;
+}
 const ADD_ORDER = ['ankommen', 'angebot', 'checkin', 'wiederholung', 'frage', 'werkstueck', 'text', 'bild', 'vorarbeit', 'arbeit', 'kurztest', 'vortrag', 'aufraeumen', 'quiz', 'abschluss', 'pause'];
 // Bausteine: Vorgabe aus den KWS-Vorlagen (Stand 12.11.2026), in „Bausteine“ änderbar
 export const BLOCKS = {
@@ -125,7 +131,7 @@ export function buildPhase(l, idx, now = clockNow()) {
     case 'arbeit': ws.push(task({ must: p.must, extra: p.extra, material: p.material, help: p.help })); break;
     case 'aufraeumen': ws.push(task({ must: lines(p.must, 'aufraeumen'), extra: lines(p.extra, 'dienste'), material: '', help: '' }, { must: 'Aufräumen', extra: 'Dienste', material: '', help: '' })); break;
     case 'ankommen': case 'vorarbeit': ws.push(task({ must: lines(p.must, K.block), extra: '', material: '', help: '' }, { must: titleOf(p), extra: '', material: '', help: '' })); break;
-    case 'quiz': ws.push(task({ must: p.set ? `Quiz: ${p.set}` : 'Kartenquiz', extra: '', material: '', help: '' }, { must: titleOf(p), extra: '', material: '', help: '' })); break;
+    case 'quiz': ws.push(task({ must: p.set ? quizLabel(p).replace(/^Kartenquiz: /, 'Quiz: ') : 'Kartenquiz', extra: '', material: '', help: '' }, { must: titleOf(p), extra: '', material: '', help: '' })); break;
     case 'pause': ws.push(task({ must: p.must || 'Pause', extra: '', material: '', help: '' }, { must: titleOf(p), extra: '', material: '', help: '' })); break;
     default: ws.push(task({ must: p.must, extra: '', material: '', help: '' }, { must: titleOf(p), extra: '', material: '', help: '' }));
   }
@@ -166,7 +172,7 @@ function slideWidget(l, p) {
   if (p.kind === 'ankommen' || p.kind === 'vorarbeit') return { ...base, layout: 'steps', imgs: imgs.filter(Boolean), items: textLines(p.must || block(K.block)).slice(0, 10).map(t => ({ t: t.replace(/^\d+[.)]\s*/, ''), img: '' })) };
   if (p.kind === 'checkin') return { ...base, layout: 'ci', hint: textLines(p.extra).join(' '), imgs: imgs.filter(Boolean), items: textLines(p.must).slice(0, 8).map(t => ({ t })) };
   if (p.kind === 'angebot') return { ...base, layout: 'agenda', sub: l.title || '', items: agendaRows(l) };
-  if (p.kind === 'quiz') return { ...base, layout: 'qa', hint: 'Karte hochhalten, bis dein Tier bestätigt ist.', imgs: ['potm:quizkarte'], shown: false, items: [{ t: p.set ? `Kartenquiz: ${p.set}` : 'Kartenquiz' }, { t: 'Du antwortest mit deiner Karte – die Buchstabenseite oben zeigt deine Antwort.' }] };
+  if (p.kind === 'quiz') return { ...base, layout: 'qa', hint: 'Karte hochhalten, bis dein Tier bestätigt ist.', imgs: ['potm:quizkarte'], shown: false, items: [{ t: quizLabel(p) }, { t: 'Du antwortest mit deiner Karte – die Buchstabenseite oben zeigt deine Antwort.' }] };
   if (p.kind === 'text') return { ...base, layout: 'qa', hint: '', imgs: imgs.filter(Boolean), shown: false, items: textLines(p.must).slice(0, 14).map(t => ({ t })) };
   if (p.kind === 'frage') return { ...base, layout: 'qa', hint: textLines(p.extra).join(' '), imgs: imgs.filter(Boolean), shown: false, items: textLines(p.must).slice(0, 14).map(t => (/^(→|->)/.test(t) ? { t: t.replace(/^(→|->)\s*/, ''), sol: true } : { t })) };
   if (p.kind === 'abschluss') { const t = textLines(p.must); return { ...base, layout: 'two', hint: textLines(p.extra).join(' ') || 'Erst still denken – dann antworten alle gleichzeitig.', items: [0, 1].map(i => ({ t: t[i] || (i ? 'Frage zum zweiten Lernziel' : 'Frage zum ersten Lernziel'), img: imgs[i] || '' })) }; }
@@ -182,7 +188,7 @@ export function show(l, idx, { from, big = false } = {}) {
     return;
   }
   // seit 2.50.0 bleibt das Kartenquiz auf dem Bildschirm: Quiz-Objekt über die ganze Bühne, der Fragensatz startet darin
-  if (p.kind === 'quiz' && p.set && !quizStartSet(p.set)) toast(`Kein Fragensatz „${p.set}“ gefunden. Den Titel im Quiz prüfen.`, { kind: 'warn' });
+  if (p.kind === 'quiz' && p.set && !quizStartSet(p.set, p.part || 0)) toast(`Kein Fragensatz „${p.set}“ gefunden. Den Titel im Quiz prüfen.`, { kind: 'warn' });
   const before = from === 'start' ? { background: store.get().screen.background, widgets: store.get().screen.widgets } : null;
   store.update(s => { s.screen.background = 'paper'; s.screen.widgets = buildPhase(l, idx); s.screen.lesson = { id: l.id, idx }; });
   if (!location.hash.startsWith('#/bildschirm')) location.hash = '#/bildschirm' + (big ? '?ansicht=gross' : '');   // Große Ansicht über den Direktlink (navigate setzt sie sonst zurück)
@@ -319,7 +325,7 @@ function draw() {
       : `<div class="card ls-empty"><p><b>Noch keine Stunde.</b> „Neue Stunde“ legt eine Stunde mit dem üblichen Ablauf an (Ankommen, Heute im Angebot, Check-in, Vor der praktischen Arbeit, Arbeitsphase, Aufräumen + Dienste, Abschluss) – Phasen lassen sich ändern, verschieben, löschen und ergänzen.</p><p class="muted small-text">Steht eine Stunde für heute im Stundenplan, öffnet die Leiste „Jetzt“ sie direkt.</p></div>`}
   </section>`;
 }
-const newPhase = k => ({ id: uid(), kind: k, title: '', min: KINDS[k].min, must: '', extra: '', material: '', help: '', timer: '', set: '', note: '', imgs: [], cur: -1, sol: -1, grid: false });
+const newPhase = k => ({ id: uid(), kind: k, title: '', min: KINDS[k].min, must: '', extra: '', material: '', help: '', timer: '', set: '', part: 0, note: '', imgs: [], cur: -1, sol: -1, grid: false });
 // ---------- Woche ----------
 // Mo–Fr nach dem Stundenplan: je Stunde die geplante Stunde (Klick = bearbeiten, ▶ = starten) oder „+ planen“
 const isoOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -388,7 +394,9 @@ function drawEditor() {
         ${K.timer !== 'none' && p.kind !== 'quiz' ? `<select class="select sm" data-f="timer" title="Timer">${[['', (K.timer === 'egg' ? 'Ei-Timer' : 'Kreis-Timer') + ' (Standard)'], ['egg', 'Ei-Timer'], ['circle', 'Kreis-Timer'], ['none', 'ohne Timer']].filter(([v]) => v !== K.timer).map(([v, t]) => `<option value="${v}" ${p.timer === v ? 'selected' : ''}>${t}</option>`).join('')}</select>` : ''}
         <span class="ph-tools"><button type="button" class="icon-btn xs" data-p="up" ${i ? '' : 'disabled'} aria-label="Nach oben">${icon('up', 14)}</button><button type="button" class="icon-btn xs" data-p="down" ${i < l.phases.length - 1 ? '' : 'disabled'} aria-label="Nach unten">${icon('down', 14)}</button><button type="button" class="icon-btn xs" data-p="save-muster" title="Als Vorlage speichern – wie eine Musterfolie wiederverwenden">${icon('star', 14)}</button><button type="button" class="icon-btn xs" data-p="show" title="Diese Phase zeigen">${icon('play', 14)}</button><button type="button" class="icon-btn xs" data-p="del" aria-label="Phase löschen">${icon('trash', 14)}</button></span></div>
       ${f.length ? `<div class="ph-fields ${f.length > 2 ? 'four' : f.length === 2 ? 'two' : ''}">${f.map(([k, lab]) => `<label class="field">${esc(lab)}<textarea class="input" rows="${k === 'must' ? 4 : 3}" data-f="${k}" placeholder="${esc(ph(k) ? ph(k).split('\n').join(' · ') + ' (Baustein)' : 'eine Zeile je Punkt')}">${esc(p[k])}</textarea></label>`).join('')}</div>` : ''}
-      ${p.kind === 'quiz' ? `<label class="field">Fragensatz bzw. Spielbrett (Titel)<input class="input" data-f="set" list="ls-sets" value="${esc(p.set)}"></label>` : ''}
+      ${p.kind === 'quiz' ? `<div class="ph-quiz"><label class="field">Fragensatz bzw. Spielbrett (Titel)<input class="input" data-f="set" list="ls-sets" value="${esc(p.set)}"></label>
+        <label class="field">Abschnitt <small class="muted">(Fragen mit diesem Abschnitt)</small><select class="select" data-f="part"><option value="0">ganzer Fragensatz</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<option value="${n}" ${p.part === n ? 'selected' : ''}>Abschnitt ${n}</option>`).join('')}</select></label>
+        <small class="muted">${esc(quizLabel(p))}</small></div>` : ''}
       ${K.imgs ? `<div class="ph-imgs">${Array.from({ length: K.imgs }, (_, k) => { const id = p.imgs?.[k]; const lab = p.kind === 'wiederholung' ? 'ABCD'[k] : p.kind === 'abschluss' ? 'Karte ' + (k + 1) : p.kind === 'werkstueck' ? 'Werkstück' : 'Bild ' + (k + 1);
         return id ? `<span class="ph-img"><img data-img="${esc(id)}" alt=""><small>${lab}</small><button type="button" class="icon-btn xs" data-p="img-del" data-k="${k}" aria-label="Bild entfernen">${icon('x', 12)}</button></span>` : `<button type="button" class="ph-img add" data-p="img" data-k="${k}">${icon('plus', 14)}<small>${lab}</small></button>`; }).join('')}<span class="muted small-text">Bild aus Datei – transparente PNG bleiben transparent</span></div>` : ''}
       ${p.kind === 'wiederholung' ? `<label class="field ph-inline">Richtige Antwort<select class="select sm" data-f="sol"><option value="-1">– keine (ohne Aufdecken) –</option>${[0, 1, 2, 3].map(i => `<option value="${i}" ${p.sol === i ? 'selected' : ''}>${'ABCD'[i]}</option>`).join('')}</select><small class="muted">Der erste Klick deckt sie auf, der nächste blättert weiter.</small></label>` : ''}
@@ -433,7 +441,7 @@ function onInput(e) {
     const p = editing.phases[Number(card.dataset.i)], k = t.dataset.f;
     refreshPreview(Number(card.dataset.i));
     if (k === 'min') { p.min = Math.max(0, Math.min(240, Math.round(Number(t.value) || 0))); if (e.type === 'change') drawEditor(); return; }
-    if (k === 'sol' || k === 'cur') { p[k] = Number(t.value); return; }
+    if (k === 'sol' || k === 'cur' || k === 'part') { p[k] = Number(t.value); if (k === 'part' && e.type === 'change') drawEditor(); return; }
     if (k === 'grid') { p.grid = t.checked; return; }
     if (k === 'must' && p.kind === 'werkstueck' && e.type === 'change') { p.must = t.value; return drawEditor(); }
     if (k === 'kind') { p.kind = t.value; if (!p.min) p.min = KINDS[p.kind].min; p.timer = ''; drawEditor(); return; }

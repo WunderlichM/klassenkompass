@@ -2844,3 +2844,22 @@ body.presenting .qw-big .qw-ctl { opacity: .65; }
 /* Stunde: Ordner-Link */
 .ls-folder { grid-column: 1 / -1; }
 body:has(.ls-nav) .sl-wstrip, body:has(.ls-nav) .qw-kids { padding-right: 190px; }
+
+/* ---------- 2.51.0: Quiz in Abschnitten, Platzierung im Quiz-Objekt, Differenzierung je Fragensatz, Wiederholung ---------- */
+.qs.part-done .pod-class { margin: clamp(14px, 3vh, 40px) 0 clamp(10px, 2vh, 20px); }
+.qs.part-done .ql-sub { max-width: 46em; margin: 0 auto 18px; }
+.qw-big .qs.part-done .pod-class { margin: 2cqh 0 1.6cqh; } .qw-big .qs.part-done .pod-class b { font-size: min(18cqh, 14cqw); } .qw-big .qs.part-done .pod-class span { font-size: min(3cqh, 2.2cqw); }
+.qw-podium { position: relative; overflow: hidden; }
+.qw-pod { list-style: none; margin: 2cqh 0; padding: 0; display: grid; gap: 1.4cqh; width: min(100%, 70cqw); }
+.qw-pod li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 2cqw; padding: 1.4cqh 2.4cqw; border-radius: 14px; background: rgba(255,255,255,.12); font-size: min(4.2cqh, 3cqw); animation: qs-pop .6s cubic-bezier(.3,1.5,.5,1) calc(var(--d, 0s) + var(--ti, 0s)) both; }
+.qw-pod li.p1 { background: rgba(255, 211, 107, .32); font-size: min(5.2cqh, 3.6cqw); }
+.qw-pod .qp-place { font-weight: 850; font-size: 1.4em; min-width: 1.2em; }
+.qw-pod .qp-names { display: flex; flex-wrap: wrap; gap: .3em 1em; text-align: left; font-weight: 700; }
+.qw-pod .qp-names > span { display: inline-flex; align-items: center; gap: .3em; }
+.qw-pod .qp-score { opacity: .85; font-variant-numeric: tabular-nums; }
+.g-list { display: grid; gap: 4px; max-height: 50vh; overflow: auto; }
+.g-row { display: flex; align-items: center; gap: 8px; }
+.own-diff { margin-left: 26px; padding-left: 10px; border-left: 3px solid var(--line, #ddd); }
+.ph-quiz { display: grid; grid-template-columns: 2fr 1fr; gap: 8px 12px; align-items: end; } .ph-quiz > small { grid-column: 1 / -1; }
+.repeat-prev ol { margin: 4px 0 0; padding-left: 1.4em; } .repeat-prev li small { opacity: .8; margin-left: .4em; }
+.quiz #quiz-part { width: auto; max-width: 260px; }

@@ -4,6 +4,21 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.51.0
+
+- **Quiz in Abschnitten:**
+  - Jede Frage kann einen Abschnitt der Stunde haben (1 bis 9) – im Fenster der Frage oder per Import (`part`).
+  - In einer Stunde startet die Quiz-Phase mit „Abschnitt 1“ nur dessen Fragen. Danach pausiert das Quiz mit einem Zwischenstopp: Ergebnis der Klasse, ohne Namen.
+  - Die Phase mit „Abschnitt 2“ setzt dasselbe Quiz fort. Die Punkte laufen weiter, die Platzierung kommt erst nach dem letzten Abschnitt.
+  - Im Bereich Quiz gibt es dafür die Auswahl „Abschnitt“ neben „Quiz starten“, im Direktlink `&abschnitt=2`.
+  - Die Fragenzahl steht in der Stunde je Abschnitt dabei.
+- **Platzierung im Quiz-Objekt:** Endet das Quiz auf dem Bildschirm (auch in einer Stunde), zeigt das Objekt die besten drei Plätze.
+- **Differenzierung je Fragensatz:** Ein Fragensatz kann eine eigene Einstellung haben (Bearbeiten → „Differenzierung dieses Fragensatzes“, im Import `diff`). Sie gilt bei jedem Start, auch aus einer Stunde.
+- **G- und M-Einteilung vorschlagen:** Bei „Klasse & Karten“ schlägt die App vor, welche Tiere G bearbeiten: unter 50 % richtig in den letzten fünf Quiz (Grenze wählbar). Du bestätigst.
+- **Wiederholung zusammenstellen:** Fragen aus allen Fragensätzen der Klasse, wahlweise nach Thema. Schwierige oder lange nicht gefragte kommen zuerst, am Ende von leicht nach schwer. Das Ergebnis ist ein neuer Fragensatz.
+- **Antworten mischen:** neue Reihenfolge bei jedem Start (nicht bei Richtig/Falsch und Antworten wie „A und B“).
+- Datenstand 31: Ältere Fassungen speichern nichts mehr ins Konto – auf allen Geräten „Neue Version – jetzt laden“ tippen.
+
 ## Neu in 2.50.0
 
 - **Nur mit Konto:** Beim Start erscheint die Anmeldung, bis ein Konto angemeldet ist. Ein angemeldetes Gerät startet auch offline.

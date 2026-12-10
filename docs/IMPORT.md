@@ -62,6 +62,9 @@ Reihenfolge beim Import: erst Lerngruppen, dann Fragensätze, dann Hallenpläne 
 | `questions[].hint` | Optional (seit 2.5.0). Tipp (bis 160 Zeichen), den die Lehrkraft im Quiz einblenden kann. |
 | `questions[].g` | Optional (seit 2.5.0). G-Fassung derselben Frage: `{ "text"?, "options", "correct" }`. `options`: 2 bis 4 Antworten, höchstens so viele wie die Frage; `correct` wie oben, aber nicht `null`; `text` nur, wenn die G-Fassung anders formuliert ist. Gezeigt wird sie erst, wenn im Quiz unter „Differenzierung“ die G- und M-Fassung eingeschaltet ist. |
 
+| `questions[].part` | Optional (seit 2.51.0). Abschnitt der Stunde, 1 bis 9 (auch `abschnitt`). Siehe „Abschnitte“ unten. |
+| `diff` | Optional (seit 2.51.0), am Fragensatz. Eigene Differenzierung, gilt bei jedem Start dieses Satzes statt der allgemeinen Einstellung: `{ "levels": true, "second": true, "shuffle": true, "podium": true, "goal": 70, "speak": false }`. `shuffle` = Antworten bei jedem Start neu mischen (nicht bei Richtig/Falsch, Ja/Nein und Antworten wie „A und B“). Fehlt ein Schalter, ist er aus (`podium` an). |
+
 Beispiel mit Differenzierung:
 
 ```json
@@ -71,6 +74,24 @@ Beispiel mit Differenzierung:
 ```
 
 | `questions[].img` | Optional (seit 2.21.0). Bild zur Frage als data:-URL (`data:image/png;base64,…`, auch JPEG, WebP, GIF; höchstens etwa 6 MB), auch `image`/`bild`. Die App verkleinert es beim Import auf höchstens 1280 px und speichert es wie ein hochgeladenes Bild (mit Konto auch im Konto). Bilder an den Antworten gibt es nur im Editor der App. |
+
+### Abschnitte (seit 2.51.0)
+
+Eine Stunde mit mehreren Quiz-Phasen nutzt **einen** Fragensatz, dessen Fragen mit `part` auf Abschnitte verteilt sind:
+
+```json
+{ "title": "Raspel und Feile", "class": "6ab Technik", "diff": { "shuffle": true },
+  "questions": [
+    { "text": "Welches Werkzeug nimmt mehr Holz ab?", "options": ["Raspel", "Feile", "Schleifpapier"], "correct": "A", "part": 1 },
+    { "text": "In welche Richtung arbeitet die Raspel?", "options": ["Beim Vorschieben", "Beim Zurückziehen"], "correct": "A", "part": 1 },
+    { "text": "Was kommt nach dem Feilen?", "options": ["Schleifen", "Raspeln", "Sägen"], "correct": "A", "part": 2 } ] }
+```
+
+- In der Stunde: `{ "kind": "quiz", "set": "Raspel und Feile", "part": 1 }` und später `{ "kind": "quiz", "set": "Raspel und Feile", "part": 2 }` (im Bereich Quiz: Auswahl „Abschnitt“ neben „Quiz starten“, im Direktlink `#/quiz?satz=…&abschnitt=2`).
+- Abschnitt 1 zeigt nur seine Fragen. Danach pausiert das Quiz: Zwischenstopp mit dem Ergebnis der Klasse, **ohne Namen**.
+- Abschnitt 2 setzt **denselben Durchgang** fort (Anwesenheit bleibt, die Punkte laufen weiter). Erst nach dem letzten Abschnitt kommen Podium bzw. Platzierung und das Ergebnis unter „Ergebnisse“.
+- „Jetzt auswerten“ beendet einen pausierten Durchgang vorzeitig. Pausierte Durchgänge vom Vortag werden beim nächsten Öffnen beendet.
+- Fragen ohne `part` erscheinen nur, wenn der ganze Fragensatz gestartet wird. Die Fragenzahl steht in der Stunde je Abschnitt dabei („Kartenquiz: Raspel und Feile · Abschnitt 1 · 2 Fragen“).
 
 Ohne `img` sind keine Bilder in der Datei. Für gute Fragen gelten die Quizregeln aus `KWS/AGENTS.md` Abschnitt 10 (wenige Fragen, genau eine eindeutig richtige Antwort).
 
@@ -151,7 +172,7 @@ Import im Bereich **Stunden → Importieren** (JSON einfügen oder seit 2.44.0 *
 
 - `group`: Name der Lerngruppe (genau oder als Teil des Namens); ohne Treffer bleibt die Stunde ohne Lerngruppe.
 - `start` (HH:MM): Anfangszeit; der Stundenablauf rechnet damit die Uhrzeiten der Phasen, `follow` blättert zur Anfangszeit jeder Phase weiter (nur am Tag der Stunde).
-- `kind`: `ankommen`, `angebot` (Heute im Angebot), `checkin`, `text` (Impuls/Erklärung), `vorarbeit` (Vor der praktischen Arbeit), `arbeit` (Arbeitsphase: `must` Pflicht, `extra` Zusatz, `material`, `help`), `kurztest`, `vortrag`, `aufraeumen` (`must` Aufräumen, `extra` Dienste), `quiz` (`set`: Titel des Fragensatzes oder Jeopardy-Spielbretts), `abschluss`, `pause`, seit 2.43.0 `wiederholung`, `werkstueck`, `bild`, seit 2.45.0 `frage` (siehe unten).
+- `kind`: `ankommen`, `angebot` (Heute im Angebot), `checkin`, `text` (Impuls/Erklärung), `vorarbeit` (Vor der praktischen Arbeit), `arbeit` (Arbeitsphase: `must` Pflicht, `extra` Zusatz, `material`, `help`), `kurztest`, `vortrag`, `aufraeumen` (`must` Aufräumen, `extra` Dienste), `quiz` (`set`: Titel des Fragensatzes oder Jeopardy-Spielbretts; seit 2.51.0 `part`: Abschnitt 1–9, siehe „Abschnitte“), `abschluss`, `pause`, seit 2.43.0 `wiederholung`, `werkstueck`, `bild`, seit 2.45.0 `frage` (siehe unten).
 - Texte als String mit Zeilenumbrüchen oder als Liste; eine Zeile je Punkt. Ohne `must` nehmen Ankommen, Vor der praktischen Arbeit und Aufräumen + Dienste die **Bausteine**.
 - **Bildfolien (seit 2.43.0)** – über die ganze Bühne wie die Folie der POTM, ohne Timer:
   - `wiederholung` (Wiederholung A–D): `must` Frage, `extra` Antworten A–D (eine Zeile je Karte), `imgs` bis zu vier Bilder (A–D), `sol` richtige Antwort als Buchstabe (`"B"`) – der erste Klick deckt sie auf.

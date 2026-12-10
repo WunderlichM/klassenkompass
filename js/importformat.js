@@ -72,10 +72,24 @@ export function normSets(list) {
         if (g.options.length > options.length) throw new Error(`${where(i)}: Die G-Fassung darf höchstens so viele Antworten haben wie die Frage (${options.length}).`);
         q.g = { text: txt(gv.text ?? gv.q ?? gv.question, 400), ...g };
       }
+      // Abschnitt der Stunde (seit 2.51.0, optional): 1 bis 9
+      const pv = x?.part ?? x?.abschnitt;
+      if (pv !== undefined && pv !== null && pv !== '' && pv !== 0) {
+        const n = Number(pv); if (!(Number.isInteger(n) && n >= 1 && n <= 9)) throw new Error(`${where(i)}: „part“ (Abschnitt) muss eine Zahl von 1 bis 9 sein.`);
+        q.part = n;
+      }
       return q;
     });
     if (!questions.length) throw new Error(`Fragensatz ${k + 1} („${title}“) enthält keine Fragen.`);
-    return { id: uid(), title, questions, className: t?.allClasses === true ? '*' : txt(t?.class ?? t?.className, 60) };
+    // Eigene Differenzierung des Fragensatzes (seit 2.51.0, optional): gilt beim Start statt der allgemeinen Einstellung
+    const dv = t?.diff ?? t?.differenzierung;
+    let diff = null;
+    if (dv !== undefined && dv !== null) {
+      if (typeof dv !== 'object' || Array.isArray(dv)) throw new Error(`Fragensatz ${k + 1} („${title}“): „diff“ muss ein Objekt sein, z. B. { "levels": true, "second": true }.`);
+      const goal = Math.round(Number(dv.goal ?? 0));
+      diff = { second: dv.second === true, levels: dv.levels === true, podium: dv.podium !== false, goal: Number.isFinite(goal) ? Math.max(0, Math.min(100, goal)) : 0, speak: dv.speak === true, shuffle: dv.shuffle === true };
+    }
+    return { id: uid(), title, questions, ...(diff ? { diff } : {}), className: t?.allClasses === true ? '*' : txt(t?.class ?? t?.className, 60) };
   });
 }
 // Bisherige Schnittstelle: Text → Fragensätze (ohne Klassenangabe)
@@ -188,7 +202,8 @@ export function summary(c) {
   const out = [];
   if (c.groups.length) out.push(`${c.groups.length} Lerngruppe${c.groups.length === 1 ? '' : 'n'}: ` + c.groups.map(g => `${g.name || 'ohne Namen'} (${g.students.length} Kinder)`).join(', '));
   if (c.sets.length) { const im = c.sets.reduce((n, t) => n + t.questions.filter(q => q.img).length, 0);
-    out.push(`${c.sets.length} Fragens${c.sets.length === 1 ? 'atz' : 'ätze'} mit ${nq(c.sets)}${im ? ` (${im} mit Bild)` : ''}: ` + c.sets.map(t => t.title + (t.className && t.className !== '*' ? ` → ${t.className}` : '')).join(', ')); }
+    const parts = t => { const n = new Set(t.questions.map(q => q.part).filter(Boolean)).size; return n ? ` (${n} Abschnitte)` : ''; };
+    out.push(`${c.sets.length} Fragens${c.sets.length === 1 ? 'atz' : 'ätze'} mit ${nq(c.sets)}${im ? ` (${im} mit Bild)` : ''}: ` + c.sets.map(t => t.title + parts(t) + (t.className && t.className !== '*' ? ` → ${t.className}` : '')).join(', ')); }
   if (c.plans.length) out.push(`${c.plans.length} Hallenpl${c.plans.length === 1 ? 'an' : 'äne'}: ` + c.plans.map(x => x.title).join(', '));
   if (c.boards?.length) out.push(`${c.boards.length} Jeopardy-Spielbrett${c.boards.length === 1 ? '' : 'er'}: ` + c.boards.map(b => { const qs = b.categories.flatMap(k => k.questions), im = qs.filter(q => q.img).length;
     return `${b.title} (${b.categories.length} Kategorien, ${qs.length} Fragen${im ? `, ${im} mit Bild` : ''})`; }).join(', '));
@@ -223,6 +238,8 @@ Regeln:
 - groups: nur Vornamen; "Vorname, Klasse" ist möglich; "quiz": true legt eine Quiz-Klasse mit gleicher Kinderzahl an. Gibt es die Lerngruppe schon (gleicher Name), kommen nur fehlende Kinder dazu.
 - sets: 2 bis 4 Antworten je Frage, höchstens 100 Fragen; "correct" = Buchstabe A–D, der Antworttext, true/false (Richtig/Falsch) oder null (Umfrage). "class" = Name der Quiz-Klasse, "allClasses": true = für alle Klassen.
 - sets, Differenzierung (alles optional): "bonus": true = Sternchenfrage (zählt nur, wenn sie richtig ist); "tag" = Thema für die Auswertung; "hint" = Tipp zum Einblenden; "g" = leichtere G-Fassung derselben Frage mit eigenen "options" (höchstens so viele wie die Frage), eigenem "correct" und optional eigenem "text".
+- sets, Abschnitte (seit 2.51.0, optional): "part": 1 bis 9 je Frage = Abschnitt der Stunde. In der Stunde startet die Phase { "kind": "quiz", "set": "…", "part": 1 } nur die Fragen von Abschnitt 1; Abschnitt 2 setzt dasselbe Quiz fort, die Punkte laufen weiter, das Podium kommt erst nach dem letzten Abschnitt.
+- sets, Differenzierung des ganzen Satzes (seit 2.51.0, optional): "diff": { "levels": true, "second": true, "podium": true, "goal": 70, "speak": false, "shuffle": true } gilt beim Start statt der allgemeinen Einstellung ("shuffle" = Antworten neu mischen).
 - plans: Maße in Metern auf dem Hallenboden (x 0–27 von links, y 0–15 von vorn nach hinten); optional "gym": { "name", "len", "dep", "items" } = eigene Halle (len 6–60 m, dep 5–40 m; Meterangaben gelten dann darin, items = feste Geräte); kind = zone, gear, cone, kid, teacher, ball, cross, tag, text, arrow, path; lines = basketball, handball, volleyball, badminton, fussball. Alle Geräte: node tools/hallplan.mjs --list
 - boards (Jeopardy): 2 bis 6 Kategorien mit Namen, je 1 bis 5 Fragen mit "text" und "answer"; die Punkte ergeben sich aus der Reihenfolge (20, 40, 60, 80, 100). Jede Frage braucht genau eine eindeutige Antwort. Fragen je Kategorie von leicht (20) nach schwer (100) ordnen.
 - Bilder (sets und boards, optional): "img" = Bild als data:-URL (PNG, JPEG, WebP, GIF), z. B. eine Zeichnung, die die Frage erklärt; das Bild darf die Antwort nicht verraten.
