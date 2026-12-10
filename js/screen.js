@@ -13,6 +13,7 @@ import * as groups from './groups.js';
 import { play, scheduleEnd, endToneSeconds, endToneId, previewEnd, stopPreview, END_TONES, TONES, DEFAULT_INTERVAL_TONES, INTERVAL_TONE_LABELS } from './sound.js';
 import * as extra from './widgets.js';
 import * as account from './account.js';
+import * as delaycam from './delaycam.js';
 
 const MAX_WIDGETS = 30, MAX_RESULTS = 200, MAX_LAYOUTS = 100;   // seit 2.38.0 (2.36.0: 40, vorher 12): je Stunde und Phase eine Vorlage
 const ADD = [
@@ -26,8 +27,9 @@ const ADD = [
   { kind: 'people', label: 'Mehrpersonen-Stoppuhr', ic: 'users' },
   { kind: 'interval', label: 'Intervalltimer', ic: 'repeat' },
   { kind: 'hall', label: 'Hallenplan', ic: 'hall' },
+  { kind: 'dcam', label: 'Delay-Cam', ic: 'camera' },   // seit 2.41.0 Objekt statt eigener Bereich
 ];
-const MIN = { ...extra.MIN, mochi: [230, 300], mouse: [260, 280], hall: [260, 200], qr: [220, 300], stopwatch: [280, 210], people: [300, 380], interval: [300, 370], circle: [240, 320], egg: [240, 320], digital: [280, 210] };
+const MIN = { ...extra.MIN, mochi: [230, 300], mouse: [260, 280], hall: [260, 200], qr: [220, 300], stopwatch: [280, 210], people: [300, 380], interval: [300, 370], circle: [240, 320], egg: [240, 320], digital: [280, 210], dcam: delaycam.MIN };
 const minFor = w => MIN[w.type === 'timer' ? w.style : w.type === 'stopwatch' && w.mode === 'people' ? 'people' : w.type] || [220, 200];
 // Objekte mit Countdown (Timer, Anzeigetafel mit Spielzeit) und mit Phasen (Intervalltimer, Stationen)
 const isTimer = w => w.type === 'timer' || (w.type === 'score' && w.timed);
@@ -38,7 +40,7 @@ const ADD_GROUPS = (() => {
   const g = [['Zeit', ['digital', 'circle', 'egg', 'mochi', 'mouse', 'stopwatch', 'people', 'interval']],
     ['Ablauf', ['checkin', 'agenda', 'mode', 'noise', 'calm', 'task', 'signal', 'stations']],
     ['Klasse', ['pick', 'wheel', 'duty', 'queue', 'score']],
-    ['Anzeige', ['board', 'qr', 'hall']]];
+    ['Anzeige', ['board', 'qr', 'hall', 'dcam']]];
   const rest = allAdd.map(a => a.kind).filter(k => !g.some(([, ks]) => ks.includes(k)));
   return rest.length ? [...g, ['Weitere', rest]] : g;
 })();
@@ -74,7 +76,7 @@ export function mount(el) {
   draw();
   raf = requestAnimationFrame(tick);
   account.watchRemote(true);
-  return () => { off(); cancelAnimationFrame(raf); keepAwake(false); offView(); account.watchRemote(false); el.onclick = el.onchange = el.onpointerdown = el.onkeydown = null; root = null; };
+  return () => { off(); cancelAnimationFrame(raf); keepAwake(false); offView(); account.watchRemote(false); delaycam.closeAll(); el.onclick = el.onchange = el.onpointerdown = el.onkeydown = null; root = null; };
 }
 
 // Direktlink (seit 2.35.0): #/bildschirm?vorlage=Name[&ansicht=gross][&start=1] – siehe js/links.js
@@ -85,7 +87,7 @@ export function openLink(p) {
     links.clear();
     links.taskFrom(p).then(t => {
       const now = clockNow(), before = { background: scr().background, widgets: scr().widgets };
-      const timer = t.ms ? [{ id: uid(), label: 'Kreis', type: 'timer', style: 'circle', durationMs: t.ms, remainingMs: t.ms, endsAt: go ? now + t.ms : null, sound: true, x: 940, y: 20, width: 320, height: 400 }] : [];
+      const timer = t.ms ? [{ id: uid(), label: 'Ei', type: 'timer', style: 'egg', durationMs: t.ms, remainingMs: t.ms, endsAt: go ? now + t.ms : null, sound: true, x: 940, y: 20, width: 320, height: 400 }] : [];   // seit 2.41.0 Ei-Timer bei Arbeitsaufträgen
       store.update(s => { s.screen.background = 'paper'; s.screen.widgets = [{ id: uid(), label: t.title || 'Auftragskarte', type: 'task', must: t.must, extra: t.extra, material: t.material, help: t.help, x: 20, y: 20, width: t.ms ? 900 : 1240, height: 680 }, ...timer]; });
       show();
       toast(`${t.title || 'Auftrag'} geöffnet.`, { action: 'Rückgängig', onAction: () => store.update(s => { s.screen.background = before.background; s.screen.widgets = before.widgets; }) });
@@ -124,9 +126,10 @@ function draw() {
   if (!root) return;
   const s = scr(), presenting = document.body.classList.contains('presenting');
   const shell = shellHtml(s, presenting), stage = root.querySelector('#stage');
-  if (shell === shellKey && stage) { patchStage(stage, s); fit(); updateLive(clockNow(), false); return; }
+  if (shell === shellKey && stage) { patchStage(stage, s); delaycam.adopt(root, s.widgets); fit(); updateLive(clockNow(), false); return; }
   shellKey = shell; wHtml.clear();
   root.innerHTML = shell.replace('<!--stage-->', s.widgets.map(w => { const h = widgetHtml(w); wHtml.set(w.id, h); return h; }).join('') + (s.widgets.length ? '' : EMPTY));
+  delaycam.adopt(root, s.widgets);
   root.querySelector('#stage').style.width = W() + 'px';
   fit();
   root.querySelectorAll('.hall-mini').forEach(hall.hydrateSvg);
@@ -257,7 +260,7 @@ function widgetHtml(w) {
   if (w.type === 'timer') {
     const running = w.endsAt !== null;
     const sound = `<button class="round-btn" data-act="sound" aria-label="Ton ein/aus" title="${w.sound ? 'Ton an' : 'Ton aus'}">${icon(w.sound ? 'volume' : 'mute', 18)}</button>`;
-    if (w.style === 'circle') return frame(w, `<div class="circle-timer"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="48.5" class="ct-rim"/><circle cx="50" cy="50" r="44.5" class="track"/><path data-live="pie" class="pie"/>${CT_TICKS}<circle cx="50" cy="50" r="4.6" class="ct-hub"/></svg><div class="time" data-live="time"></div></div>${ctrl(w, running, sound)}<p class="w-state" data-live="state"></p>${endPickHtml(w)}`, 'timer circle');
+    if (w.style === 'circle') return frame(w, `<div class="circle-timer"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="49" class="ct-rim"/><circle cx="50" cy="50" r="43" class="track"/><path data-live="pie" class="pie"/>${CT_TICKS}<circle cx="50" cy="50" r="30" class="ct-hole"/><circle data-live="knob" cx="50" cy="7" r="2.4" class="ct-knob"/></svg><div class="ct-center"><div class="time" data-live="time"></div><small class="ct-total" data-live="total"></small></div></div>${ctrl(w, running, sound)}<p class="w-state" data-live="state"></p>${endPickHtml(w)}`, 'timer circle');
     const ep = endPickHtml(w);
     if (w.style === 'egg') return frame(w, `<div class="egg-timer" data-live="egg">${eggSvg()}</div><div class="time" data-live="time"></div>${ctrl(w, running, sound)}<p class="w-state" data-live="state"></p>${albumBtn()}${ep}`, 'timer egg');
     // seit 2.31.0: Mochi wird Biss für Biss gegessen, die Maus frisst ihren Käse
@@ -284,6 +287,7 @@ function widgetHtml(w) {
     const running = w.startedAt !== null;
     return frame(w, `<p class="phase" data-live="phase"></p><div class="time big" data-live="iv"></div><p class="iv-meta" data-live="meta"></p><div class="bar"><span data-live="ivbar"></span></div>${ctrl(w, running)}<p class="w-state" data-live="ivtotal"></p>`, 'interval');
   }
+  if (w.type === 'dcam') return frame(w, delaycam.widgetInner(), 'dcam-w');
   if (w.type === 'hall') {
     const p = w.planId ? hall.planById(w.planId) : null;
     return frame(w, p ? `<div class="hall-mini">${hall.boardSvg(p, { crop: true })}</div>`
@@ -293,8 +297,10 @@ function widgetHtml(w) {
   return '';
 }
 
-// Zifferblatt des Kreis-Timers (seit 2.19.0): 60 Striche, jeder fünfte länger – wie bei einer Zeitdauer-Uhr
-const CT_TICKS = `<g class="ct-ticks">${Array.from({ length: 60 }, (_, i) => { const a = i * Math.PI / 30, r0 = i % 5 ? 40.2 : 36.8, c = Math.sin(a), d = -Math.cos(a); return `<line class="${i % 5 ? '' : 'major'}" x1="${(50 + r0 * c).toFixed(2)}" y1="${(50 + r0 * d).toFixed(2)}" x2="${(50 + 43 * c).toFixed(2)}" y2="${(50 + 43 * d).toFixed(2)}"/>`; }).join('')}</g>`;
+// Zifferblatt des Kreis-Timers (seit 2.19.0, neu gestaltet 2.41.0): Ring mit ablaufendem Sektor wie bei der Zeitdauer-Uhr
+// in PowerPoint, innen eine weiße Scheibe mit der Restzeit (nichts verdeckt mehr den Sektor), 12 Punkte auf dem Rand
+// (oben größer), ein Knopf an der Kante des Sektors zeigt, wo die Zeit gerade steht
+const CT_TICKS = `<g class="ct-ticks">${Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6; return `<circle class="${i ? '' : 'major'}" cx="${(50 + 46 * Math.sin(a)).toFixed(2)}" cy="${(50 - 46 * Math.cos(a)).toFixed(2)}" r="${i ? 0.9 : 1.5}"/>`; }).join('')}</g>`;
 // Farbe des Timers nach verbleibender Zeit (seit 2.19.0): Grün, dann Gelb, zuletzt Orange-Rot
 const T_STOPS = [[0, [229, 72, 77]], [0.12, [240, 138, 44]], [0.3, [242, 178, 51]], [0.55, [88, 176, 74]], [1, [47, 158, 115]]];
 const timeColor = frac => {
@@ -556,6 +562,8 @@ function updateLive(now, withSound) {
       if (pet >= 0) albumRecord(w, pet, now);
       const bar = q('bar'); if (bar) bar.style.width = clamp(frac * 100, 0, 100) + '%';
       const pie = q('pie'); if (pie) pie.setAttribute('d', piePath(frac));
+      const knob = q('knob'); if (knob) { const [kx, ky] = knobAt(frac); knob.setAttribute('cx', kx); knob.setAttribute('cy', ky); knob.style.display = frac > 0.004 ? '' : 'none'; }
+      setText(q('total'), w.durationMs ? 'von ' + mmss(w.durationMs) : '');
       const cracks = q('cracks'); if (cracks) setCracks(cracks, rem === w.durationMs ? 0 : 1 - frac);
       const egg = q('egg');
       if (egg) {
@@ -597,11 +605,13 @@ function updateLive(now, withSound) {
 }
 function setText(el, t) { if (el && el.textContent !== t) el.textContent = t; }
 function piePath(frac) {
-  const f = clamp(frac, 0, 1); if (f <= 0) return '';
-  if (f >= 0.9999) return 'M50 8a42 42 0 1 1 -0.01 0z';
-  const a = -Math.PI / 2 + f * Math.PI * 2, x = 50 + 42 * Math.cos(a), y = 50 + 42 * Math.sin(a);
-  return `M50 50L50 8A42 42 0 ${f > 0.5 ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)}z`;
+  const f = clamp(frac, 0, 1), R = 43; if (f <= 0) return '';
+  if (f >= 0.9999) return `M50 ${50 - R}a${R} ${R} 0 1 1 -0.01 0z`;
+  const a = -Math.PI / 2 + f * Math.PI * 2, x = 50 + R * Math.cos(a), y = 50 + R * Math.sin(a);
+  return `M50 50L50 ${50 - R}A${R} ${R} 0 ${f > 0.5 ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)}z`;
 }
+// Knopf an der Kante des Sektors (mittig zwischen Scheibe und Rand)
+const knobAt = frac => { const a = -Math.PI / 2 + clamp(frac, 0, 1) * Math.PI * 2; return [(50 + 36.5 * Math.cos(a)).toFixed(2), (50 + 36.5 * Math.sin(a)).toFixed(2)]; };
 
 // ---------- Aktionen ----------
 function freeSpot(wd, ht) {
@@ -618,6 +628,7 @@ function addWidget(kind) {
   else if (kind === 'stopwatch') w = { ...base, type: 'stopwatch', mode: 'single', elapsedMs: 0, startedAt: null, results: [], width: 340, height: 230 };
   else if (kind === 'people') w = { ...base, type: 'stopwatch', mode: 'people', elapsedMs: 0, startedAt: null, results: [], width: 340, height: 460 };
   else if (extra.TYPES.includes(kind)) w = { ...base, ...extra.create(kind) };
+  else if (kind === 'dcam') w = { ...base, ...delaycam.create() };
   else if (kind === 'hall') { const list = hall.planList(), p = list.find(x => x.id === store.get().sport.activeHall) || list[0]; w = { ...base, type: 'hall', planId: p?.id ?? null, label: p?.title || 'Hallenplan', width: 500, height: 350 }; }
   else w = { ...base, type: 'interval', trainMs: 30000, pauseMs: 25000, sets: 12, rounds: 2, roundPauseMs: 120000, volume: 70, tones: { ...DEFAULT_INTERVAL_TONES }, elapsedMs: 0, startedAt: null, width: 340, height: 400 };
   Object.assign(w, freeSpot(w.width, w.height));
@@ -633,7 +644,7 @@ async function onClick(e) {
   if (wEl && selected !== wEl.dataset.wid) { selected = wEl.dataset.wid; root.querySelectorAll('.widget.selected').forEach(x => x.classList.remove('selected')); wEl.classList.add('selected'); }
   if (!b) return;
   const act = b.dataset.act, id = wEl?.dataset.wid, w = id ? wid(id) : null, now = clockNow();
-  if (extra.click(act, w, b)) return;
+  if (extra.click(act, w, b) || delaycam.click(act, w, b)) return;
   switch (act) {
     case 'layouts': layoutsDialog(); break;
     case 'album': albumDialog(); break;
@@ -710,7 +721,7 @@ document.addEventListener('submit', e => {
 function onPointerDown(e) {
   const wEl = e.target.closest('[data-wid]'); if (!wEl || e.button > 0 || isStack()) return;
   const resize = e.target.closest('[data-resize]');
-  const onFree = e.target.closest('[data-drag]') || (e.pointerType !== 'touch' && e.target.closest('.w-body') && !e.target.closest('button,input,textarea,select,a,form,.results,label,.bd-svg,.bd-bar,.wh-svg'));
+  const onFree = e.target.closest('[data-drag]') || (e.pointerType !== 'touch' && e.target.closest('.w-body') && !e.target.closest('button,input,textarea,select,a,form,.results,label,.bd-svg,.bd-bar,.wh-svg,.dcam,.dcw'));
   if (!resize && !onFree) return;
   if (e.target.closest('button')) return;
   e.preventDefault();
@@ -757,6 +768,7 @@ function settingsDialog(w) {
     ${toneFields(w)}<p class="muted small-text">Eine geänderte Dauer setzt nur diesen Timer zurück. „Am Ende ziehen“ zeigt nach Ablauf groß ein Kind bzw. eine Gruppe – Kinder, die als „fehlt heute“ markiert sind, werden übersprungen.</p>`;
   if (w.type === 'qr') body += `<label class="field">Link oder Text<textarea name="content" class="input" rows="4" maxlength="2000">${esc(w.content)}</textarea></label><p class="muted small-text">Der QR-Code wird direkt auf diesem Gerät erzeugt; der Text wird an keinen Dienst gesendet.</p>`;
   if (w.type === 'hall') { const list = hall.planList(); body += list.length ? `<label class="field">Hallenplan<select name="plan" class="select">${list.map(p => `<option value="${esc(p.id)}" ${p.id === w.planId ? 'selected' : ''}>${esc(p.title)}</option>`).join('')}</select></label><p class="muted small-text">Bearbeiten im Bereich Hallenpläne; Änderungen erscheinen hier sofort.</p>` : '<p class="muted">Noch kein Hallenplan. Lege einen im Bereich Hallenpläne an.</p>'; }
+  if (w.type === 'dcam') body += delaycam.settingsHtml();
   if (w.type === 'stopwatch') body += `<p class="muted small-text">${w.mode === 'people' ? 'Mehrpersonen-Stoppuhr: gemeinsame Uhr starten, für jede Person „Zeit speichern“ drücken.' : 'Einfache Stoppuhr mit Hundertstelsekunden.'}</p>`;
   if (w.type === 'interval') {
     const tones = { ...DEFAULT_INTERVAL_TONES, ...(w.tones || {}) };
@@ -789,6 +801,7 @@ function settingsDialog(w) {
         }
         ex?.apply(fd, x);
         if (x.type === 'hall' && fd.get('plan')) { const prevTitle = hall.planById(x.planId)?.title; x.planId = String(fd.get('plan')); const t = hall.planById(x.planId)?.title; if (t && (!x.label || x.label === prevTitle || x.label === 'Hallenplan')) x.label = t.slice(0, 60); }
+        if (x.type === 'dcam') delaycam.applySettings(fd);
         if (x.type === 'qr') { const v = String(fd.get('content')).trim(); if (v) qrSvg(v); x.content = v; }
         if (x.type === 'interval') {
           const next = { trainMs: Math.max(1000, readDur(fd, 'train')), pauseMs: readDur(fd, 'pause'), sets: clamp(Number(fd.get('sets')) || 1, 1, 99), rounds: clamp(Number(fd.get('rounds')) || 1, 1, 99), roundPauseMs: readDur(fd, 'rp') };

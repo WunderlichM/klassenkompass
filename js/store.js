@@ -6,7 +6,7 @@ import { animalName } from './animals.js';
 import { FORM_IDS, bandOf, normRules } from './hallplan.js';
 
 const KEY = 'klassenkompass.v1', ENC_KEY = 'klassenkompass.v1.enc';
-export const SCHEMA = 22;   // 22 = Objekt Check-in (2.40.0) – ältere Fassungen würden es beim Speichern löschen; 21 = bis zu 100 Bildschirm-Vorlagen (2.38.0); 20 = bis zu 40 Bildschirm-Vorlagen statt 12 (2.36.0) – ältere Fassungen würden überzählige beim Speichern löschen; 19 = Ruhe-Welt wird beim Abgleich nicht mehr aussortiert (2.31.8) – ältere Fassungen würden sie beim Speichern löschen; 18 = Favoriten des Bildschirms (screen.favs, 2.31.1); 17 = Ordnungsdienste je Lerngruppe mit Wechsel (duties, 2.31.0); 16 = Tier-Sammelalbum des Ei-Timers je Lerngruppe (screen.album, 2.30.0); 2 = Lerngruppen, Fach, Themen und Phasen der Hallenpläne (2.0.0); 3 = eigene Themenliste der Hallenpläne (2.1.0); 4 = Spielregeln je Hallenplan (2.2.0); 5 = weitere Bildschirm-Objekte, Vorlagen und Quiz-Differenzierung (2.5.0); 6 = Standardsitzplan (2.6.0); 7 = Raumplaner (2.7.0); 8 = Räume oben wählbar, Organisationsformen je Raum, Standardraum je Klasse (2.8.0); 9 = weitere Raumteile: Bildschirm, Tafel mit Beamer, Glastür, Tisch ohne Plätze (2.9.0); 10 = Tischart je Raum (room.tables, 2.9.2); 11 = Seite der Stühle je Tisch (side, 2.9.3); 12 = eigene Sporthallen (sport.gyms), Halle je Hallenplan und Standardhalle je Lerngruppe (2.10.0); 13 = gemeinsame Einteilung für Sitzordnung „Gemischt“ und Teams im Sportteil (2.12.0); 14 = Jeopardy: Spielbretter und laufendes Spiel im Quiz (2.20.0); 15 = Jeopardy-Ergebnisse (quiz.jresults) und Objekt Lautstärke-Ampel (2.25.0)
+export const SCHEMA = 23;   // 23 = Stundenplan (timetable), Objekt Delay-Cam, Ei-Timer bei Arbeitsaufträgen (2.41.0) – ältere Fassungen würden beides beim Speichern löschen; 22 = Objekt Check-in (2.40.0) – ältere Fassungen würden es beim Speichern löschen; 21 = bis zu 100 Bildschirm-Vorlagen (2.38.0); 20 = bis zu 40 Bildschirm-Vorlagen statt 12 (2.36.0) – ältere Fassungen würden überzählige beim Speichern löschen; 19 = Ruhe-Welt wird beim Abgleich nicht mehr aussortiert (2.31.8) – ältere Fassungen würden sie beim Speichern löschen; 18 = Favoriten des Bildschirms (screen.favs, 2.31.1); 17 = Ordnungsdienste je Lerngruppe mit Wechsel (duties, 2.31.0); 16 = Tier-Sammelalbum des Ei-Timers je Lerngruppe (screen.album, 2.30.0); 2 = Lerngruppen, Fach, Themen und Phasen der Hallenpläne (2.0.0); 3 = eigene Themenliste der Hallenpläne (2.1.0); 4 = Spielregeln je Hallenplan (2.2.0); 5 = weitere Bildschirm-Objekte, Vorlagen und Quiz-Differenzierung (2.5.0); 6 = Standardsitzplan (2.6.0); 7 = Raumplaner (2.7.0); 8 = Räume oben wählbar, Organisationsformen je Raum, Standardraum je Klasse (2.8.0); 9 = weitere Raumteile: Bildschirm, Tafel mit Beamer, Glastür, Tisch ohne Plätze (2.9.0); 10 = Tischart je Raum (room.tables, 2.9.2); 11 = Seite der Stühle je Tisch (side, 2.9.3); 12 = eigene Sporthallen (sport.gyms), Halle je Hallenplan und Standardhalle je Lerngruppe (2.10.0); 13 = gemeinsame Einteilung für Sitzordnung „Gemischt“ und Teams im Sportteil (2.12.0); 14 = Jeopardy: Spielbretter und laufendes Spiel im Quiz (2.20.0); 15 = Jeopardy-Ergebnisse (quiz.jresults) und Objekt Lautstärke-Ampel (2.25.0)
 export const SCREEN_W = 1280, SCREEN_H = 720, SCREEN_W_WIDE = 1680;
 // Bühnenbreite je Format: 16:9 (1280 × 720) oder 21:9 für Ultrawide-Bildschirme (1680 × 720)
 export const stageW = s => (s?.format === 'wide' ? SCREEN_W_WIDE : SCREEN_W);
@@ -262,7 +262,7 @@ function normSport(g, gymIds = new Set()) {
 // Objekte des Bildschirms: Zeit (bis 2.4.0) und – seit 2.5.0 – Zufallsauswahl, Arbeitsform, Auftragskarte, Stundenablauf,
 // Ruhezeichen, Dienste, Hilfe-Warteliste, Anzeigetafel, Stationen und Tafel, seit 2.19.0 Glücksrad (js/widgets.js)
 // Alle Objekt-Arten des Bildschirms – unbekannte werden beim Laden und Abgleichen aussortiert (2.31.8: 'calm' fehlte hier)
-const WIDGET_TYPES = ['timer', 'qr', 'stopwatch', 'interval', 'hall', 'pick', 'mode', 'task', 'agenda', 'signal', 'duty', 'queue', 'score', 'stations', 'board', 'wheel', 'noise', 'calm', 'checkin'];   // 'checkin' seit 2.40.0
+const WIDGET_TYPES = ['timer', 'qr', 'stopwatch', 'interval', 'hall', 'pick', 'mode', 'task', 'agenda', 'signal', 'duty', 'queue', 'score', 'stations', 'board', 'wheel', 'noise', 'calm', 'checkin', 'dcam'];   // 'checkin' seit 2.40.0, 'dcam' (Delay-Cam) seit 2.41.0
 const normWidgets = list => (Array.isArray(list) ? list : []).filter(w => w && WIDGET_TYPES.includes(w.type)).slice(0, 30).map(w => ({ ...w, id: String(w.id || uid()),
   x: int(w.x, 0, SCREEN_W_WIDE - 60, 40), y: int(w.y, 0, SCREEN_H - 60, 40), width: int(w.width, 120, SCREEN_W_WIDE, 300), height: int(w.height, 120, SCREEN_H, 260), label: str(w.label, 60) }));
 const BACKGROUNDS = ['mint', 'paper', 'night'];
@@ -287,11 +287,30 @@ function normDuties(d, ids) {
 }
 // Favoriten (seit 2.31.1): gespeicherte Objekte samt Einstellungen, die oben in der Leiste stehen
 const normFavs = f => (Array.isArray(f) ? f : []).slice(0, 24).map(x => ({ id: String(x?.id || uid()), name: str(x?.name, 40), w: x?.w && typeof x.w === 'object' ? normWidgets([x.w])[0] : null })).filter(x => x.name && x.w);
-function normScreen(s) {
+// Seit 2.41.0 ist bei Arbeitsaufträgen der Ei-Timer Standard: Beim ersten Laden mit Datenstand < 23 bekommen Anordnungen
+// mit einer Auftragskarte (ohne eigene Überschriften wie „Aufräumen“/„Dienste“) statt des Kreis-Timers den Ei-Timer.
+function eggForTasks(list) {
+  if (!Array.isArray(list) || !list.some(w => w?.type === 'task' && !(w.heads && Object.values(w.heads).some(Boolean)))) return list;
+  return list.map(w => (w?.type === 'timer' && w.style === 'circle' ? { ...w, style: 'egg', label: w.label === 'Kreis' ? 'Ei' : w.label } : w));
+}
+function normScreen(s, schema = SCHEMA) {
   if (!s || !Array.isArray(s.widgets)) return defaultScreen();
+  if (schema < 23) s = { ...s, widgets: eggForTasks(s.widgets), layouts: Array.isArray(s.layouts) ? s.layouts.map(l => (l && typeof l === 'object' ? { ...l, widgets: eggForTasks(l.widgets) } : l)) : s.layouts };
   // Vorlagen (seit 2.5.0): gespeicherte Anordnungen, z. B. Ankommen, Arbeitsphase, Aufräumen
   const layouts = (Array.isArray(s.layouts) ? s.layouts : []).filter(l => l && str(l.name, 40)).slice(0, 100).map(l => ({ id: String(l.id || uid()), name: str(l.name, 40), background: BACKGROUNDS.includes(l.background) ? l.background : 'mint', widgets: normWidgets(l.widgets) }));
   return { background: BACKGROUNDS.includes(s.background) ? s.background : 'mint', zoom: s.zoom || 'auto', format: s.format === 'wide' ? 'wide' : 'std', widgets: normWidgets(s.widgets), layouts, favs: normFavs(s.favs), album: normAlbum(s.album) };
+}
+// Stundenplan (seit 2.41.0, js/timetable.js)
+const HM_RE = /^\d{2}:\d{2}$/;
+export function normTimetable(t) {
+  if (!t || typeof t !== 'object') return { times: [], rows: [], free: '', mode: 'hint' };
+  const times = (Array.isArray(t.times) ? t.times : []).filter(x => x && HM_RE.test(x.from) && HM_RE.test(x.to)).slice(0, 16).map(x => ({ n: int(x.n, 1, 16, 1), from: x.from, to: x.to }));
+  const AREAS = ['', 'bildschirm', 'stunden', 'gruppen', 'hallenplaene', 'quiz'];
+  const rows = (Array.isArray(t.rows) ? t.rows : []).filter(r => r && typeof r === 'object').slice(0, 80).map(r => {
+    const a = int(r.a, 1, 16, 1);
+    return { id: String(r.id || uid()), day: int(r.day, 1, 5, 1), a, b: int(r.b, a, 16, a), subject: str(r.subject, 30), cls: str(r.cls, 20), gid: str(r.gid, 40), area: AREAS.includes(r.area) ? r.area : '' };
+  });
+  return { times, rows, free: str(t.free, 600), mode: t.mode === 'auto' ? 'auto' : 'hint' };
 }
 // ---------- Hallenpläne ----------
 export const HALL_MAX = 120;
@@ -496,7 +515,7 @@ export function normalize(raw) {
   return { schema: SCHEMA, active,
     technik: { classes, activeId: classes.some(c => c.id === raw.technik?.activeId) ? raw.technik.activeId : classes[0]?.id ?? null, rooms },
     sport: { groups, activeId: groups.some(g => g.id === raw.sport?.activeId) ? raw.sport.activeId : groups[0]?.id ?? null, ...hallPart(raw.sport, gyms) },
-    quiz: normQuiz(raw.quiz), screen: normScreen(raw.screen), duties: normDuties(raw.duties, new Set([...classes, ...groups].map(x => x.id))), welcomed: !!raw.welcomed };
+    quiz: normQuiz(raw.quiz), screen: normScreen(raw.screen, Number(raw.schema) || 0), duties: normDuties(raw.duties, new Set([...classes, ...groups].map(x => x.id))), timetable: normTimetable(raw.timetable), welcomed: !!raw.welcomed };
 }
 
 // ---------- Export / Import ----------

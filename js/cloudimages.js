@@ -85,6 +85,15 @@ async function reconcile({ list = false } = {}) {
       const rec = await images.getRecord(id).catch(() => null);
       if (rec) await upload(id, rec.blob);
     }
+    // Seit 2.41.0: alle verwendeten Bilder, die im Konto liegen, vorab aufs Gerät holen – dann laufen Quiz und
+    // Hallenpläne auch ohne Internet (nicht erst, wenn das Bild zum ersten Mal gezeigt wird)
+    let fetched = 0;
+    for (const id of used) {
+      if (!known.has(id) || !navigator.onLine) continue;
+      if (await images.getRecord(id).catch(() => null)) continue;
+      if (await images.ensureLocal(id)) fetched++;
+    }
+    if (fetched) dispatchEvent(new Event('kk-images'));
     // Auf diesem Gerät fehlende Bilder, die jetzt im Konto liegen: neu zeichnen lassen
     const miss = images.missingIds().filter(id => known.has(id));
     if (miss.length) { images.retry(miss); dispatchEvent(new Event('kk-images')); }

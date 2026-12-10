@@ -834,7 +834,7 @@ function agendaAuto(w, a) {
   if (prev === undefined || prev === key || a.state !== 'run') return;
   const it = a.items[a.idx], r = a.rows[a.idx]; if (!it || !r) return;
   const mode = MODES[it.mode] ? it.mode : null; if (!mode && !it.timer) return;
-  const ws = store.get().screen.widgets, tm = it.timer ? ws.find(x => x.type === 'timer' && x.style !== 'egg') || ws.find(x => x.type === 'timer') : null;
+  const ws = store.get().screen.widgets, tm = it.timer ? ws.find(x => x.type === 'timer') : null;   // seit 2.41.0 auch der Ei-Timer (Standard bei Arbeitsaufträgen)
   const needMode = mode && ws.some(x => x.type === 'mode' && x.mode !== mode), needTimer = tm && tm.endsAt !== r.to;
   if (!needMode && !needTimer) return;
   store.update(s => s.screen.widgets.forEach(x => {

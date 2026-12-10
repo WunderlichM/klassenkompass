@@ -1,7 +1,12 @@
-// Bereich Delay-Cam: Kamerabild mit einstellbarer Verzögerung zeigen (z. B. Sport: Bewegung ausführen, umdrehen, sich selbst sehen).
+// Delay-Cam: Kamerabild mit einstellbarer Verzögerung zeigen (z. B. Sport: Bewegung ausführen, umdrehen, sich selbst sehen).
 // Wiederholung in Zeitlupe, Einzelbilder, Spiegeln, Kamerawechsel. Nichts wird gespeichert oder übertragen:
 // die Bilder liegen nur im Arbeitsspeicher und werden beim Beenden verworfen.
-import { esc, icon, toast, helpCard } from './ui.js';
+// Seit 2.41.0 ein Objekt auf dem Bildschirm (Typ `dcam`) statt eines eigenen Bereichs: Das Kamerabild läuft im Objekt,
+// „Vollbild“ macht es bildschirmfüllend. Einstellungen gelten je Gerät (die Kamera gehört zum Gerät); im Bildschirm-Stand
+// steht nur das Objekt selbst. Die alte Adresse #/delaycam setzt das Objekt auf den Bildschirm.
+import { esc, icon, toast } from './ui.js';
+import * as store from './store.js';
+import { uid } from './engine.js';
 
 const KEY = 'klassenkompass.delaycam';
 const DELAYS = [2, 3, 5, 8, 10, 15, 20, 30];
@@ -18,96 +23,89 @@ function save() { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catc
 const clampDelay = v => Math.max(MIN_DELAY, Math.min(MAX_DELAY, Math.round(Number(v) * 2) / 2 || 5));
 const fmt = s => (Math.round(s * 10) / 10).toLocaleString('de-DE', { maximumFractionDigits: 1 });
 
-let root = null, cam = null;
+// laufende Kameras je Objekt (höchstens eine gleichzeitig)
+const cams = new Map();
 
 // Läuft gerade eine Delay-Cam? (App-Sperre wartet dann)
-export const busy = () => !!cam;
+export const busy = () => cams.size > 0;
 
+// ---------- Alte Adresse #/delaycam: Objekt auf den Bildschirm setzen ----------
 export function mount(el) {
-  root = el;
-  el.onclick = onClick;
-  el.onchange = onChange;
-  el.oninput = onInput;
-  draw();
-  return () => { cam?.close(); el.onclick = el.onchange = el.oninput = null; root = null; };
-}
-
-function draw() {
-  if (!root) return;
-  const ok = !!navigator.mediaDevices?.getUserMedia;
-  root.innerHTML = `
-  <section class="page dcam-page">
-    <div class="page-head">
-      <div>
-        <p class="eyebrow">Delay-Cam · Sport</p>
-        <h1>Delay-Cam<span class="dot">.</span></h1>
-        <p class="sub">Bewegung ausführen, umdrehen – und sich mit Verzögerung selbst sehen.</p>
-      </div>
-    </div>
-    <div class="dcam-grid">
-      <div class="card dcam-setup">
-        <h3>${icon('clock', 16)} Verzögerung</h3>
-        <div class="dcam-delay"><b data-v="delay">${fmt(prefs.delay)}</b><span>Sekunden</span></div>
-        <input type="range" class="dcam-range" name="delay" min="${MIN_DELAY}" max="${MAX_DELAY}" step="0.5" value="${prefs.delay}" aria-label="Verzögerung in Sekunden">
-        <div class="dcam-chips" role="group" aria-label="Schnellwahl">${DELAYS.map(d => `<button type="button" class="chip${d === prefs.delay ? ' on' : ''}" data-delay="${d}">${d} s</button>`).join('')}</div>
-        <div class="dcam-opts">
-          <div class="field-label">Kamera</div>
-          <div class="seg" role="group" aria-label="Kamera">${[['environment', 'Rückkamera'], ['user', 'Frontkamera']].map(([v, l]) => `<button type="button" data-facing="${v}" class="${prefs.facing === v ? 'on' : ''}" aria-pressed="${prefs.facing === v}">${l}</button>`).join('')}</div>
-          <label class="check"><input type="checkbox" name="mirror" ${prefs.mirror ? 'checked' : ''}> Bild spiegeln (wie ein Spiegel – bei der Frontkamera üblich)</label>
-          <label class="check"><input type="checkbox" name="live" ${prefs.live ? 'checked' : ''}> Live-Bild klein in der Ecke zeigen</label>
-          <div class="two">
-            <label class="field">Bildqualität<select class="select" name="quality">${Object.entries(QUALITY).map(([k, q]) => `<option value="${k}" ${prefs.quality === k ? 'selected' : ''}>${esc(q.label)}</option>`).join('')}</select></label>
-            <label class="field">Bilder pro Sekunde<select class="select" name="fps">${[30, 15].map(f => `<option value="${f}" ${prefs.fps === f ? 'selected' : ''}>${f}${f === 30 ? ' (flüssig)' : ' (ältere Geräte)'}</option>`).join('')}</select></label>
-          </div>
-        </div>
-        ${ok ? `<button type="button" class="btn primary big full" data-act="start">${icon('camera', 20)} Delay-Cam starten</button>`
-          : `<div class="notice">Dieser Browser kann nicht auf die Kamera zugreifen. Bitte einen aktuellen Browser (Chrome, Safari, Edge, Firefox) verwenden und die Seite über https öffnen.</div>`}
-      </div>
-      <div class="dcam-side">${helpCard('delaycam', `${icon('bulb', 16)} So geht's`, `        <ol class="help-list steps">
-          <li>Tablet oder Handy auf ein Stativ, eine Bank oder an die Wand stellen – Kamera zur Übungsstelle, Bildschirm dorthin, wo die Kinder nach der Übung hinschauen.</li>
-          <li>Verzögerung so wählen, dass Übung plus Rückweg hineinpasst (Rolle oder Wurf: etwa 5–8 s, Anlauf mit Sprung: 10–15 s).</li>
-          <li>Starten. Bis die Verzögerung erreicht ist, siehst du das Live-Bild zum Ausrichten; dann läuft das verzögerte Bild ohne Unterbrechung.</li>
-          <li><b>Pause</b> hält das Bild an: mit dem Regler durch die letzten Sekunden fahren, Einzelbilder vor und zurück, in Zeitlupe abspielen. <b>Weiter</b> startet die Verzögerung neu.</li>
-        </ol>
-        <p class="muted small-text"><b>Tasten:</b> Leertaste Pause/Weiter · ← → Einzelbild · + − Verzögerung · F Vollbild · Esc Beenden</p>`, 'dcam-help')}
-      <div class="notice dcam-privacy dcam-privacy-out">${icon('lock', 14)}<span>Es wird <b>nichts aufgenommen, gespeichert oder übertragen</b>. Die Bilder liegen nur kurz im Arbeitsspeicher dieses Geräts und sind beim Beenden weg. Bitte trotzdem nur zeigen, wenn alle im Bild einverstanden sind.</span></div></div>
-    </div>
-  </section>`;
-}
-
-function setDelay(v) {
-  prefs.delay = clampDelay(v); save();
-  if (!root) return;
-  const b = root.querySelector('[data-v=delay]'); if (b) b.textContent = fmt(prefs.delay);
-  const r = root.querySelector('input[name=delay]'); if (r && Number(r.value) !== prefs.delay) r.value = prefs.delay;
-  root.querySelectorAll('[data-delay]').forEach(c => c.classList.toggle('on', Number(c.dataset.delay) === prefs.delay));
-}
-
-function onClick(e) {
-  const t = e.target.closest('button'); if (!t) return;
-  if (t.dataset.delay) return setDelay(t.dataset.delay);
-  if (t.dataset.facing) {
-    prefs.facing = t.dataset.facing; prefs.mirror = prefs.facing === 'user'; save(); draw(); return;
+  el.innerHTML = '';
+  const s = store.get().screen;
+  if (!s.widgets.some(w => w.type === 'dcam')) {
+    if (s.widgets.length >= 30) toast('Der Bildschirm ist voll (30 Objekte). Bitte ein Objekt entfernen und die Delay-Cam unten unter „Anzeige“ hinzufügen.', { kind: 'warn' });
+    else store.update(st => { st.screen.widgets.push({ id: uid(), label: 'Delay-Cam', ...create(), x: 40, y: 30 }); });
   }
-  if (t.dataset.act === 'start') start();
-}
-function onInput(e) { if (e.target.name === 'delay') setDelay(e.target.value); }
-function onChange(e) {
-  const n = e.target.name;
-  if (n === 'mirror' || n === 'live') { prefs[n] = e.target.checked; save(); }
-  else if (n === 'quality') { prefs.quality = QUALITY[e.target.value] ? e.target.value : 'hd'; save(); }
-  else if (n === 'fps') { prefs.fps = Number(e.target.value) === 15 ? 15 : 30; save(); }
+  queueMicrotask(() => { location.hash = '#/bildschirm'; });
+  return () => {};
 }
 
-function start() {
-  if (cam) return;
-  cam = openCam({ onClose: () => { cam = null; draw(); } });
+// ---------- Objekt ----------
+export const MIN = [320, 260];
+export const create = () => ({ type: 'dcam', width: 720, height: 460 });
+export function widgetInner() {
+  const ok = !!navigator.mediaDevices?.getUserMedia;
+  return `<div class="dcw" data-dcam-host><div class="dcw-idle">
+    <div class="dcw-head">${icon('camera', 22)}<b>Delay-Cam</b><span class="muted">Bewegung ausführen, umdrehen, sich selbst sehen</span></div>
+    <div class="dcw-delay"><button type="button" class="round-btn" data-act="dcam-less" aria-label="Verzögerung kürzer">−</button><span><b data-dcv>${fmt(prefs.delay)}</b> s Verzögerung</span><button type="button" class="round-btn" data-act="dcam-more" aria-label="Verzögerung länger">+</button></div>
+    <div class="dcw-chips">${DELAYS.map(d => `<button type="button" class="chip${d === prefs.delay ? ' on' : ''}" data-act="dcam-delay" data-d="${d}">${d} s</button>`).join('')}</div>
+    <div class="seg dcw-seg" role="group" aria-label="Kamera">${[['environment', 'Rückkamera'], ['user', 'Frontkamera']].map(([v, l]) => `<button type="button" data-act="dcam-facing" data-f="${v}" class="${prefs.facing === v ? 'on' : ''}" aria-pressed="${prefs.facing === v}">${l}</button>`).join('')}</div>
+    ${ok ? `<button type="button" class="btn primary dcw-go" data-act="dcam-start">${icon('play', 16)} Kamera starten</button>`
+    : '<p class="notice small-text">Dieser Browser kann nicht auf die Kamera zugreifen (aktuellen Browser und https nutzen).</p>'}
+    <p class="dcw-note">${icon('lock', 12)} Nichts wird aufgenommen, gespeichert oder übertragen – das Bild bleibt auf diesem Gerät.</p></div></div>`;
+}
+function setDelayIn(root, v) {
+  prefs.delay = clampDelay(v); save();
+  root?.querySelectorAll('[data-dcv]').forEach(b => { b.textContent = fmt(prefs.delay); });
+  root?.querySelectorAll('[data-act=dcam-delay]').forEach(c => c.classList.toggle('on', Number(c.dataset.d) === prefs.delay));
+}
+// Klicks im Objekt (aus screen.js); true = erledigt
+export function click(act, w, b) {
+  if (!act?.startsWith('dcam') || !w) return false;
+  const box = b.closest('.widget');
+  if (act === 'dcam-delay') setDelayIn(box, b.dataset.d);
+  else if (act === 'dcam-less') setDelayIn(box, [...DELAYS].reverse().find(x => x < prefs.delay) ?? prefs.delay - 1);
+  else if (act === 'dcam-more') setDelayIn(box, DELAYS.find(x => x > prefs.delay) ?? prefs.delay + 5);
+  else if (act === 'dcam-facing') { prefs.facing = b.dataset.f === 'user' ? 'user' : 'environment'; prefs.mirror = prefs.facing === 'user'; save(); box.querySelectorAll('[data-act=dcam-facing]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); }
+  else if (act === 'dcam-start') startIn(w.id, box.querySelector('[data-dcam-host]'));
+  return true;
+}
+function startIn(id, host) {
+  if (!host || cams.has(id)) return;
+  for (const [, c] of cams) c.close();   // nur eine Kamera gleichzeitig
+  host.classList.add('running');
+  const c = openCam({ host, onClose: () => { cams.delete(id); c.el.parentNode?.classList?.remove('running'); } });
+  cams.set(id, c);
+}
+// Nach dem Neuzeichnen des Bildschirms: laufende Kamera in ihr (neues) Objekt zurückhängen; ist das Objekt weg, beenden
+export function adopt(root, widgets) {
+  for (const [id, c] of cams) {
+    if (!widgets.some(w => w.id === id && w.type === 'dcam')) { c.close(); continue; }
+    const host = root?.querySelector(`[data-wid="${CSS.escape(id)}"] [data-dcam-host]`); if (!host) continue;
+    host.classList.add('running');
+    if (c.el.parentNode !== host) { host.append(c.el); c.resume(); }
+  }
+}
+export function closeAll() { for (const [, c] of cams) c.close(); }
+// Einstellungen am Zahnrad (je Gerät)
+export function settingsHtml() {
+  return `<div class="two"><label class="field">Bildqualität<select class="select" name="dc_quality">${Object.entries(QUALITY).map(([k, q]) => `<option value="${k}" ${prefs.quality === k ? 'selected' : ''}>${esc(q.label)}</option>`).join('')}</select></label>
+    <label class="field">Bilder pro Sekunde<select class="select" name="dc_fps">${[30, 15].map(f => `<option value="${f}" ${prefs.fps === f ? 'selected' : ''}>${f}${f === 30 ? ' (flüssig)' : ' (ältere Geräte)'}</option>`).join('')}</select></label></div>
+    <label class="check"><input type="checkbox" name="dc_mirror" ${prefs.mirror ? 'checked' : ''}> Bild spiegeln (wie ein Spiegel – bei der Frontkamera üblich)</label>
+    <label class="check"><input type="checkbox" name="dc_live" ${prefs.live ? 'checked' : ''}> Live-Bild klein in der Ecke zeigen</label>
+    <p class="muted small-text">Diese Einstellungen und die Verzögerung gelten nur für dieses Gerät. Tablet oder Handy aufs Stativ, Kamera zur Übungsstelle; Verzögerung so wählen, dass Übung und Rückweg hineinpassen (Rolle, Wurf etwa 5–8 s, Anlauf mit Sprung 10–15 s). Pause hält das Bild an: Regler, Einzelbilder, Zeitlupe. Tasten (Objekt angeklickt): Leertaste Pause/Weiter · ← → Einzelbild · + − Verzögerung · F Vollbild.</p>`;
+}
+export function applySettings(fd) {
+  prefs.quality = QUALITY[fd.get('dc_quality')] ? String(fd.get('dc_quality')) : 'hd';
+  prefs.fps = Number(fd.get('dc_fps')) === 15 ? 15 : 30;
+  prefs.mirror = fd.get('dc_mirror') === 'on'; prefs.live = fd.get('dc_live') === 'on'; save();
 }
 
-// ---------- Laufende Delay-Cam (Vollbild-Ebene) ----------
-function openCam({ onClose }) {
+// ---------- Laufende Delay-Cam (im Objekt; „Vollbild“ macht sie bildschirmfüllend) ----------
+function openCam({ onClose, host }) {
   const el = document.createElement('div');
-  el.className = 'dcam';
+  el.className = 'dcam inwidget';
   el.tabIndex = -1;
   el.innerHTML = `
     <canvas class="dcam-view"></canvas>
@@ -143,8 +141,7 @@ function openCam({ onClose }) {
         <button type="button" class="dcam-btn" data-c="next" aria-label="Einzelbild vor" hidden>${icon('forward', 22)}</button>
       </div>
     </div>`;
-  document.body.append(el);
-  document.body.classList.add('dcam-on');
+  host.append(el);
   el.focus({ preventScroll: true });
 
   const $ = k => el.querySelector(`[data-s=${k}]`);
@@ -353,9 +350,9 @@ function openCam({ onClose }) {
     replayT = t0 + (t1 - t0) * Number(e.target.value) / 1000;
   });
   const onKey = e => {
-    if (e.target.closest?.('input, select, textarea') && e.key !== 'Escape') return;
+    if (e.target.closest?.('input, select, textarea')) return;
     const k = e.key;
-    if (k === 'Escape') { if (document.fullscreenElement) return; e.preventDefault(); close(); }
+    if (k === 'Escape') return;   // Esc verlässt nur das Vollbild (Browser); Beenden über den Knopf
     else if (k === ' ' || k === 'k') { e.preventDefault(); el.querySelector('[data-c=pause]').click(); }
     else if (k === 'ArrowLeft') { e.preventDefault(); if (!paused) setPaused(true); step(-1); }
     else if (k === 'ArrowRight') { e.preventDefault(); step(1); }
@@ -364,13 +361,14 @@ function openCam({ onClose }) {
     else if (k === 'Enter' && paused) { e.preventDefault(); setPaused(false); }
     else if (k === 'f' || k === 'F') { e.preventDefault(); fullscreen(); }
     else return;
+    e.stopPropagation();   // nicht zusätzlich das Objekt auf dem Bildschirm verschieben
     poke();
   };
-  document.addEventListener('keydown', onKey);
+  el.addEventListener('keydown', onKey);
 
   function fullscreen() {
-    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
-    else (el.requestFullscreen?.() || document.documentElement.requestFullscreen?.())?.catch?.(() => {});
+    if (document.fullscreenElement === el) document.exitFullscreen?.().catch(() => {});
+    else el.requestFullscreen?.()?.catch?.(() => {});
   }
 
   // --- Kamera ---
@@ -433,18 +431,20 @@ function openCam({ onClose }) {
     cancelAnimationFrame(raf); clearTimeout(hideT);
     stream?.getTracks().forEach(t => t.stop());
     wake?.release?.().catch(() => {});
-    document.removeEventListener('keydown', onKey);
+    el.removeEventListener('keydown', onKey);
     document.removeEventListener('visibilitychange', onVis);
     removeEventListener('resize', fitCanvas);
-    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    if (document.fullscreenElement === el) document.exitFullscreen?.().catch(() => {});
     shownBmp?.close?.(); shownBmp = null; frames = []; bytes = 0;
-    el.remove(); document.body.classList.remove('dcam-on');
     onClose?.();
+    el.remove();
   }
 
   syncDelay(); setPip(prefs.live); setMirror(prefs.mirror); syncPlay(); poke();
   fitCanvas();
   raf = requestAnimationFrame(tick);
   startStream().then(keepAwake);
-  return { close };
+  // nach dem Umhängen in ein neu gezeichnetes Objekt: Video läuft weiter (Browser hält es beim Entfernen an)
+  const resume = () => { video.play().catch(() => {}); fitCanvas(); };
+  return { close, el, resume };
 }

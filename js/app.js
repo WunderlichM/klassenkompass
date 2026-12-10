@@ -17,10 +17,12 @@ import * as theme from './theme.js';
 import * as lock from './lock.js';
 import * as importer from './importer.js';
 import * as links from './links.js';
+import * as timetable from './timetable.js';
+import * as offline from './offline.js';
 import { hooks } from './ui.js';
 import { MUSIC_MODES, musicMode, musicSupported, setMusicMode, testMusic } from './sound.js';
 
-export const VERSION = '2.40.0';
+export const VERSION = '2.41.0';
 // Bereiche (seit 2.0.0 nach Werkzeugen statt nach Fächern)
 const ROUTES = { '': { mod: gruppen, title: 'Gruppen', theme: '#c4501e', cls: 't-technik' },
   turniere: { mod: turniere, title: 'Turniere & Ranglisten', theme: '#2f6b55', cls: 't-sport' },
@@ -28,7 +30,7 @@ const ROUTES = { '': { mod: gruppen, title: 'Gruppen', theme: '#c4501e', cls: 't
   quiz: { mod: quiz, title: 'Kartenquiz', theme: '#a65a2a', cls: 't-quiz' },
   jeopardy: { mod: jeopardy, title: 'Jeopardy', theme: '#a65a2a', cls: 't-quiz', nav: 'quiz' },
   bildschirm: { mod: screen, title: 'Unterrichtsbildschirm', theme: '#3d5a99', cls: 't-screen' },
-  delaycam: { mod: delaycam, title: 'Delay-Cam', theme: '#94650f', cls: 't-dcam' } };
+  delaycam: { mod: delaycam, title: 'Delay-Cam', theme: '#3d5a99', cls: 't-screen', nav: 'bildschirm' } };   // seit 2.41.0 Objekt im Bildschirm; die Adresse setzt es dorthin
 // Frühere Adressen: #/sport öffnet Gruppen → Teams, #/gruppen ist dasselbe wie #/
 const ALIASES = { gruppen: '', sport: '', technik: '', hallenplan: 'hallenplaene', delay: 'delaycam', 'delay-cam': 'delaycam' };
 
@@ -51,7 +53,6 @@ const NAV = cls => `<nav class="${cls}" aria-label="Bereiche">
       <a href="#/hallenplaene" data-route="hallenplaene">${icon('hall', 16)}<span>Hallenpläne</span></a>
       <a href="#/quiz" data-route="quiz">${icon('cards', 16)}<span>Quiz</span></a>
       <a href="#/bildschirm" data-route="bildschirm">${icon('screen', 16)}<span>Bildschirm</span></a>
-      <a href="#/delaycam" data-route="delaycam">${icon('camera', 16)}<span>Delay-Cam</span></a>
     </nav>`;
 function shell() {
   document.getElementById('app').innerHTML = `
@@ -65,6 +66,7 @@ function shell() {
       <button class="icon-btn" id="menu-btn" aria-label="Daten und Hilfe" title="Daten und Hilfe">${icon('gear')}</button>
     </div>
   </header>
+  <div id="nowbar" class="nowbar no-present no-print" hidden></div>
   <main id="view" tabindex="-1"></main>
   ${NAV('nav nav-bottom no-present no-print')}
   <footer class="foot no-present no-print">KlassenKompass ${VERSION}<button class="link foot-update" id="foot-update" ${window.__kkUpdate ? '' : 'hidden'}> · Neue Version – jetzt laden</button> · <span id="foot-store">${footStore()}</span> · <button class="link" id="foot-help">Hilfe &amp; Datenschutz</button></footer>`;
@@ -108,6 +110,8 @@ function menuDialog() {
       <button type="button" class="menu-item${lock.enabled() ? '' : ' recommend'}" data-m="lock">${icon('lock')}<span><b>${lock.enabled() ? 'App-Sperre · an' : 'App-Sperre einrichten (empfohlen)'}</b><small>${lock.enabled() ? esc(lock.describe()) : 'Daten auf diesem Gerät mit einem Passwort verschlüsseln. Nach einer Zeit ohne Bedienung sperrt sich die App.'}</small></span></button>
       <div class="menu-item theme-item">${icon('moon')}<span><b>Design</b><small>Automatisch folgt der Einstellung des Geräts. Gilt nur für dieses Gerät.</small></span>
         <div class="seg" role="group" aria-label="Design">${[['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']].map(([v, l]) => `<button type="button" data-theme-opt="${v}" class="${theme.get() === v ? 'on' : ''}" aria-pressed="${theme.get() === v}">${l}</button>`).join('')}</div></div>
+      <button type="button" class="menu-item" data-m="timetable">${icon('clock')}<span><b>Stundenplan${(s.timetable?.rows?.length) ? ' · ' + s.timetable.rows.length + ' Einträge' : ''}</b><small>Stundenzeiten und Unterricht eintragen – die App zeigt die laufende Stunde und öffnet Lerngruppe, Bereich und Vorlagen des Tages.</small></span></button>
+      <button type="button" class="menu-item" data-m="offline">${icon('download')}<span><b>Offline bereit?</b><small data-offline>Wird geprüft …</small></span></button>
       <button type="button" class="menu-item" data-m="music">${icon('volume')}<span><b>Musik bei Signalen · ${esc(MUSIC_MODES[musicMode()].name)}</b><small>Läuft auf diesem Gerät Musik (z. B. Spotify, YouTube), kann die App sie bei Timer-Signalen leiser stellen oder kurz anhalten. Testen und auswählen.</small></span></button>
       <button type="button" class="menu-item" data-m="export">${icon('download')}<span><b>Daten exportieren</b><small>Mit Passwort verschlüsselte Sicherungsdatei herunterladen – für ein anderes Gerät oder als Backup.</small></span></button>
       <button type="button" class="menu-item" data-m="import">${icon('upload')}<span><b>Importieren</b><small>Fragensätze, Hallenpläne, Lerngruppen oder eine Sicherung – Datei, eingefügter Text oder Zwischenablage.</small></span></button>
@@ -123,6 +127,9 @@ function menuDialog() {
       el.querySelector('[data-m=help]').onclick = () => { close(); helpDialog(); };
       el.querySelector('[data-m=lock]').onclick = () => { close(); lockDialog(); };
       el.querySelector('[data-m=music]').onclick = () => { close(); musicDialog(); };
+      el.querySelector('[data-m=timetable]').onclick = () => { close(); timetable.editDialog(); };
+      const ob = el.querySelector('[data-offline]'); offline.check().then(i => { if (i && ob) ob.textContent = i.text + (i.ok ? '' : ' – mit Konto werden fehlende Bilder geholt, sobald Internet da ist.'); });
+      el.querySelector('[data-m=offline]').onclick = () => offline.check().then(i => i && toast(i.text, { kind: i.ok ? '' : 'warn' }));
       const ab = el.querySelector('[data-m=account]'); if (ab) ab.onclick = () => { close(); accountDialog(); };
       el.querySelector('[data-m=import]').onclick = () => { close(); openImport(); };
       el.querySelector('[data-m=reset]').onclick = async () => {
@@ -277,7 +284,7 @@ function helpDialog() {
       <li><b>Quiz:</b> Kartenquiz – die Kinder antworten mit gedruckten Karten, ohne eigenes Gerät. Im Quiz gibt es keine Namen, nur Tiere: Karte 1 ist immer der Adler, Karte 2 der Biber … – in jeder Klasse gleich, ein Kartensatz reicht für alle Klassen. Quiz-Klasse mit Name und Kinderzahl anlegen (bei weniger Kindern fallen die letzten Tiere weg), Karten und das Zuordnungsblatt drucken (die Kinder schreiben ihren Namen neben ihr Tier; das Blatt bleibt bei dir), Fragensatz anlegen (Fragen und Antworten auch mit Bild), fehlende Kinder als „Fehlt heute“ markieren, „Quiz starten“ und am Beamer zeigen. Das Quiz läuft dort als Bühne mit Tönen und Denkmusik (Lautsprecher-Knopf: an/aus, Lautstärke, Probehören); nach dem Auflösen zeigt „Zwischenstand“ die besten fünf Tiere. Die Kinder halten ihre Karte mit der gewählten Antwort nach oben; das Handy scannt die ganze Klasse auf einmal. Jede Klasse hat eine Rangliste über alle Quiz (sortiert nach Anteil richtiger Antworten), die sich zeigen, als CSV speichern und neu beginnen lässt. Unter „Differenzierung“ lassen sich bei Bedarf einschalten: Zweite Chance (erst nur die Verteilung zeigen, beraten, Karten noch einmal zeigen), G- und M-Fassung einer Frage (je Tier wählbar), Klassenziel, Abschluss ohne Podium und Vorlesen; je Frage außerdem Sternchenfrage, Thema und Tipp. Ausgeschaltet läuft das Quiz wie gewohnt. Mit Konto: Quiz am PC starten, auf dem Handy (gleiches Konto) Quiz → „Karten scannen“. Ohne Konto: Quiz auf dem Gerät mit Kamera starten und „Hier scannen“. Bilder im Quiz: Mit Konto sind sie auf allen deinen Geräten da (einmal geladen, danach auch offline). Ohne Konto bleiben sie auf dem Gerät, auf dem sie eingefügt wurden, und kommen über „Daten exportieren/importieren“ auf andere Geräte.</li>
       <li><b>Jeopardy</b> (Quiz → Umschalter „Jeopardy“): Spielbrett mit Kategorien und Fragen zu 20–100 Punkten anlegen oder importieren, Lerngruppe wählen (die Teams kommen aus Gruppen → Teams, gedacht sind 4), „Spiel starten“ und am Beamer zeigen. Das Team am Zug wählt ein Feld und antwortet mündlich, du tippst „Richtig“ oder „Falsch“; bei „Falsch“ dürfen die anderen Teams klauen, Minuspunkte gibt es nicht. Punkte per Klick auf den Punktestand korrigieren. Am Ende Siegerehrung mit Podium.</li>
       <li><b>Bildschirm:</b> Timer, Stoppuhren, Intervalltimer, QR-Codes und Hallenpläne frei anordnen und groß zeigen – dazu Zufallsauswahl, Glücksrad, Arbeitsform (auf Wunsch mit Lautstärke-Ampel), Auftragskarte, Stundenablauf, Ruhezeichen, Dienste, Hilfe-Warteliste, Anzeigetafel, Stationen und eine Tafel zum Schreiben und Malen. Der Endton jedes Timers ist wählbar (Standard: Klangschale; Zahnrad am Timer). „Vorlagen“ speichert Anordnungen und lädt sie wieder. Läuft auf dem Gerät Musik, kann die App sie bei Signalen leiser stellen oder kurz anhalten (Zahnrad → „Musik bei Signalen“).</li>
-      <li><b>Delay-Cam:</b> zeigt das Kamerabild mit einstellbarer Verzögerung (1–60 s) – z. B. im Sport: Übung turnen, umdrehen und sich selbst sehen. Tablet oder Handy aufstellen, Verzögerung wählen, „Delay-Cam starten“. Bis die Verzögerung erreicht ist, zeigt ein Countdown das Live-Bild zum Ausrichten. „Pause“ hält an: mit dem Regler durch die letzten Sekunden fahren, Einzelbilder vor und zurück, Zeitlupe (0,25× und 0,5×). „Weiter mit Verzögerung“ startet neu. Dazu Spiegeln, Kamera wechseln, Live-Bild klein in der Ecke und Vollbild; ohne Bedienung blenden sich die Knöpfe aus. Tasten: Leertaste, ← →, + −, F, Esc.</li>
+      <li><b>Delay-Cam</b> (seit 2.41.0 ein Objekt im Bildschirm unter „Anzeige“): zeigt das Kamerabild mit einstellbarer Verzögerung (1–60 s) – z. B. im Sport: Übung turnen, umdrehen und sich selbst sehen. Tablet oder Handy aufstellen, Verzögerung wählen, „Kamera starten“ – „Vollbild“ macht das Bild bildschirmfüllend. Bis die Verzögerung erreicht ist, zeigt ein Countdown das Live-Bild zum Ausrichten. „Pause“ hält an: mit dem Regler durch die letzten Sekunden fahren, Einzelbilder vor und zurück, Zeitlupe (0,25× und 0,5×). „Weiter mit Verzögerung“ startet neu. Dazu Spiegeln, Kamera wechseln, Live-Bild klein in der Ecke und Vollbild; ohne Bedienung blenden sich die Knöpfe aus. Tasten: Leertaste, ← →, + −, F, Esc.</li>
       <li><b>Dark Mode:</b> Zahnrad → „Design“: Automatisch (wie das Gerät), Hell oder Dunkel. Gilt nur für das jeweilige Gerät; Ausdrucke und Antwortkarten bleiben immer hell.</li>
       <li><b>Drucken:</b> Sitzplan, Teams, Turnier und Ranglisten über „Drucken / PDF“ ausdrucken oder als PDF speichern.</li>
       <li><b>Konto (alle Geräte):</b> Zahnrad → „Konto &amp; Synchronisierung“. Mit E-Mail und Passwort anmelden; die Daten werden auf dem Gerät verschlüsselt und auf allen angemeldeten Geräten gleich gehalten. Passwort vergessen = Daten im Konto verloren.</li>
@@ -379,7 +386,7 @@ function tour({ force = false } = {}) {
       <li>${icon('hall')}<span><b>Hallenpläne</b> – Hallen schräg von oben zeichnen, nach Themen ordnen und als Schüleransicht drucken.</span></li>
       <li>${icon('cards')}<span><b>Quiz</b> – Kartenquiz: Kinder heben Antwortkarten, das Handy scannt die ganze Klasse.</span></li>
       <li>${icon('screen')}<span><b>Bildschirm</b> – Timer, Stoppuhren, Zufallsauswahl, Glücksrad, Auftragskarte, Anzeigetafel, Tafel und mehr groß zeigen.</span></li>
-      <li>${icon('camera')}<span><b>Delay-Cam</b> – Kamerabild mit Verzögerung: Übung machen, umdrehen, sich selbst sehen – mit Zeitlupe.</span></li></ul>
+      <li>${icon('camera')}<span><b>Delay-Cam</b> – als Objekt im Bildschirm: Kamerabild mit Verzögerung, Übung machen, umdrehen, sich selbst sehen – mit Zeitlupe.</span></li></ul>
       <p class="muted small-text">Zum Ausprobieren sind zwei Demo-Lerngruppen mit erfundenen Namen angelegt. Du kannst sie jederzeit löschen.</p>` },
     { ic: icon('check', 30), title: 'Deine Daten', html: `<ul class="help-list">
       <li>Bitte <b>nur Vornamen</b> eintragen (optional die Klasse).</li>
@@ -422,8 +429,18 @@ shell();
 theme.init(() => { if (document.querySelector('meta[name=theme-color]')) setThemeColor(); });
 addEventListener('hashchange', navigate);
 links.listenLaunches();
+const startedWithLink = location.hash.includes('?');   // Direktlink (z. B. aus PowerPoint): nicht wegspringen
 navigate();
 tour();
+// Stundenplan (seit 2.41.0): Leiste „Jetzt“ und auf Wunsch automatischer Wechsel zur laufenden Stunde
+timetable.setOfflineInfo(offline.info);
+timetable.start(document.getElementById('nowbar'), {
+  showTeams: () => gruppen.showTeams(),
+  canAuto: why => !document.querySelector('dialog[open]') && !quiz.busy() && !jeopardy.busy() && !delaycam.busy() && !(why === 'start' && startedWithLink),
+});
+// Offline-Stand prüfen (Leiste „Jetzt“): nach dem Start, nach jedem Abgleich der Bilder und alle 10 Minuten
+const offCheck = () => offline.check().then(() => document.getElementById('nowbar') && timetable.refresh());
+setTimeout(offCheck, 4000); addEventListener('kk-images', () => setTimeout(offCheck, 1500)); setInterval(offCheck, 600000);
 lock.startAutoLock(() => screen.busy() || quiz.busy() || jeopardy.busy() || delaycam.busy());
 // Daten einer neueren App-Fassung: nichts speichern, neu laden lassen (store.outdated)
 if (store.outdated()) toast('Diese Daten stammen von einer neueren App-Fassung. Änderungen werden nicht gespeichert – bitte neu laden.', { kind: 'warn', action: 'Neu laden', onAction: () => location.reload() });

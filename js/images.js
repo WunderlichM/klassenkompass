@@ -49,6 +49,13 @@ async function fromRemote(id) {
   try { return await p; } finally { pending.delete(id); }
 }
 
+// Vorab aufs Gerät holen (seit 2.41.0, für den Offline-Betrieb): true, wenn das Bild danach auf dem Gerät liegt
+export async function ensureLocal(id) {
+  if (!ID_RE.test(id)) return false;
+  if (await getRecord(id).catch(() => null)) return true;
+  triedAt.delete(id);
+  return !!(await fromRemote(id));
+}
 export async function getRecord(id) { return ID_RE.test(id) ? tx('readonly', s => s.get(id)) : undefined; }
 export async function url(id) {
   if (urls.has(id)) return urls.get(id);
