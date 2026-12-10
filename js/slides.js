@@ -68,7 +68,7 @@ export function html(w) {
     // seit 2.56.0 wie der Check-in: andere Abschlussform wählen oder per Zufall (w.alts, w.alt; 0 = die der Stunde)
     const alts = arr(w.alts), ai = alts.length > 1 ? Math.max(0, Math.min(alts.length - 1, Number(w.alt) || 0)) : 0, A = ai ? alts[ai] : null;
     const its = A ? arr(A.items) : items, hint = A ? A.hint : w.hint;
-    const bar = alts.length > 1 ? `<div class="w-ctrl sl-altbar"><button class="round-btn" data-act="sl-alt-back" aria-label="Vorherige Abschlussform" title="Vorherige Abschlussform" ${Number.isInteger(w.altPrev) ? '' : 'disabled'}>${icon('back', 18)}</button><span class="sl-altname">${esc(alts[ai].name || '')}</span><button class="btn primary ci-go" data-act="sl-alt-next">${icon('dice', 17)} Zufall</button></div>` : '';
+    const bar = alts.length > 1 ? `<div class="w-ctrl sl-altbar"><button class="round-btn" data-act="sl-alt-back" aria-label="Vorherige Abschlussform" title="Vorherige Abschlussform" ${Number.isInteger(w.altPrev) ? '' : 'disabled'}>${icon('back', 18)}</button><span class="sl-altname">${esc(alts[ai].name || '')}</span><button class="round-btn" data-act="sl-alt-step" aria-label="Nächste Form" title="Nächste Form (der Reihe nach)">${icon('forward', 18)}</button><button class="btn primary ci-go" data-act="sl-alt-next">${icon('dice', 17)} Zufall</button></div>` : '';
     body = `<div class="sl-two">${its.slice(0, 2).map((it, i) => `<figure class="sl-card"><span class="sl-no">${i + 1}</span>${it.t ? `<figcaption>${esc(it.t)}</figcaption>` : ''}${pic(it.img)}</figure>`).join('')}</div>${hint || bar ? `<div class="sl-hintrow">${hint ? `<p class="sl-hint">${esc(hint)}</p>` : '<span></span>'}${bar}</div>` : ''}`;
   } else {
     const imgs = items.filter(i => i.img), text = items.filter(i => i.t);
@@ -86,6 +86,7 @@ export function html(w) {
 // Klick auf „Lösung zeigen“; true = erledigt
 export function click(act, w, patch) {
   if (w && act === 'sl-alt-next') { const n = arr(w.alts).length; if (n > 1) patch(w.id, x => { const cur = Number(x.alt) || 0; let k = cur; while (k === cur) k = Math.floor(Math.random() * n); x.altPrev = cur; x.alt = k; }); return true; }
+  if (w && act === 'sl-alt-step') { const n = arr(w.alts).length; if (n > 1) patch(w.id, x => { const cur = Number(x.alt) || 0; x.altPrev = cur; x.alt = (cur + 1) % n; }); return true; }   // seit 2.57.0
   if (w && act === 'sl-alt-back') { if (Number.isInteger(w.altPrev)) patch(w.id, x => { const c = Number(x.alt) || 0; x.alt = x.altPrev; x.altPrev = c; }); return true; }
   if (act !== 'sl-sol' || !w) return false;
   patch(w.id, x => { x.shown = !x.shown; });

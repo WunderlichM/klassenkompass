@@ -4,6 +4,13 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.57.0
+
+- **Handy als Fernbedienung:** Auf dem Handy zeigt der Bildschirm jetzt einen Presenter: große Tasten „Zurück“ und „Weiter“, Vorschau der aktuellen und der nächsten Phase, Timer mit Start/Pause, +1 Min. und Zurücksetzen, alle Phasen zum Springen und „Handy als Mikrofon“ (blendet am Beamer bei Bedarf eine Lautstärke-Ampel ein). Ohne laufende Stunde stehen die Stunden von heute zum Starten da. „Objekte zeigen“ wechselt zum gewohnten Raster, „Fernbedienung“ wieder zurück.
+- **Stunden und Heute zusammen:** Eine Seite „Stunden“ mit den Reitern Heute · Woche · Liste. Startseite bleibt Heute; die Zahl der noch nicht geplanten Stunden steht am Reiter Woche. Stunden ohne Platz im Stundenplan erscheinen unter „Außerdem heute“.
+- **Leiste:** nur noch Stunden, Bildschirm und Mehr; Lerngruppen liegen unter „Mehr“.
+- **Abschluss:** Standard ist jetzt „Was hast du heute geschafft? · In die Arbeitsübersicht eintragen“, eigene Fragen und die übrigen Formen folgen per Pfeil oder Zufall. Jedes Bild passt zu seiner Frage (auch bei eigenen Fragen nach Stichwörtern). Neue Stunden haben vor dem Abschluss ein Kartenquiz.
+
 ## Neu in 2.56.0
 
 - **Folien hell und dunkel** (Lehrkraft 10.12.2026): Das Folien-Design gibt es einmal für den hellen und einmal für den dunklen Modus. Alle Farben kommen aus Variablen (`--sl-bg`, `--sl-card`, `--sl-soft`, `--sl-ink`, `--sl-ink2`, `--sl-mute`, `--sl-line`, `--sl-tint`, `--sl-famtx`, `--sl-help`) – Check-in, Hilfe, Dienste und Timer sind in beiden Modi gut lesbar. Im Dunkeln liegen Bilder und Zeichnungen auf einer hellen Karte.

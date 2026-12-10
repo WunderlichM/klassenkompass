@@ -120,7 +120,7 @@ export function mount(el) {
   el.onkeydown = onKey;
   el.oncontextmenu = onContext;
   document.addEventListener('keydown', onDocKey);
-  const offView = onViewportChange(fit);
+  const offView = onViewportChange(() => { if (presenterOn() !== !!root?.querySelector('.presenter')) { shellKey = ''; draw(); } else fit(); });
   draw();
   raf = requestAnimationFrame(tick);
   account.watchRemote(true);
@@ -181,6 +181,7 @@ const EMPTY = '<div class="stage-empty">Füge unten ein Objekt hinzu, z. B. eine
 function draw() {
   if (!root) return;
   const s = scr(), presenting = document.body.classList.contains('presenting');
+  if (presenterOn()) { drawPresenter(s); return; }
   const shell = shellHtml(s, presenting), stage = root.querySelector('#stage');
   quiz.background(s.widgets.some(w => w.type === 'quizw'));   // Handy-Abgleich fürs Quiz-Objekt (seit 2.48.0)
   if (shell === shellKey && stage) { patchStage(stage, s); delaycam.adopt(root, s.widgets); images.hydrate(stage); fit(); updateLive(clockNow(), false); return; }
@@ -227,6 +228,7 @@ function shellHtml(s, presenting) {
     <div class="page-head no-present">
       <div><p class="eyebrow">Bildschirm · Gemeinsam im Blick</p><h1>Unterrichtsbildschirm<span class="dot">.</span></h1></div>
       <div class="tools">
+        ${isPhone() ? `<button class="btn primary sm" data-act="pr-on" title="Handy als Fernbedienung: Weiter/Zurück, Vorschau, Timer und Mikrofon">${icon('hand', 16)} Fernbedienung</button>` : ''}
         <button class="btn ${remoteView ? 'primary' : 'ghost'} sm remote-btn" data-act="remote" aria-pressed="${remoteView}" title="Kompakte Ansicht: jedes Objekt klein mit seinen Knöpfen – praktisch, um vom Handy aus zu steuern. Der Abgleich mit dem Beamer läuft immer, auch ohne diese Ansicht.">${icon('hand', 16)} Kompakt</button>
         <button class="btn ghost sm" data-act="help">${icon('help', 16)} Hilfe</button>
         <button class="btn ghost sm" data-act="mute" title="Signaltöne ein/aus">${icon(muted ? 'mute' : 'volume', 16)} ${muted ? 'Töne aus' : 'Töne an'}</button>
@@ -248,6 +250,98 @@ function shellHtml(s, presenting) {
       </div>
     </div>
   </section>`;
+}
+
+// ---------- Handy als Fernbedienung (seit 2.57.0) ----------
+// Auf dem Handy steuert man den Beamer wie mit einem Presenter: große Tasten Zurück/Weiter, Vorschau der aktuellen
+// und der nächsten Phase, Timer und „Handy als Mikrofon“. Das Objekt-Raster bleibt über „Objekte zeigen“ erreichbar.
+// Gilt nur für dieses Gerät (Lehrkraft 10.12.2026: „mehr als Presenter … und Mikrofon wenn benötigt“).
+const PRES_KEY = 'klassenkompass.presenter';
+let presOff = (() => { try { return localStorage.getItem(PRES_KEY) === 'off'; } catch { return false; } })();
+const presenterOn = () => !area && !!root && isPhone() && !presOff;
+function setPresenter(on) { presOff = !on; try { localStorage.setItem(PRES_KEY, on ? 'on' : 'off'); } catch {} shellKey = ''; draw(); }
+let nextCache = { key: '', html: '' };
+const noWid = h => h.replace(/data-wid="/g, 'data-pwid="').replace(/data-act="/g, 'data-pact="');
+function presenterHtml(s) {
+  const cur = s.lesson, l = cur && lessons.byId(cur.id), q = !l && tplSeq();
+  const pw = Math.min(560, Math.max(240, innerWidth - 28)), mm = ms => { const t = Math.ceil(ms / 1000); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+  const n = l ? l.phases.length : q ? q.list.length : 0, i = l ? cur.idx : q ? q.idx : 0;
+  const name = l ? lessons.phaseTitle(l.phases[i]) : q ? q.list[i].name : '';
+  const nextName = l ? (l.phases[i + 1] ? lessons.phaseTitle(l.phases[i + 1]) : '') : q ? (q.list[i + 1]?.name || '') : '';
+  let nextPv = '';
+  if (nextName) {
+    const key = l ? `${l.id}|${i + 1}|${l.size || ''}|${JSON.stringify(l.phases[i + 1])}` : `t|${q.list[i + 1].name}`;
+    if (nextCache.key !== key) nextCache = { key, html: noWid(previewHtml(l ? lessons.buildPhase(l, i + 1) : q.list[i + 1].widgets, { width: 132, bg: l ? 'paper' : q.list[i + 1].background })) };
+    nextPv = nextCache.html;
+  }
+  const tm = s.widgets.find(isTimer), mics = s.widgets.filter(extra.isMicWidget), micOn = extra.phoneMic.on();
+  const run = tm && tm.endsAt !== null;
+  const head = l ? `<p class="eyebrow">${esc(l.title || 'Stunde')}</p><h1>${esc(name)}</h1><p class="pr-pos">Phase ${i + 1} von ${n}${l.phases[i].min ? ` · ${l.phases[i].min} Min.` : ''}</p>`
+    : q ? `<p class="eyebrow">Vorlagen der Stunde</p><h1>${esc(name)}</h1><p class="pr-pos">${i + 1} von ${n}</p>`
+    : `<p class="eyebrow">Bildschirm</p><h1>Keine Stunde läuft</h1>`;
+  const today = !l && !q ? lessons.onDay() : [];
+  return `<section class="page screen presenter">
+    <div class="pr-head">${head}</div>
+    <button type="button" class="pr-pv" data-act="pr-next" aria-label="Weiter">${s.widgets.length ? noWid(previewHtml(s.widgets, { width: pw, bg: s.background })) : `<div class="pr-empty" style="width:${pw}px;height:${Math.round(pw * 9 / 16)}px">Bildschirm leer</div>`}</button>
+    ${n ? `<div class="pr-nav">
+      <button type="button" class="btn pr-btn" data-act="pr-prev" ${i ? '' : 'disabled'}>${icon('back', 22)} Zurück</button>
+      <button type="button" class="btn primary pr-btn" data-act="pr-next">Weiter ${icon('forward', 22)}</button></div>
+    <div class="pr-coming">${nextName ? `<span class="pr-mini">${nextPv}</span><span><small>Als Nächstes</small><b>${esc(nextName)}</b></span>` : '<span><small>Als Nächstes</small><b>Ende der Stunde</b></span>'}</div>` : ''}
+    ${tm ? `<div class="pr-card pr-timer ${run ? 'run' : ''}" data-wid="${esc(tm.id)}">
+      <span class="pr-time" data-live="time">${mm(timerRemaining(tm, clockNow()))}</span>
+      <div class="pr-row">
+        <button type="button" class="btn ${run ? '' : 'primary'}" data-act="toggle">${icon(run ? 'pause' : 'play', 18)} ${run ? 'Pause' : 'Start'}</button>
+        <button type="button" class="btn ghost" data-act="pr-plus">+1 Min.</button>
+        <button type="button" class="btn ghost" data-act="reset" aria-label="Zurücksetzen">${icon('reset', 18)}</button>
+      </div></div>` : ''}
+    <div class="pr-card pr-mic ${micOn ? 'on' : ''}">
+      <button type="button" class="btn ${micOn ? 'primary' : 'ghost'}" data-act="pr-mic" aria-pressed="${micOn}">${icon('mic', 18)} ${micOn ? 'Mikrofon an – beenden' : 'Handy als Mikrofon'}</button>
+      <small>${micOn ? 'Das Handy misst die Lautstärke für die Ampel am Beamer. Bildschirm anlassen.' : mics.length ? 'Die Ampel am Beamer hört dann über dieses Handy.' : 'Blendet am Beamer eine Lautstärke-Ampel ein, die über dieses Handy hört.'}</small>
+    </div>
+    ${l ? `<details class="pr-card pr-list"><summary>Alle Phasen</summary>${l.phases.map((p, k) => `<button type="button" class="pr-ph fam-${lessons.KINDS[p.kind]?.fam || 'allg'} ${k === i ? 'on' : ''}" data-act="pr-go" data-i="${k}"><span>${k + 1}</span>${esc(lessons.phaseTitle(p))}<small>${p.min ? p.min + ' Min.' : ''}</small></button>`).join('')}</details>` : ''}
+    ${today.length ? `<div class="pr-card pr-list"><p class="pr-lab">Heute</p>${today.map(x => `<button type="button" class="pr-ph" data-act="pr-start" data-id="${esc(x.id)}"><span>${esc(x.start || '')}</span>${esc(x.title || 'Stunde')}<small>${x.phases.length} Phasen</small></button>`).join('')}</div>` : ''}
+    <div class="pr-foot">
+      ${l ? `<button type="button" class="btn ghost sm" data-act="pr-end">${icon('x', 15)} Stunde beenden</button>` : ''}
+      <button type="button" class="btn ghost sm" data-act="pr-off">${icon('layers', 15)} Objekte zeigen</button>
+    </div>
+  </section>`;
+}
+let presKey = '';
+function drawPresenter(s) {
+  const h = presenterHtml(s);
+  if (h === presKey && root.querySelector('.presenter')) { updateLive(clockNow(), false); return; }
+  const open = !!root.querySelector('.pr-list[open]'), y = scrollY;
+  presKey = h; shellKey = ''; wHtml.clear();
+  root.innerHTML = h;
+  if (open) root.querySelector('details.pr-list')?.setAttribute('open', '');
+  images.hydrate(root);
+  updateLive(clockNow(), false);
+  if (scrollY !== y) scrollTo(0, y);
+}
+async function presenterAct(act, b) {
+  const s = scr(), now = clockNow();
+  switch (act) {
+    case 'pr-prev': stepAny(-1); return true;
+    case 'pr-next': if (!stepAny(1)) toast('Keine Stunde läuft – unten eine Stunde von heute wählen.'); return true;
+    case 'pr-go': { const i = Number(b.dataset.i); if (s.lesson) lessons.go(i); return true; }
+    case 'pr-start': { const l = lessons.byId(b.dataset.id); if (l) lessons.show(l, 0, { from: 'start' }); return true; }
+    case 'pr-end': store.update(x => { delete x.screen.lesson; }); return true;
+    case 'pr-off': setPresenter(false); return true;
+    case 'pr-on': setPresenter(true); return true;
+    case 'pr-plus': { const tm = s.widgets.find(isTimer); if (tm) patch(tm.id, x => { x.durationMs += 60000; if (x.endsAt !== null) x.endsAt += 60000; else x.remainingMs = (x.remainingMs > 0 ? x.remainingMs : x.durationMs - 60000) + 60000; }); return true; }
+    case 'pr-mic': {
+      if (extra.phoneMic.on()) { extra.phoneMic.stop(); draw(); return true; }
+      await extra.phoneMic.start(); if (!extra.phoneMic.on()) { draw(); return true; }
+      if (!s.widgets.some(extra.isMicWidget)) {
+        if (s.widgets.length >= MAX_WIDGETS) { toast(`Höchstens ${MAX_WIDGETS} Objekte pro Bildschirm.`); return true; }
+        // als Overlay rechts oben (wie der Timer einer Stunde), damit die Folie groß bleibt
+        store.update(x => { x.screen.widgets.push({ id: uid(), label: 'Lautstärke-Ampel', ...extra.create('noise'), src: 'phone', ov: true, x: 990, y: s.widgets.some(isTimer) ? 380 : 106, width: 270, height: 320 }); });
+        toast('Lautstärke-Ampel am Beamer eingeblendet.');
+      } else store.update(x => { x.screen.widgets.forEach(w => { if (extra.isMicWidget(w)) { w.src = 'phone'; if (w.type === 'mode') w.mic = true; } }); });
+      draw(); return true;
+    }
+  }
+  return false;
 }
 
 // Handy: Objekte groß untereinander statt verkleinerter 16:9-Bühne – immer, unabhängig von der
@@ -852,6 +946,7 @@ async function onClick(e) {
   if (wEl && selected !== wEl.dataset.wid) { selected = wEl.dataset.wid; root.querySelectorAll('.widget.selected').forEach(x => x.classList.remove('selected')); wEl.classList.add('selected'); }
   if (!b) { if (clickAdvances(e)) stepAny(1); return; }
   const act = b.dataset.act, id = wEl?.dataset.wid, w = id ? wid(id) : null, now = clockNow();
+  if (act?.startsWith('pr-')) return presenterAct(act, b);
   if (extra.click(act, w, b) || delaycam.click(act, w, b) || slides.click(act, w, patch)) return;
   if (act?.startsWith('qw-')) return quiz.widgetAct(act, b);
   if (act?.startsWith('jw-')) return jeopardy.widgetAct(act, b);

@@ -7,21 +7,12 @@ import * as timetable from './timetable.js';
 import * as lessons from './lessons.js';
 import { esc, icon, todayISO } from './ui.js';
 
-let root = null;
 const pad = n => String(n).padStart(2, '0');
 const isoOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const hmOf = ms => { const d = new Date(ms); return `${d.getHours()}:${pad(d.getMinutes())}`; };
 const dayLabel = d => d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
 const sum = l => l.phases.reduce((a, p) => a + (p.min || 0), 0);
 const lessonOf = (r, iso) => (r.gid ? store.get().lessons?.list?.find(l => l.gid === r.gid && l.date === iso) || null : null);
-
-export function mount(el) {
-  root = el;
-  el.onclick = onClick;
-  const off = store.subscribe(draw), t = setInterval(draw, 30000);
-  draw();
-  return () => { off(); clearInterval(t); el.onclick = null; root = null; };
-}
 
 function slotHtml(r, iso, now, big) {
   const l = lessonOf(r, iso), area = timetable.areaOf(r), sport = area === 'gruppen' && !l;
@@ -47,43 +38,52 @@ const TOOLS = [['#/bildschirm?neu=egg', 'egg', 'Ei-Timer'], ['#/bildschirm?neu=c
   ['#/sport', 'shuffle', 'Gruppen bilden'], ['#/bildschirm?neu=quizw', 'cards', 'Quiz'], ['#/bildschirm?checkin=wechsel&ansicht=gross', 'chat', 'Check-in'], ['#/bildschirm?neu=dcam', 'camera', 'Delay-Cam']];
 const toolsHtml = () => `<section class="td-tools" aria-label="Schnellstart"><h2 class="td-h2">Schnellstart</h2><div class="td-tool-row">${TOOLS.map(([h, ic, l]) => `<a class="td-tool" href="${h}">${icon(ic, 22)}<span>${l}</span></a>`).join('')}</div></section>`;
 
-function draw() {
-  if (!root) return;
-  const t = store.get().timetable, now = Date.now(), today = new Date();
-  if (!t?.rows?.length) {
-    root.innerHTML = `<section class="page today-page"><div class="page-head"><div><p class="eyebrow">${esc(dayLabel(today))}</p><h1>Heute<span class="dot">.</span></h1></div></div>
-      <div class="card ls-empty"><p><b>Noch kein Stundenplan.</b> Trag deinen Stundenplan einmal ein – dann steht hier jeden Morgen, was ansteht: deine Stunden mit „Stunde starten“ oder „Stunde planen“.</p>
-      <button type="button" class="btn primary sm" data-a="tt">${icon('clock', 14)} Stundenplan eintragen</button> <a class="btn ghost sm" href="#/stunden">Zu den Stunden</a></div>${toolsHtml()}</section>`;
-    return;
-  }
-  const iso = isoOf(today), slots = timetable.lessonsOn(today.getTime());
-  // nächster Schultag mit Unterricht (bis 21 Tage)
-  let nd = null, nslots = [];
-  for (let i = 1; i <= 21; i++) { const d = new Date(today); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + i); const s = timetable.lessonsOn(d.getTime()); if (s.length) { nd = d; nslots = s; break; } }
-  // noch nicht geplante Stunden bis Freitag dieser Woche (ab heute)
-  let open = 0;
+// seit 2.57.0 ein Reiter der Seite „Stunden“ (js/lessons.js): Heute · Woche · Liste (Lehrkraft 10.12.2026:
+// „Stunden und Heute sollte man eigentlich sinnvoll zusammen machen können“)
+export const sub = () => { const t = store.get().timetable; if (!t?.rows?.length) return ''; const now = Date.now(), slots = timetable.lessonsOn(now), rest = slots.filter(r => now < r.end);
+  return slots.length ? rest.length ? `${slots.length} Stunde${slots.length === 1 ? '' : 'n'} heute${rest.length < slots.length ? `, noch ${rest.length}` : ''}.` : 'Für heute ist der Unterricht vorbei.' : 'Heute kein Unterricht.'; };
+// noch nicht geplante Stunden bis Freitag dieser Woche (ab heute)
+export function openCount() {
+  const t = store.get().timetable; if (!t?.rows?.length) return 0;
+  const now = Date.now(), today = new Date(); let open = 0;
   for (let i = 0; i < 7; i++) {
     const d = new Date(today); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + i); if (d.getDay() === 6 || d.getDay() === 0) { if (i) break; continue; }
     const di = isoOf(d); timetable.lessonsOn(d.getTime()).forEach(r => { if (r.gid && timetable.areaOf(r) !== 'gruppen' && !lessonOf(r, di) && !(i === 0 && now >= r.end)) open++; });
   }
+  return open;
+}
+export function body() {
+  const t = store.get().timetable, now = Date.now(), today = new Date();
+  if (!t?.rows?.length) return `<div class="today-body"><div class="card ls-empty"><p><b>Noch kein Stundenplan.</b> Trag deinen Stundenplan einmal ein – dann steht hier jeden Morgen, was ansteht: deine Stunden mit „Stunde starten“ oder „Stunde planen“.</p>
+      <button type="button" class="btn primary sm" data-a="tt">${icon('clock', 14)} Stundenplan eintragen</button></div>${toolsHtml()}</div>`;
+  const iso = isoOf(today), slots = timetable.lessonsOn(today.getTime());
+  // nächster Schultag mit Unterricht (bis 21 Tage)
+  let nd = null, nslots = [];
+  for (let i = 1; i <= 21; i++) { const d = new Date(today); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + i); const s = timetable.lessonsOn(d.getTime()); if (s.length) { nd = d; nslots = s; break; } }
   const rest = slots.filter(r => now < r.end), hero = rest[0] || null, others = slots.filter(r => r !== hero);
-  root.innerHTML = `<section class="page today-page">
-    <div class="page-head"><div><p class="eyebrow">${esc(dayLabel(today))}</p><h1>Heute<span class="dot">.</span></h1>
-      <p class="sub">${slots.length ? rest.length ? `${slots.length} Stunde${slots.length === 1 ? '' : 'n'} heute${rest.length < slots.length ? `, noch ${rest.length}` : ''}.` : 'Für heute ist der Unterricht vorbei.' : 'Heute kein Unterricht.'}</p></div>
-      <div class="head-btns"><a class="btn ghost" href="#/stunden">${icon('list', 16)} Woche planen${open ? ` <span class="badge warn">${open} offen</span>` : ''}</a><button type="button" class="btn ghost" data-a="tt">${icon('clock', 16)} Stundenplan</button></div></div>
+  // Stunden von heute ohne Platz im Stundenplan (z. B. Vertretung) stehen auch hier
+  const inTt = new Set(slots.map(r => lessonOf(r, iso)?.id).filter(Boolean));
+  const extra = (store.get().lessons?.list || []).filter(l => l.date === iso && !inTt.has(l.id));
+  return `<div class="today-body">
     ${hero ? `<p class="td-kicker">${now >= hero.start - 5 * 60000 ? 'Jetzt' : 'Als Nächstes'}</p><ol class="td-list td-hero">${slotHtml(hero, iso, now, true)}</ol>` : ''}
     ${toolsHtml()}
     ${others.length ? `<h2 class="td-h2">${hero ? 'Weitere Stunden heute' : 'Heute'}</h2><ol class="td-list">${others.map(r => slotHtml(r, iso, now, true)).join('')}</ol>` : ''}
+    ${extra.length ? `<h2 class="td-h2">Außerdem heute</h2><ol class="td-list">${extra.map(l => extraHtml(l)).join('')}</ol>` : ''}
     ${nd ? `<h2 class="td-h2">${esc(dayLabel(nd))}</h2><ol class="td-list small">${nslots.map(r => slotHtml(r, isoOf(nd), now, false)).join('')}</ol>` : ''}
-  </section>`;
+  </div>`;
+}
+function extraHtml(l) {
+  return `<li class="td-slot planned"><div class="td-time"><b>${esc((l.start || '–').replace(/^0/, ''))}</b></div>
+    <div class="td-main"><h3>${esc(l.title || 'Stunde')}</h3><p class="td-les"><span class="muted">${l.phases.length} Phasen · ${sum(l)} Min.</span></p></div>
+    <div class="td-act"><button type="button" class="btn primary sm" data-a="start" data-id="${esc(l.id)}">${icon('play', 14)} Stunde starten</button><button type="button" class="btn ghost sm" data-a="edit" data-id="${esc(l.id)}">${icon('edit', 14)} Bearbeiten</button></div></li>`;
 }
 
-function onClick(e) {
-  const b = e.target.closest('[data-a]'); if (!b) return;
+export function click(b) {
   const a = b.dataset.a;
-  if (a === 'tt') return timetable.editDialog();
-  if (a === 'start') { const l = lessons.byId(b.dataset.id); if (l) lessons.present(l); return; }
-  if (a === 'edit') return lessons.edit(b.dataset.id);
-  if (a === 'plan') return lessons.plan({ gid: b.dataset.gid, date: b.dataset.date, start: b.dataset.start });
-  if (a === 'go') { const r = timetable.lessonsOn(Date.now()).find(x => x.id === b.dataset.rid); if (r) timetable.go(r); }
+  if (a === 'tt') { timetable.editDialog(); return true; }
+  if (a === 'start') { const l = lessons.byId(b.dataset.id); if (l) lessons.present(l); return true; }
+  if (a === 'edit') { lessons.edit(b.dataset.id); return true; }
+  if (a === 'plan') { lessons.plan({ gid: b.dataset.gid, date: b.dataset.date, start: b.dataset.start }); return true; }
+  if (a === 'go') { const r = timetable.lessonsOn(Date.now()).find(x => x.id === b.dataset.rid); if (r) timetable.go(r); return true; }
+  return false;
 }

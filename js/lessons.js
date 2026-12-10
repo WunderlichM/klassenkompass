@@ -11,6 +11,7 @@ import * as timetable from './timetable.js';
 import { uid } from './engine.js';
 import { clockNow } from './clock.js';
 import { esc, icon, dialog, confirmDialog, toast, todayISO, enterPresenting } from './ui.js';
+import * as todayView from './today.js';
 import { create as createWidget } from './widgets.js';
 import { looseJson } from './importformat.js';
 import * as slides from './slides.js';
@@ -36,7 +37,7 @@ export const KINDS = {
   aufraeumen: { label: 'Aufräumen + Dienste', fam: 'allg', fields: { must: 'Aufräumen', extra: 'Dienste' }, block: 'aufraeumen', min: 15, timer: 'circle' },
   gruppen: { label: 'Gruppen einteilen', fam: 'allg', fields: {}, min: 3, timer: 'none' },   // seit 2.52.0: Objekt Lerngruppe (Tische bzw. Teams, fehlt heute)
   quiz: { label: 'Kartenquiz / Jeopardy', fam: 'allg', fields: {}, min: 8, timer: 'none', slide: true },
-  abschluss: { label: 'Abschluss', fam: 'allg', fields: { must: 'Zwei Fragen zur Reflexion (eine Zeile je Karte)', extra: 'Antwortform, z. B. „Erst still denken – dann Finger zeigen.“' }, min: 5, timer: 'none', imgs: 2, slide: true },
+  abschluss: { label: 'Abschluss', fam: 'allg', fields: { must: 'Eigene Reflexionsfragen, optional (eine Zeile je Karte) – am Beamer zuerst immer „Arbeitsübersicht eintragen“, die Fragen mit dem Pfeil', extra: 'Antwortform, z. B. „Erst still denken – dann Finger zeigen.“' }, min: 5, timer: 'none', imgs: 2, slide: true },
   pause: { label: 'Pause', fam: 'info', fields: { must: 'Hinweis (optional, kurz)' }, min: 15, timer: 'circle', imgs: 1 },
   // Bildfolien der POTM (seit 2.43.0) – ganze Bühne wie die Folie, ohne Timer und Ablauf
   wiederholung: { label: 'Wiederholung A–D', fam: 'allg', fields: { must: 'Frage', extra: 'Antworten A–D (eine Zeile je Karte)' }, min: 5, timer: 'none', imgs: 4, slide: true },
@@ -72,6 +73,9 @@ const block = k => { const v = (data().blocks?.[k] || '').trim(), n = v.replace(
 export const byId = id => data().list.find(l => l.id === id) || null;
 const groupName = l => groups.list().find(g => g.id === l.gid)?.name || '';
 const titleOf = p => p.title || KINDS[p.kind]?.label || 'Phase';
+export const phaseTitle = titleOf;
+// Stunden eines Tages nach Anfangszeit (Handy als Fernbedienung, seit 2.57.0)
+export const onDay = (iso = todayISO()) => data().list.filter(l => l.date === iso && l.phases?.length).sort((a, b) => String(a.start || '').localeCompare(String(b.start || '')));
 const pad = n => String(n).padStart(2, '0');
 const hm = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(s || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
 const fmtHM = mins => `${Math.floor(mins / 60)}:${pad(mins % 60)}`;
@@ -209,14 +213,17 @@ function buildPhase0(l, idx, now) {
 }
 // Abschlussformen ohne Inhalt der Stunde (seit 2.56.0, Lehrkraft 10.12.2026: „wie beim Check-in wechseln oder randomisieren“)
 const AF = (name, a, b, hint, ia, ib) => ({ name, hint, items: [{ t: a, img: 'potm:' + ia }, { t: b, img: 'potm:' + ib }] });
+// Standard seit 2.57.0 (Lehrkraft 11.12.2026): erst das Quiz, danach den Fortschritt in die Arbeitsübersicht eintragen
+const AF_AUE = AF('Arbeitsübersicht', 'Was hast du heute geschafft?', 'In die Arbeitsübersicht eintragen', 'Ordner raus · eintragen · Ordner in die Box', 'ziel_berg', 'ordner');
 const ABSCHLUSS_FORMS = [
-  AF('Blitzlicht', 'Ein Wort zur Stunde', 'Was nimmst du mit?', 'Reihum · „Weiter“ erlaubt', 'abschluss_halbkreis', 'agenda_fragen'),
-  AF('Daumen-Check', 'Wie lief deine Arbeit?', 'Was klappt nächstes Mal besser?', 'Daumen zeigen · per Los', 'smiley', 'gesicht_werkzeug'),
-  AF('Problem des Tages', 'Welches Problem hattest du?', 'Wie hast du es gelöst?', 'Zu zweit · dann per Los', 'agenda_fragen', 'gesicht_werkzeug'),
-  AF('Ziel erreicht?', 'Ziel heute: 1 bis 5?', 'Was fehlt noch?', 'Finger zeigen · per Los', 'ziel_berg', 'akku_gesicht'),
-  AF('Fachbegriff reihum', 'Ein Fachbegriff von heute', 'Erklär ihn deinem Partner', 'Keiner doppelt · dann zu zweit', 'agenda_abschluss', 'abschluss_halbkreis'),
-  AF('Stolz und Plan', 'Worauf bist du stolz?', 'Nächstes Mal mache ich …', 'Still denken · Partner sagen', 'smiley', 'ziel_berg'),
-  AF('Tipp für andere', 'Dein bester Tipp heute', 'Wem hilft er?', 'Zu zweit · dann per Los', 'agenda_fragen', 'abschluss_halbkreis'),
+// seit 2.57.0 passt jedes Bild zu seiner Frage (Rückmeldung 11.12.2026): Skala zu „1 bis 5“, Glühbirne zu Idee/Lösung, Kreislauf zu „nächstes Mal“
+  AF('Blitzlicht', 'Ein Wort zur Stunde', 'Was nimmst du mit?', 'Reihum · „Weiter“ erlaubt', 'abschluss_halbkreis', 'fragen_erfinden'),
+  AF('Daumen-Check', 'Wie lief deine Arbeit?', 'Was klappt nächstes Mal besser?', 'Daumen zeigen · per Los', 'gesicht_werkzeug', 'agenda_wiederholung'),
+  AF('Problem des Tages', 'Welches Problem hattest du?', 'Wie hast du es gelöst?', 'Zu zweit · dann per Los', 'agenda_fragen', 'fragen_erfinden'),
+  AF('Ziel erreicht?', 'Ziel heute: 1 bis 5?', 'Was fehlt noch?', 'Finger zeigen · per Los', 'akku', 'ziel_berg'),
+  AF('Fachbegriff reihum', 'Ein Fachbegriff von heute', 'Erklär ihn deinem Partner', 'Keiner doppelt · dann zu zweit', 'abschluss_halbkreis', 'agenda_abschluss'),
+  AF('Stolz und Plan', 'Worauf bist du stolz?', 'Nächstes Mal mache ich …', 'Still denken · Partner sagen', 'ziel_berg', 'agenda_wiederholung'),
+  AF('Tipp für andere', 'Dein bester Tipp heute', 'Wem hilft er?', 'Zu zweit · dann per Los', 'fragen_erfinden', 'hand'),
 ];
 // Bildfolie (Objekt „Folie“, slides.js) über die ganze Bühne
 // Stichpunkte ohne Schlusspunkt (seit 2.55.0), „…“ bleibt
@@ -236,10 +243,18 @@ export function phaseImgs(l, p) {
   if (['text', 'frage', 'bild'].includes(p.kind)) { const m = imgsByWords(p.title, p.must); if (m.length) return m.slice(0, K.imgs || 1); }
   return DEF_IMGS[p.kind] || [];
 }
-const IMG_WORDS = [[/laubsäge|aussägen|sägen/i, 'laubsaege_1'], [/raspel|feile|feilen|bug\b/i, 'bug_feilen_zeichnung'], [/schleifpapier|schleifen/i, 'schleifpapier_foto'], [/katamaran/i, 'katamaran'],
+const IMG_WORDS = [[/faser|maserung/i, 'schleifen_maserung'], [/laubsäge|aussägen|sägen/i, 'laubsaege_1'], [/raspel|feile|feilen|bug\b/i, 'bug_feilen_zeichnung'], [/schleifpapier|schleifen/i, 'schleifpapier_foto'], [/katamaran/i, 'katamaran'],
   [/box|kiste/i, 'box'], [/ordner|blatt|blätter|arbeitsblatt/i, 'ordner'], [/mäppchen|stifte/i, 'maeppchen'], [/lineal|messen/i, 'lineal'], [/dübel/i, 'duebel_offen_verdeckt'],
   [/aufräum|abkehr|kehren|wegräum|tische/i, 'agenda_aufraeumen'], [/gäste|besuch/i, 'hand'], [/vorführ|zeigen|zuschau/i, 'agenda_vortrag'], [/frage|melden/i, 'agenda_fragen'],
   [/quiz/i, 'quizkarte'], [/wiederhol/i, 'agenda_wiederholung'], [/werkstatt|arbeit/i, 'agenda_arbeitsphasewerkstatt'], [/pause/i, 'pause'], [/ziel/i, 'ziel_berg']];
+// Bild zu einer Abschlussfrage: Stichwort im Text, sonst Fragezeichen (1. Karte) bzw. Idee (2. Karte)
+const ABS_WORDS = [[/arbeitsübersicht|eintrag|ordner/i, 'ordner'], [/geschafft|erreicht|ziel|stolz/i, 'ziel_berg'], [/1 bis 5|skala|wie gut|wie lief/i, 'gesicht_werkzeug'],
+  [/nächstes mal|besser|verbesser/i, 'agenda_wiederholung'], [/tipp|lösung|gelöst|idee|gelernt|mitnehm/i, 'fragen_erfinden'], [/erklär|partner|zu zweit/i, 'agenda_abschluss'], [/problem|schwierig|warum|wieso/i, 'agenda_fragen']];
+function abschlussImg(t, i) {
+  const w = imgsByWords(t).map(x => x.slice(5)), m = ABS_WORDS.find(([re]) => re.test(t));
+  const n = w.find(x => !x.startsWith('agenda_')) || m?.[1] || w[0] || (i ? 'fragen_erfinden' : 'agenda_fragen');
+  return 'potm:' + n;
+}
 function imgsByWords(...t) {
   const out = [];
   for (const s of t.filter(Boolean)) for (const [re, n] of IMG_WORDS) if (re.test(s) && !out.includes('potm:' + n) && images.knownImg('potm:' + n)) out.push('potm:' + n);
@@ -261,8 +276,15 @@ function slideWidget(l, p) {
   if ((p.kind === 'bild' || p.kind === 'text') && p.cur >= 0 && imgs.some(Boolean) && (p.imgs || []).some(Boolean)) return { ...base, layout: 'build', imgs: imgs.filter(Boolean), step: 0, items: textLines(p.must).slice(0, 6).map(t => ({ t })) };
   if (p.kind === 'text') return { ...base, layout: 'qa', hint: '', imgs: imgs.filter(Boolean), shown: false, items: textLines(p.must).slice(0, 14).map(t => ({ t: noDot(t) })) };
   if (p.kind === 'frage') return { ...base, layout: 'qa', hint: textLines(p.extra).join(' '), imgs: imgs.filter(Boolean), shown: false, items: textLines(p.must).slice(0, 14).map(t => (/^(→|->)/.test(t) ? { t: t.replace(/^(→|->)\s*/, ''), sol: true } : { t })) };
-  if (p.kind === 'abschluss') { const t = textLines(p.must), hint = textLines(p.extra).join(' ') || 'Erst still denken – dann antworten alle gleichzeitig.', items = [0, 1].map(i => ({ t: t[i] || (i ? 'Frage zum zweiten Lernziel' : 'Frage zum ersten Lernziel'), img: imgs[i] || '' }));
-    return { ...base, layout: 'two', hint, items, alt: 0, alts: [{ name: 'Fragen der Stunde', hint, items }, ...ABSCHLUSS_FORMS] }; }
+  if (p.kind === 'abschluss') {
+    const t = textLines(p.must);
+    // ohne eigene Fragen: Arbeitsübersicht (Standard); eigene Fragen bekommen Bilder nach ihren Stichwörtern
+    if (!t.length) return { ...base, layout: 'two', hint: AF_AUE.hint, items: AF_AUE.items, alt: 0, alts: [AF_AUE, ...ABSCHLUSS_FORMS] };
+    const own = (p.imgs || []).some(Boolean), hint = textLines(p.extra).join(' ') || 'Erst still denken – dann antworten alle gleichzeitig.';
+    const items = [0, 1].map(i => ({ t: t[i] || (i ? 'Frage zum zweiten Lernziel' : 'Frage zum ersten Lernziel'), img: own ? imgs[i] || '' : abschlussImg(t[i] || '', i) }));
+    // die Arbeitsübersicht kommt immer zuerst; die eigenen Fragen sind die zweite Form (Pfeil bzw. „Zufall“)
+    return { ...base, layout: 'two', hint: AF_AUE.hint, items: AF_AUE.items, alt: 0, alts: [AF_AUE, { name: 'Fragen der Stunde', hint, items }, ...ABSCHLUSS_FORMS] };
+  }
   // Stiller Impuls (seit 2.51.0, wie in PowerPoint): Bilder als Ebenen übereinander, jeder Klick blendet das nächste ein;
   // die Frage erscheint erst, wenn das ganze Bild steht („Was ist das? Was weißt du darüber?“)
   return { ...base, layout: 'media', grid: !!p.grid, items: [...imgs.filter(Boolean).map(img => ({ t: '', img })), ...textLines(p.must).slice(0, 12).map(t => ({ t, img: '' }))] };
@@ -361,14 +383,17 @@ function consume() {
   if (p.edit) { const l = byId(p.edit); if (l) { editing = structuredClone(l); drawEditor(); scrollTo(0, 0); } return; }
   if (p.plan) { editing = blank(p.plan); drawEditor(); scrollTo(0, 0); }
 }
-export function mount(el) {
+// seit 2.57.0: Heute ist ein Reiter dieser Seite (#/heute = Startseite, #/stunden = zuletzt gewählter Reiter)
+export function mount(el, start) {
   root = el; editing = null;
   try { tab = localStorage.getItem(VIEW_KEY) || null; } catch { tab = null; }
-  if (!['week', 'list'].includes(tab)) tab = store.get().timetable?.rows?.length ? 'week' : 'list';
+  if (start === 'heute') tab = 'heute';
+  if (!['heute', 'week', 'list'].includes(tab)) tab = store.get().timetable?.rows?.length ? 'week' : 'list';
   el.onclick = onClick; el.oninput = onInput; el.onchange = onInput;
   offStore = store.subscribe(() => { if (!editing) draw(); });
+  const tT = setInterval(() => { if (tab === 'heute' && !editing && !document.querySelector('dialog[open]')) draw(); }, 30000);
   draw(); consume();
-  return () => { offStore?.(); el.onclick = el.oninput = el.onchange = null; root = null; editing = null; };
+  return () => { clearInterval(tT); offStore?.(); el.onclick = el.oninput = el.onchange = null; root = null; editing = null; };
 }
 function sortKey(l) { return (l.date || '9999') + ' ' + (l.start || ''); }
 function lessonRow(l) {
@@ -401,14 +426,15 @@ function draw() {
   if (editing) return drawEditor();
   const today = todayISO(), all = [...data().list].sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
   const sec = (t, list, open = true) => list.length ? `<details class="ls-sec" ${open ? 'open' : ''}><summary>${t} <span class="badge">${list.length}</span></summary><ul class="ls-list">${list.map(lessonRow).join('')}</ul></details>` : '';
-    const tabs = `<div class="seg ls-tabs" role="tablist">${[['week', 'Woche', 'clock'], ['list', 'Liste', 'list']].map(([k, t, ic]) => `<button type="button" role="tab" class="${tab === k ? 'on' : ''}" aria-selected="${tab === k}" data-a="tab" data-tab="${k}">${icon(ic, 15)} ${t}</button>`).join('')}</div>`;
+    const open = todayView.openCount();
+    const tabs = `<div class="seg ls-tabs" role="tablist">${[['heute', 'Heute', 'play'], ['week', 'Woche', 'clock'], ['list', 'Liste', 'list']].map(([k, t, ic]) => `<button type="button" role="tab" class="${tab === k ? 'on' : ''}" aria-selected="${tab === k}" data-a="tab" data-tab="${k}">${icon(ic, 15)} ${t}${k === 'week' && open ? ` <span class="badge warn" title="Noch nicht geplant (bis Freitag)">${open}</span>` : ''}</button>`).join('')}</div>`;
   const todays = all.filter(l => l.date === today), next = all.filter(l => l.date > today), none = all.filter(l => !l.date), past = all.filter(l => l.date && l.date < today).reverse();
   root.innerHTML = `<section class="page lessons-page">
-    <div class="page-head"><div><p class="eyebrow">Stunden · Ablauf statt Folien</p><h1>Stunden<span class="dot">.</span></h1>
-      <p class="sub">Phasen wie in den Präsentationsvorlagen – die App baut daraus den Bildschirm mit Auftragskarte, Timer und Stundenablauf.</p></div>
-      <div class="head-btns"><button type="button" class="btn ghost" data-a="blocks">${icon('list', 16)} Bausteine</button><button type="button" class="btn ghost" data-a="import">${icon('upload', 16)} Importieren</button><button type="button" class="btn primary" data-a="new">${icon('plus', 16)} Neue Stunde</button></div></div>
+    <div class="page-head"><div><p class="eyebrow">${tab === 'heute' ? esc(new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })) : 'Stunden · Ablauf statt Folien'}</p><h1>${tab === 'heute' ? 'Heute' : 'Stunden'}<span class="dot">.</span></h1>
+      <p class="sub">${tab === 'heute' ? esc(todayView.sub()) || 'Deine Stunden von heute – starten, planen, bearbeiten.' : 'Phasen wie in den Präsentationsvorlagen – die App baut daraus den Bildschirm mit Auftragskarte, Timer und Stundenablauf.'}</p></div>
+      <div class="head-btns">${tab === 'heute' ? `<button type="button" class="btn ghost" data-a="tt">${icon('clock', 16)} Stundenplan</button>` : `<button type="button" class="btn ghost" data-a="blocks">${icon('list', 16)} Bausteine</button><button type="button" class="btn ghost" data-a="import">${icon('upload', 16)} Importieren</button>`}<button type="button" class="btn ${tab === 'heute' ? 'ghost' : 'primary'}" data-a="new">${icon('plus', 16)} Neue Stunde</button></div></div>
     ${tabs}
-    ${tab === 'week' ? weekHtml(all) : all.length ? sec('Heute', todays) + sec('Kommende', next) + sec('Ohne Datum', none) + sec('Vergangene', past, false)
+    ${tab === 'heute' ? todayView.body() : tab === 'week' ? weekHtml(all) : all.length ? sec('Heute', todays) + sec('Kommende', next) + sec('Ohne Datum', none) + sec('Vergangene', past, false)
       : `<div class="card ls-empty"><p><b>Noch keine Stunde.</b> „Neue Stunde“ legt eine Stunde mit dem üblichen Ablauf an (Ankommen, Heute im Angebot, Check-in, Vor der praktischen Arbeit, Arbeitsphase, Aufräumen + Dienste, Abschluss) – Phasen lassen sich ändern, verschieben, löschen und ergänzen.</p><p class="muted small-text">Steht eine Stunde für heute im Stundenplan, öffnet die Leiste „Jetzt“ sie direkt.</p></div>`}
   </section>`;
 }
@@ -451,7 +477,7 @@ function blank(o = {}) {
   const g = o.gid ? groups.list().find(x => x.id === o.gid) : groups.active(), date = o.date || todayISO();
   const ph = k => newPhase(k);
   return { id: uid(), date, gid: g?.id || '', title: '', start: o.start || startFromTimetable(date, g?.id), follow: true,
-    phases: ['ankommen', 'angebot', 'checkin', 'vorarbeit', 'arbeit', 'aufraeumen', 'abschluss'].map(ph) };
+    phases: ['ankommen', 'angebot', 'checkin', 'vorarbeit', 'arbeit', 'aufraeumen', 'quiz', 'abschluss'].map(ph) };
 }
 
 // ---------- Bearbeiten ----------
@@ -586,10 +612,11 @@ async function onClick(e) {
     if (b.dataset.a === 'ed-folder') return openFolder(editing);
     return;
   }
+  if (tab === 'heute' && b.closest('.today-body') && todayView.click(b)) return;
   const row = b.closest('[data-id]'), l = row ? byId(row.dataset.id) : null;
   switch (b.dataset.a) {
     case 'new': editing = blank(); return drawEditor();
-    case 'tab': tab = b.dataset.tab; try { localStorage.setItem(VIEW_KEY, tab); } catch {} return draw();
+    case 'tab': tab = b.dataset.tab; try { localStorage.setItem(VIEW_KEY, tab); } catch {} history.replaceState(null, '', tab === 'heute' ? '#/heute' : '#/stunden'); return draw();
     case 'wk': week = b.dataset.d === '0' ? 0 : week + Number(b.dataset.d); return draw();
     case 'plan': editing = blank({ date: b.dataset.date, gid: b.dataset.gid, start: b.dataset.start }); drawEditor(); scrollTo(0, 0); return;
     case 'tt': return timetable.editDialog();

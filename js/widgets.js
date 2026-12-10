@@ -413,6 +413,9 @@ async function sendStart() {
     finally { remote.sendBusy = false; }
   }, micsync.STEP);
 }
+// Handy als Fernbedienung (seit 2.57.0): Mikrofon des Handys für die Objekte am Beamer
+export const phoneMic = { on: () => remote.sending, start: () => sendStart(), stop: () => micStop() };
+export const isMicWidget = w => w.type === 'noise' || w.type === 'calm' || (w.type === 'mode' && !!w.mic);
 function sendStop() { clearInterval(remote.sampleT); clearInterval(remote.sendT); remote.sending = false; remote.sendErr = ''; remote.pk = null; }
 // Empfang: läuft nur, solange ein Objekt mit „Handy als Mikrofon“ zu sehen ist
 function wantRemote(now) {
