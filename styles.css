@@ -2535,3 +2535,63 @@ body.t-lessons { --accent: #557a3e; --accent-dark: #4e713a; --accent-soft: #e8f0
 body.presenting .ls-nav { opacity: .35; } body.presenting .ls-nav:hover, body.presenting .ls-nav:focus-within { opacity: 1; }
 [data-theme="dark"] .ls-nav { background: rgba(38,40,48,.95); }
 .nb-les { font-size: 13px; color: var(--muted); font-weight: 600; }
+/* Stunde wie in PowerPoint (2.43.0): Sprungliste der Phasen */
+button.ls-pos { border: 0; background: none; font: inherit; color: inherit; cursor: pointer; border-radius: 999px; padding: 4px 8px; } button.ls-pos:hover { background: var(--soft); }
+.ls-menu { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); min-width: 300px; max-height: 60vh; overflow: auto; background: var(--surface, #fff); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 16px 40px -14px rgba(30,40,70,.45); padding: 6px; display: grid; gap: 2px; }
+.ls-menu[hidden] { display: none; }
+.ls-menu button { display: grid; grid-template-columns: 26px 1fr auto; gap: 8px; align-items: center; text-align: left; border: 0; background: none; font: inherit; font-size: 14px; color: var(--ink); padding: 7px 10px; border-radius: 10px; cursor: pointer; border-left: 4px solid var(--fam); }
+.ls-menu button span { font-weight: 800; color: var(--fam); } .ls-menu button small { color: var(--muted); }
+.ls-menu button:hover, .ls-menu button.on { background: var(--soft); } .ls-menu button.on { font-weight: 700; }
+body.presenting .ls-nav { bottom: 10px; }
+/* Bilder einer Phase im Editor */
+.ph-imgs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.ph-img { position: relative; width: 92px; height: 70px; border-radius: 10px; border: 1px solid var(--line); background: #fff; display: grid; place-items: center; overflow: hidden; }
+.ph-img img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.ph-img small { position: absolute; left: 4px; bottom: 3px; font-size: 10.5px; font-weight: 700; color: var(--muted); background: rgba(255,255,255,.85); padding: 0 4px; border-radius: 4px; }
+.ph-img .icon-btn { position: absolute; top: 2px; right: 2px; background: rgba(255,255,255,.9); }
+.ph-img.add { border-style: dashed; cursor: pointer; color: var(--muted); font: inherit; } .ph-img.add:hover { border-color: var(--fam); color: var(--fam); }
+.ph-inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; flex-direction: row; } .ph-inline .select { width: auto; }
+/* Objekt Folie: Bildfolien der POTM (ruhig: weiße Karten, dünner Rahmen in der Farbe der Folienart) */
+.widget.slide-w .w-body { padding: 0; overflow: hidden; display: block; height: 100%; } .widget.slide-w .sl { width: 100%; }
+.sl { --fam: #427697; position: relative; height: 100%; display: flex; flex-direction: column; gap: 18px; padding: 0 28px 26px; background: #fff; color: #25272e; box-sizing: border-box; font-family: var(--font); }
+.sl.fam-allg { --fam: #557a3e; } .sl.fam-auftrag { --fam: #cc6c3c; }
+.sl-head { margin: 0 -28px; padding: 16px 28px; background: var(--fam); color: #fff; font-size: 38px; line-height: 1.15; font-weight: 800; letter-spacing: -.01em; }
+.sl-q { margin: 0; font-size: 34px; font-weight: 700; line-height: 1.2; }
+.sl-imgbox { display: grid; place-items: center; min-height: 0; overflow: hidden; }
+.sl-img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+.sl .img-missing { color: #9a9aa5; font-size: 18px; }
+.sl-card { margin: 0; position: relative; border: 2px solid color-mix(in srgb, var(--fam) 55%, #fff); border-radius: 16px; background: #fff; padding: 14px; display: flex; flex-direction: column; gap: 10px; min-height: 0; transition: opacity .3s, border-color .3s, box-shadow .3s; }
+.sl-card figcaption { font-size: 30px; font-weight: 700; line-height: 1.2; }
+.sl-card .sl-imgbox { flex: 1; }
+/* Wiederholung A–D */
+.sl-abcd { flex: 1; min-height: 0; display: grid; gap: 18px; grid-template-columns: repeat(2, 1fr); grid-auto-rows: 1fr; }
+.sl-abcd.n3, .sl-abcd.n4.no-img { grid-template-columns: repeat(2, 1fr); } .sl-abcd.n4.with-img { grid-template-columns: repeat(4, 1fr); } .sl-abcd.n3.with-img { grid-template-columns: repeat(3, 1fr); }
+.sl-abcd .sl-card { padding-left: 64px; justify-content: center; } .sl-abcd.with-img .sl-card { padding: 54px 14px 14px; }
+.sl-letter { position: absolute; left: 0; top: 0; width: 46px; height: 46px; border-radius: 14px 0 14px 0; background: var(--fam); color: #fff; font-weight: 800; font-size: 26px; display: grid; place-items: center; }
+.sl-abcd .sl-card.right { border-color: var(--fam); box-shadow: 0 0 0 5px color-mix(in srgb, var(--fam) 30%, transparent); } .sl-abcd .sl-card.dim { opacity: .3; }
+.sl-solbtn { position: absolute; right: 18px; bottom: 14px; }
+.sl-abcd + .sl-solbtn { opacity: .55; } .sl-abcd + .sl-solbtn:hover { opacity: 1; }
+/* Werkstück heute: Fortschrittslinie */
+.sl-prog { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr; gap: 26px; } .sl-prog.with-img { grid-template-columns: 1fr 1.1fr; }
+.sl-work { border: 2px solid color-mix(in srgb, var(--fam) 40%, #fff); border-radius: 16px; padding: 10px; }
+.sl-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; justify-content: center; position: relative; }
+.sl-steps li { position: relative; display: flex; align-items: center; gap: 18px; padding: 10px 0; font-size: 30px; line-height: 1.2; color: #25272e; }
+.sl-steps.n9 li, .sl-steps.n10 li, .sl-steps.n11 li, .sl-steps.n12 li { font-size: 24px; padding: 6px 0; }
+.sl-steps li::before { content: ''; position: absolute; left: 15px; top: 0; bottom: 0; width: 4px; background: color-mix(in srgb, var(--fam) 25%, #fff); }
+.sl-steps li:first-child::before { top: 50%; } .sl-steps li:last-child::before { bottom: 50%; }
+.sl-steps li.done::before { background: var(--fam); } .sl-steps li.cur::before { background: linear-gradient(var(--fam) 50%, color-mix(in srgb, var(--fam) 25%, #fff) 50%); }
+.sl-dot { position: relative; z-index: 1; flex: none; width: 34px; height: 34px; border-radius: 50%; box-sizing: border-box; border: 4px solid color-mix(in srgb, var(--fam) 30%, #fff); background: #fff; }
+.sl-steps li.done .sl-dot { background: var(--fam); border-color: var(--fam); } .sl-steps li.cur .sl-dot { border: 6px solid var(--fam); width: 40px; height: 40px; margin-left: -3px; }
+.sl-steps li.done .sl-tx { color: #6c6d78; } .sl-steps li.cur .sl-tx { font-weight: 800; } .sl-steps li.open .sl-tx { color: #8b8c96; }
+/* Erklärbild / Tafelbild */
+.sl-media { flex: 1; min-height: 0; display: grid; gap: 26px; } .sl-media.with-img.with-text { grid-template-columns: 1.25fr 1fr; align-items: center; }
+.sl-pics { display: grid; gap: 18px; height: 100%; min-height: 0; } .sl-media.imgs2 .sl-pics { grid-template-columns: 1fr 1fr; }
+.sl-text { margin: 0; padding-left: 1.1em; font-size: 32px; line-height: 1.35; display: grid; gap: 10px; align-content: center; } .sl-text li::marker { color: var(--fam); }
+.sl-media.no-img .sl-text { font-size: 40px; padding: 10px 40px; }
+.sl.grid { background-color: #fff; background-image: linear-gradient(#d7dee6 1px, transparent 1px), linear-gradient(90deg, #d7dee6 1px, transparent 1px); background-size: 32px 32px; }
+.sl.grid .sl-text { list-style: none; padding-left: 0; font-family: "Playwrite US Modern", "Segoe Print", "Comic Sans MS", var(--font); font-size: 34px; line-height: 64px; gap: 0; }
+/* Abschluss: zwei Karten */
+.sl-two { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
+.sl-two .sl-card { padding: 22px 22px 18px 76px; } .sl-two .sl-card figcaption { font-size: 34px; }
+.sl-no { position: absolute; left: 18px; top: 20px; width: 44px; height: 44px; border-radius: 50%; background: var(--fam); color: #fff; font-weight: 800; font-size: 24px; display: grid; place-items: center; }
+.sl-two .sl-card .sl-imgbox { margin-left: -54px; }

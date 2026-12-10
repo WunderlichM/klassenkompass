@@ -13,6 +13,8 @@ import { clockNow } from './clock.js';
 import { esc, icon, dialog, confirmDialog, toast, todayISO } from './ui.js';
 import { create as createWidget } from './widgets.js';
 import { looseJson } from './importformat.js';
+import * as slides from './slides.js';
+import * as images from './images.js';
 
 // Phasenarten: Name, Folienart (Farbe wie in der POTM: info blau, allg grün, auftrag terrakotta), Felder, Standardminuten, Timer
 export const KINDS = {
@@ -26,9 +28,15 @@ export const KINDS = {
   vortrag: { label: 'Vortrag', fam: 'auftrag', fields: { must: 'Auftrag' }, min: 5, timer: 'circle' },
   aufraeumen: { label: 'Aufräumen + Dienste', fam: 'allg', fields: { must: 'Aufräumen', extra: 'Dienste' }, block: 'aufraeumen', min: 15, timer: 'circle' },
   quiz: { label: 'Kartenquiz / Jeopardy', fam: 'allg', fields: {}, min: 8, timer: 'none' },
-  abschluss: { label: 'Abschluss', fam: 'allg', fields: { must: 'Zwei Fragen zur Reflexion' }, min: 5, timer: 'none' },
+  abschluss: { label: 'Abschluss', fam: 'allg', fields: { must: 'Zwei Fragen zur Reflexion (eine Zeile je Karte)' }, min: 5, timer: 'none', imgs: 2, slide: true },
   pause: { label: 'Pause', fam: 'info', fields: {}, min: 15, timer: 'circle' },
+  // Bildfolien der POTM (seit 2.43.0) – ganze Bühne wie die Folie, ohne Timer und Ablauf
+  wiederholung: { label: 'Wiederholung A–D', fam: 'allg', fields: { must: 'Frage', extra: 'Antworten A–D (eine Zeile je Karte)' }, min: 5, timer: 'none', imgs: 4, slide: true },
+  werkstueck: { label: 'Werkstück heute', fam: 'info', fields: { must: 'Arbeitsfolge (eine Zeile je Schritt)' }, min: 3, timer: 'none', imgs: 1, slide: true },
+  bild: { label: 'Erklärbild / Tafelbild', fam: 'info', fields: { must: 'Text (optional, eine Zeile je Punkt)' }, min: 5, timer: 'none', imgs: 2, slide: true },
 };
+// Reihenfolge der Knöpfe „Phase hinzufügen“ (wie der Ablauf einer Stunde)
+const ADD_ORDER = ['ankommen', 'angebot', 'checkin', 'wiederholung', 'werkstueck', 'text', 'bild', 'vorarbeit', 'arbeit', 'kurztest', 'vortrag', 'aufraeumen', 'quiz', 'abschluss', 'pause'];
 // Bausteine: Vorgabe aus den KWS-Vorlagen (Stand 12.11.2026), in „Bausteine“ änderbar
 export const BLOCKS = {
   ankommen: { label: 'Ankommen', def: '' },
@@ -69,6 +77,7 @@ export function buildPhase(l, idx, now = clockNow()) {
   const hasTimer = timer !== 'none' && p.kind !== 'quiz';
   const lines = (v, k) => (String(v || '').trim() || (k ? block(k) : ''));
   const task = (fields, heads) => ({ id: uid(), label: titleOf(p), type: 'task', ...fields, ...(heads ? { heads } : {}), x: 20, y: 20, width: 860, height: 680 });
+  if (K.slide) { ws.push(slideWidget(l, p)); return ws; }
   switch (p.kind) {
     case 'angebot': ws.push(agendaWidget(l, 40, 640, true)); return ws;
     case 'checkin': { const c = createWidget('checkin'); ws.push({ id: uid(), label: 'Check-in', ...c, x: 20, y: 20, width: 860, height: 680 }); break; }
@@ -86,6 +95,18 @@ export function buildPhase(l, idx, now = clockNow()) {
     ws.push(agendaWidget(l, 416, 284));
   } else ws.push(agendaWidget(l, 20, 680));
   return ws;
+}
+// Bildfolie (Objekt „Folie“, slides.js) über die ganze Bühne
+const textLines = v => String(v || '').split('\n').map(x => x.trim()).filter(Boolean);
+function slideWidget(l, p) {
+  const K = KINDS[p.kind], imgs = (p.imgs || []).slice(0, K.imgs || 0), base = { id: uid(), label: titleOf(p), type: 'slide', fam: K.fam, head: titleOf(p), x: 20, y: 20, width: 1240, height: 680 };
+  if (p.kind === 'wiederholung') {
+    const t = textLines(p.extra), n = Math.min(4, Math.max(2, t.length, imgs.reduce((a, v, i) => (v ? i + 1 : a), 0)));
+    return { ...base, layout: 'abcd', q: textLines(p.must).join(' '), items: Array.from({ length: n }, (_, i) => ({ t: t[i] || '', img: imgs[i] || '' })), sol: p.sol ?? -1, shown: false };
+  }
+  if (p.kind === 'werkstueck') { const t = textLines(p.must); return { ...base, layout: 'progress', cur: p.cur ?? -1, items: (t.length ? t : ['']).map((x, i) => ({ t: x, img: i ? '' : imgs[0] || '' })) }; }
+  if (p.kind === 'abschluss') { const t = textLines(p.must); return { ...base, layout: 'two', items: [0, 1].map(i => ({ t: t[i] || '', img: imgs[i] || '' })) }; }
+  return { ...base, layout: 'media', grid: !!p.grid, items: [...imgs.filter(Boolean).map(img => ({ t: '', img })), ...textLines(p.must).slice(0, 12).map(t => ({ t, img: '' }))] };
 }
 // Phase auf den Bildschirm (ersetzt den jetzigen Bildschirm; „Rückgängig“ nur beim ersten Zeigen)
 export function show(l, idx, { from, big = false } = {}) {
@@ -122,22 +143,32 @@ export function phaseByClock(l, now = clockNow()) {
   return null;
 }
 // Weiter/Zurück auf dem Bildschirm
+// Wie in PowerPoint: Weiter deckt zuerst die Lösung einer Wiederholung auf; nach der letzten Phase ein Hinweis
 export function step(d) {
   const cur = store.get().screen.lesson, l = cur && byId(cur.id); if (!l) return false;
-  const i = Math.max(0, Math.min(l.phases.length - 1, cur.idx + d)); if (i === cur.idx) return true;
+  if (d > 0 && slides.reveal(store.get().screen.widgets, (id, fn) => store.update(s => { const w = s.screen.widgets.find(x => x.id === id); if (w) fn(w); }))) return true;
+  const i = Math.max(0, Math.min(l.phases.length - 1, cur.idx + d));
+  if (i === cur.idx) { if (d > 0) toast('Das war die letzte Phase der Stunde. „×“ unten beendet die Stunde, der Bildschirm bleibt.'); return true; }
   show(l, i); return true;
+}
+export function go(i) {
+  const cur = store.get().screen.lesson, l = cur && byId(cur.id); if (!l || !l.phases[i]) return;
+  show(l, i);
 }
 // Leiste der Stunde auf dem Bildschirm (screen.js)
 export function navHtml() {
   const cur = store.get().screen.lesson, l = cur && byId(cur.id); if (!l) return '';
   const p = l.phases[cur.idx];
   return `<div class="ls-nav no-print" data-lsnav><button type="button" class="icon-btn sm" data-ls="prev" ${cur.idx ? '' : 'disabled'} aria-label="Vorige Phase" title="Vorige Phase (Bild auf)">${icon('back', 16)}</button>
-    <span class="ls-pos"><b>${cur.idx + 1}/${l.phases.length}</b> ${esc(p ? titleOf(p) : '')}</span>
+    <button type="button" class="ls-pos" data-ls="menu" title="Alle Phasen – zu einer springen" aria-haspopup="true"><b>${cur.idx + 1}/${l.phases.length}</b> ${esc(p ? titleOf(p) : '')}</button>
+    <div class="ls-menu" hidden role="menu">${l.phases.map((x, i) => `<button type="button" role="menuitem" class="fam-${KINDS[x.kind].fam} ${i === cur.idx ? 'on' : ''}" data-ls="go" data-i="${i}"><span>${i + 1}</span>${esc(titleOf(x))}<small>${x.min ? x.min + ' Min.' : ''}</small></button>`).join('')}</div>
     <button type="button" class="icon-btn sm" data-ls="next" ${cur.idx < l.phases.length - 1 ? '' : 'disabled'} aria-label="Nächste Phase" title="Nächste Phase (Bild ab)">${icon('forward', 16)}</button>
     <button type="button" class="icon-btn xs" data-ls="end" aria-label="Stunde verlassen" title="Stunde verlassen (Bildschirm bleibt)">${icon('x', 13)}</button></div>`;
 }
 export function navClick(b) {
   const a = b.dataset.ls;
+  if (a === 'menu') { const m = b.parentElement.querySelector('.ls-menu'); if (m) m.hidden = !m.hidden; return; }
+  if (a === 'go') return go(Number(b.dataset.i));
   if (a === 'prev') step(-1); else if (a === 'next') step(1);
   else if (a === 'end') store.update(s => { delete s.screen.lesson; });
 }
@@ -167,7 +198,7 @@ function lessonRow(l) {
   const g = groupName(l), sum = l.phases.reduce((a, p) => a + (p.min || 0), 0);
   return `<li class="ls-row" data-id="${esc(l.id)}"><div class="ls-meta"><b>${esc(dateLabel(l.date))}${l.start ? ' · ' + esc(l.start) : ''}</b><span>${esc(g || 'ohne Lerngruppe')}</span></div>
     <div class="ls-main"><b>${esc(l.title || 'Stunde')}</b><span class="muted">${l.phases.length} Phasen · ${sum} Min. · ${esc(l.phases.map(titleOf).slice(0, 6).join(' · '))}${l.phases.length > 6 ? ' …' : ''}</span></div>
-    <div class="ls-act"><button type="button" class="btn primary sm" data-a="present">${icon('play', 14)} Zeigen</button><button type="button" class="btn ghost sm" data-a="edit">${icon('edit', 14)} Bearbeiten</button><button type="button" class="icon-btn sm" data-a="copy" title="Kopieren">${icon('layers', 15)}</button><button type="button" class="icon-btn sm" data-a="del" title="Löschen">${icon('trash', 15)}</button></div></li>`;
+    <div class="ls-act"><button type="button" class="btn primary sm" data-a="present" title="Wie in PowerPoint: Klick, Leertaste oder → weiter, ← zurück">${icon('play', 14)} Stunde starten</button><button type="button" class="btn ghost sm" data-a="edit">${icon('edit', 14)} Bearbeiten</button><button type="button" class="icon-btn sm" data-a="copy" title="Kopieren">${icon('layers', 15)}</button><button type="button" class="icon-btn sm" data-a="del" title="Löschen">${icon('trash', 15)}</button></div></li>`;
 }
 function draw() {
   if (!root) return;
@@ -183,10 +214,11 @@ function draw() {
       : `<div class="card ls-empty"><p><b>Noch keine Stunde.</b> „Neue Stunde“ legt eine Stunde mit dem üblichen Ablauf an (Ankommen, Heute im Angebot, Check-in, Vor der praktischen Arbeit, Arbeitsphase, Aufräumen + Dienste, Abschluss) – Phasen lassen sich ändern, verschieben, löschen und ergänzen.</p><p class="muted small-text">Steht eine Stunde für heute im Stundenplan, öffnet die Leiste „Jetzt“ sie direkt.</p></div>`}
   </section>`;
 }
+const newPhase = k => ({ id: uid(), kind: k, title: '', min: KINDS[k].min, must: '', extra: '', material: '', help: '', timer: '', set: '', note: '', imgs: [], cur: -1, sol: -1, grid: false });
 // Vorgabe für eine neue Stunde
 function blank() {
   const g = groups.active(), date = todayISO();
-  const ph = k => ({ id: uid(), kind: k, title: '', min: KINDS[k].min, must: '', extra: '', material: '', help: '', timer: '', set: '', note: '' });
+  const ph = k => newPhase(k);
   return { id: uid(), date, gid: g?.id || '', title: '', start: startFromTimetable(date, g?.id), follow: true,
     phases: ['ankommen', 'angebot', 'checkin', 'vorarbeit', 'arbeit', 'aufraeumen', 'abschluss'].map(ph) };
 }
@@ -202,13 +234,18 @@ function drawEditor() {
     const ph = k => (K.block && k === 'must' ? block(K.block) : p.kind === 'aufraeumen' && k === 'extra' ? block('dienste') : '');
     return `<li class="ph-card fam-${K.fam}" data-i="${i}">
       <div class="ph-head"><span class="ph-no">${i + 1}</span>
-        <select class="select sm" data-f="kind">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${k === p.kind ? 'selected' : ''}>${v.label}</option>`).join('')}</select>
+        <select class="select sm" data-f="kind">${ADD_ORDER.map(k => [k, KINDS[k]]).map(([k, v]) => `<option value="${k}" ${k === p.kind ? 'selected' : ''}>${v.label}</option>`).join('')}</select>
         <input class="input sm" data-f="title" maxlength="60" value="${esc(p.title)}" placeholder="${esc(K.label)}">
         <label class="ph-min"><input class="input sm" type="number" min="0" max="240" data-f="min" value="${p.min}"> Min.</label>
         ${K.timer !== 'none' && p.kind !== 'quiz' ? `<select class="select sm" data-f="timer" title="Timer">${[['', (K.timer === 'egg' ? 'Ei-Timer' : 'Kreis-Timer') + ' (Standard)'], ['egg', 'Ei-Timer'], ['circle', 'Kreis-Timer'], ['none', 'ohne Timer']].filter(([v]) => v !== K.timer).map(([v, t]) => `<option value="${v}" ${p.timer === v ? 'selected' : ''}>${t}</option>`).join('')}</select>` : ''}
         <span class="ph-tools"><button type="button" class="icon-btn xs" data-p="up" ${i ? '' : 'disabled'} aria-label="Nach oben">${icon('up', 14)}</button><button type="button" class="icon-btn xs" data-p="down" ${i < l.phases.length - 1 ? '' : 'disabled'} aria-label="Nach unten">${icon('down', 14)}</button><button type="button" class="icon-btn xs" data-p="show" title="Diese Phase zeigen">${icon('play', 14)}</button><button type="button" class="icon-btn xs" data-p="del" aria-label="Phase löschen">${icon('trash', 14)}</button></span></div>
       ${f.length ? `<div class="ph-fields ${f.length > 2 ? 'four' : f.length === 2 ? 'two' : ''}">${f.map(([k, lab]) => `<label class="field">${esc(lab)}<textarea class="input" rows="${k === 'must' ? 4 : 3}" data-f="${k}" placeholder="${esc(ph(k) ? ph(k).split('\n').join(' · ') + ' (Baustein)' : 'eine Zeile je Punkt')}">${esc(p[k])}</textarea></label>`).join('')}</div>` : ''}
       ${p.kind === 'quiz' ? `<label class="field">Fragensatz bzw. Spielbrett (Titel)<input class="input" data-f="set" list="ls-sets" value="${esc(p.set)}"></label>` : ''}
+      ${K.imgs ? `<div class="ph-imgs">${Array.from({ length: K.imgs }, (_, k) => { const id = p.imgs?.[k]; const lab = p.kind === 'wiederholung' ? 'ABCD'[k] : p.kind === 'abschluss' ? 'Karte ' + (k + 1) : p.kind === 'werkstueck' ? 'Werkstück' : 'Bild ' + (k + 1);
+        return id ? `<span class="ph-img"><img data-img="${esc(id)}" alt=""><small>${lab}</small><button type="button" class="icon-btn xs" data-p="img-del" data-k="${k}" aria-label="Bild entfernen">${icon('x', 12)}</button></span>` : `<button type="button" class="ph-img add" data-p="img" data-k="${k}">${icon('plus', 14)}<small>${lab}</small></button>`; }).join('')}<span class="muted small-text">Bild aus Datei – transparente PNG bleiben transparent</span></div>` : ''}
+      ${p.kind === 'wiederholung' ? `<label class="field ph-inline">Richtige Antwort<select class="select sm" data-f="sol"><option value="-1">– keine (ohne Aufdecken) –</option>${[0, 1, 2, 3].map(i => `<option value="${i}" ${p.sol === i ? 'selected' : ''}>${'ABCD'[i]}</option>`).join('')}</select><small class="muted">Der erste Klick deckt sie auf, der nächste blättert weiter.</small></label>` : ''}
+      ${p.kind === 'werkstueck' ? `<label class="field ph-inline">Heute bei Schritt<select class="select sm" data-f="cur"><option value="-1">– noch keiner –</option>${String(p.must || '').split('\n').filter(x => x.trim()).map((x, i) => `<option value="${i}" ${p.cur === i ? 'selected' : ''}>${i + 1}. ${esc(x.trim().slice(0, 40))}</option>`).join('')}</select><small class="muted">Davor: erledigt, dieser: heute, danach: offen.</small></label>` : ''}
+      ${p.kind === 'bild' ? `<label class="check"><input type="checkbox" data-f="grid" ${p.grid ? 'checked' : ''}> Kariert wie ein Tafelbild</label>` : ''}
       ${p.kind === 'checkin' ? '<p class="muted small-text">Zieht beim Zeigen einen Check-in (Stimmungsbild und Frage im Wechsel).</p>' : ''}
       ${p.kind === 'angebot' ? '<p class="muted small-text">Zeigt den Stundenablauf groß – aus den Phasen und Minuten dieser Stunde.</p>' : ''}
     </li>`;
@@ -228,9 +265,10 @@ function drawEditor() {
       <p class="ls-sum ${avail !== null && sum > avail ? 'warn' : ''}">${sum} Min. geplant${avail !== null ? ` von ${avail} Min. laut Stundenplan` : ''}${end ? ` · Ende ${end}` : ''}</p>
     </div>
     <ol class="ph-list">${l.phases.map(phaseCard).join('')}</ol>
-    <div class="ph-add"><span class="muted small-text">Phase hinzufügen:</span>${Object.entries(KINDS).map(([k, v]) => `<button type="button" class="chip fam-${v.fam}" data-add="${k}">${esc(v.label)}</button>`).join('')}</div>
+    <div class="ph-add"><span class="muted small-text">Phase hinzufügen:</span>${ADD_ORDER.map(k => `<button type="button" class="chip fam-${KINDS[k].fam}" data-add="${k}">${esc(KINDS[k].label)}</button>`).join('')}</div>
     <datalist id="ls-sets">${sets.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
   </section>`;
+  images.hydrate(root);
 }
 function onInput(e) {
   if (!editing) return;
@@ -244,6 +282,9 @@ function onInput(e) {
   if (card && t.dataset.f) {
     const p = editing.phases[Number(card.dataset.i)], k = t.dataset.f;
     if (k === 'min') { p.min = Math.max(0, Math.min(240, Math.round(Number(t.value) || 0))); if (e.type === 'change') drawEditor(); return; }
+    if (k === 'sol' || k === 'cur') { p[k] = Number(t.value); return; }
+    if (k === 'grid') { p.grid = t.checked; return; }
+    if (k === 'must' && p.kind === 'werkstueck' && e.type === 'change') { p.must = t.value; return drawEditor(); }
     if (k === 'kind') { p.kind = t.value; if (!p.min) p.min = KINDS[p.kind].min; p.timer = ''; drawEditor(); return; }
     p[k] = t.value;
   }
@@ -258,10 +299,16 @@ async function onClick(e) {
   const b = e.target.closest('button'); if (!b) return;
   if (editing) {
     const card = b.closest('[data-i]'), i = card ? Number(card.dataset.i) : -1, ps = editing.phases;
-    if (b.dataset.add) { const k = b.dataset.add; ps.push({ id: uid(), kind: k, title: '', min: KINDS[k].min, must: '', extra: '', material: '', help: '', timer: '', set: '', note: '' }); drawEditor(); root.querySelector('.ph-list > li:last-child')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    if (b.dataset.add) { const k = b.dataset.add; ps.push(newPhase(k)); drawEditor(); root.querySelector('.ph-list > li:last-child')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     if (b.dataset.p === 'up' && i > 0) { [ps[i - 1], ps[i]] = [ps[i], ps[i - 1]]; return drawEditor(); }
     if (b.dataset.p === 'down' && i < ps.length - 1) { [ps[i + 1], ps[i]] = [ps[i], ps[i + 1]]; return drawEditor(); }
     if (b.dataset.p === 'del') { ps.splice(i, 1); return drawEditor(); }
+    if (b.dataset.p === 'img-del') { ps[i].imgs[Number(b.dataset.k)] = ''; return drawEditor(); }
+    if (b.dataset.p === 'img') {
+      const p = ps[i], k = Number(b.dataset.k), inp = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' });
+      inp.onchange = async () => { const f = inp.files?.[0]; if (!f) return; try { const { id } = await images.addKeep(f, 1280); p.imgs = [...(p.imgs || [])]; while (p.imgs.length < k) p.imgs.push(''); p.imgs[k] = id; if (editing) drawEditor(); } catch (err) { toast(err.message); } };
+      inp.click(); return;
+    }
     if (b.dataset.p === 'show') { const l = save(); if (l) present(l, i); return; }
     if (b.dataset.a === 'from-tt') { editing.start = startFromTimetable(editing.date, editing.gid); return drawEditor(); }
     if (b.dataset.a === 'cancel') { editing = null; return draw(); }
@@ -302,15 +349,20 @@ export function parseLessons(text) {
     const gn = norm(x.group ?? x.gruppe), g = gn ? list.find(y => norm(y.name) === gn) || list.find(y => norm(y.name).includes(gn)) : null;
     const join = v => (Array.isArray(v) ? v.join('\n') : v);
     return { id: uid(), date: String(x.date || ''), gid: g?.id || '', title: x.title, start: String(x.start || '').replace(/^(\d):/, '0$1:'), follow: x.follow !== false, _group: x.group || '',
-      phases: x.phases.map(p => ({ ...p, id: uid(), min: p.min ?? KINDS[p.kind].min, must: join(p.must), extra: join(p.extra), material: join(p.material), help: join(p.help) })) };
+      phases: x.phases.map(p => ({ ...p, id: uid(), min: p.min ?? KINDS[p.kind].min, must: join(p.must), extra: join(p.extra), material: join(p.material), help: join(p.help),
+        // Bilder als data:-URL oder Kennung; „sol“ als Buchstabe A–D, „cur“ als Nummer des Schritts (ab 1)
+        imgs: (Array.isArray(p.imgs) ? p.imgs : p.img ? [p.img] : []).slice(0, KINDS[p.kind].imgs || 0).map(v => String(v || '')),
+        sol: typeof p.sol === 'string' ? 'ABCD'.indexOf(p.sol.trim().toUpperCase()) : p.sol ?? -1, cur: Number.isFinite(Number(p.cur)) && p.cur !== null && p.cur !== '' ? Number(p.cur) - 1 : -1 })) };
   });
 }
 function importDialog(text = '') {
   dialog({ title: 'Stunden importieren', wide: true, submit: 'Importieren', body: `<p class="muted small-text">JSON mit „lessons“ einfügen (Format in docs/IMPORT.md). Gleiche Lerngruppe und gleiches Datum: die vorhandene Stunde wird ersetzt.</p>
     <textarea class="input mono" name="t" rows="12" placeholder='{ "lessons": [ { "date": "2026-12-17", "group": "6ab", "title": "Bug fertig formen", "start": "07:45", "phases": [ { "kind": "arbeit", "min": 40, "must": "…" } ] } ] }'>${esc(text)}</textarea><p class="muted small-text" data-prev></p>`,
     onOpen: el => { const ta = el.querySelector('[name=t]'), pv = el.querySelector('[data-prev]'); const upd = () => { if (!ta.value.trim()) { pv.textContent = ''; return; } try { const ls = parseLessons(ta.value); pv.textContent = ls.map(l => `${dateLabel(l.date)} · ${l.title || 'Stunde'} · ${l.phases.length} Phasen${l.gid ? '' : l._group ? ` · Lerngruppe „${l._group}“ nicht gefunden` : ''}`).join(' | '); } catch (e) { pv.textContent = '⚠ ' + e.message; } }; ta.addEventListener('input', upd); upd(); },
-    onSubmit: fd => {
-      const ls = parseLessons(String(fd.get('t') || '')).map(l => store.normLessons({ list: [l] }).list[0]);
+    onSubmit: async fd => {
+      const raw = parseLessons(String(fd.get('t') || ''));
+      for (const l of raw) for (const p of l.phases) p.imgs = await Promise.all(p.imgs.map(v => (images.DATA_RE.test(v) ? images.fromDataUrl(v).catch(() => '') : v)));
+      const ls = raw.map(l => store.normLessons({ list: [l] }).list[0]);
       let replaced = 0;
       store.update(s => { s.lessons ||= { list: [], blocks: {} }; for (const l of ls) { const i = l.date && l.gid ? s.lessons.list.findIndex(x => x.date === l.date && x.gid === l.gid) : -1; if (i >= 0) { l.id = s.lessons.list[i].id; s.lessons.list[i] = l; replaced++; } else s.lessons.list.push(l); } });
       toast(`${ls.length} Stunde${ls.length === 1 ? '' : 'n'} importiert${replaced ? ` (${replaced} ersetzt)` : ''}.`);

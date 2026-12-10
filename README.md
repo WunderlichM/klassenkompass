@@ -4,6 +4,11 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.43.0
+
+- **Stunde wie in PowerPoint:** „Stunde starten“ (Bereich Stunden und Leiste „Jetzt“) öffnet die große Ansicht. Weiter mit Klick auf die Bühne, Leertaste, Eingabe, →, ↓, Bild ab oder N; zurück mit ←, ↑, Bild auf, Rücktaste, P oder Rechtsklick; Pos1/Ende springen zur ersten bzw. letzten Phase. Ein Klick auf „3/9“ in der Leiste zeigt alle Phasen zum Springen.
+- **Bildfolien der Vorlagen als Phasen:** Wiederholung A–D (Bildkarten mit Buchstaben, Lösung per Klick), Werkstück heute (Arbeitsfolge als Fortschrittslinie), Erklärbild / Tafelbild (Bild und Text, auf Wunsch kariert), Abschluss als zwei Karten mit Bild. Bilder im Editor aus Datei oder per Import (data:-URL). Datenstand 25.
+
 ## Neu in 2.42.1
 
 - **Stundenplan:** Vorlagen ohne Klasse im Namen (z. B. „Projekt 6 12.01. 2 Arbeitsphase“) werden über das erste Wort des Fachs gefunden; die Leiste nennt das Fach nicht doppelt („7ab · Technik“). Kein neuer Datenstand.

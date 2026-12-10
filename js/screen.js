@@ -15,6 +15,8 @@ import * as extra from './widgets.js';
 import * as account from './account.js';
 import * as delaycam from './delaycam.js';
 import * as lessons from './lessons.js';
+import * as slides from './slides.js';
+import * as images from './images.js';
 
 const MAX_WIDGETS = 30, MAX_RESULTS = 200, MAX_LAYOUTS = 100;   // seit 2.38.0 (2.36.0: 40, vorher 12): je Stunde und Phase eine Vorlage
 const ADD = [
@@ -73,12 +75,14 @@ export function mount(el) {
   el.onchange = onChange;
   el.onpointerdown = onPointerDown;
   el.onkeydown = onKey;
+  el.oncontextmenu = onContext;
+  document.addEventListener('keydown', onDocKey);
   const offView = onViewportChange(fit);
   draw();
   raf = requestAnimationFrame(tick);
   account.watchRemote(true);
   const lsT = setInterval(lessons.clockTick, 2000);   // Stunde: nach der Uhr weiterblättern (seit 2.42.0)
-  return () => { clearInterval(lsT); off(); cancelAnimationFrame(raf); keepAwake(false); offView(); account.watchRemote(false); delaycam.closeAll(); el.onclick = el.onchange = el.onpointerdown = el.onkeydown = null; root = null; };
+  return () => { clearInterval(lsT); off(); cancelAnimationFrame(raf); keepAwake(false); offView(); account.watchRemote(false); delaycam.closeAll(); document.removeEventListener('keydown', onDocKey); el.onclick = el.onchange = el.onpointerdown = el.onkeydown = el.oncontextmenu = null; root = null; };
 }
 
 // Direktlink (seit 2.35.0): #/bildschirm?vorlage=Name[&ansicht=gross][&start=1] – siehe js/links.js
@@ -128,10 +132,11 @@ function draw() {
   if (!root) return;
   const s = scr(), presenting = document.body.classList.contains('presenting');
   const shell = shellHtml(s, presenting), stage = root.querySelector('#stage');
-  if (shell === shellKey && stage) { patchStage(stage, s); delaycam.adopt(root, s.widgets); fit(); updateLive(clockNow(), false); return; }
+  if (shell === shellKey && stage) { patchStage(stage, s); delaycam.adopt(root, s.widgets); images.hydrate(stage); fit(); updateLive(clockNow(), false); return; }
   shellKey = shell; wHtml.clear();
   root.innerHTML = shell.replace('<!--stage-->', s.widgets.map(w => { const h = widgetHtml(w); wHtml.set(w.id, h); return h; }).join('') + (s.widgets.length ? '' : EMPTY));
   delaycam.adopt(root, s.widgets);
+  images.hydrate(root);
   root.querySelector('#stage').style.width = W() + 'px';
   fit();
   root.querySelectorAll('.hall-mini').forEach(hall.hydrateSvg);
@@ -291,6 +296,7 @@ function widgetHtml(w) {
     return frame(w, `<p class="phase" data-live="phase"></p><div class="time big" data-live="iv"></div><p class="iv-meta" data-live="meta"></p><div class="bar"><span data-live="ivbar"></span></div>${ctrl(w, running)}<p class="w-state" data-live="ivtotal"></p>`, 'interval');
   }
   if (w.type === 'dcam') return frame(w, delaycam.widgetInner(), 'dcam-w');
+  if (w.type === 'slide') return frame(w, slides.html(w), 'slide-w');
   if (w.type === 'hall') {
     const p = w.planId ? hall.planById(w.planId) : null;
     return frame(w, p ? `<div class="hall-mini">${hall.boardSvg(p, { crop: true })}</div>`
@@ -641,14 +647,43 @@ function addWidget(kind) {
   if (isStack()) requestAnimationFrame(() => root?.querySelector(`[data-wid="${CSS.escape(w.id)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
 }
 
+// Stunde wie in PowerPoint (seit 2.43.0): In der großen Ansicht blättert ein Klick auf die Bühne weiter – außer auf
+// Knöpfe, Eingaben, Tafel, Glücksrad und Kamera und direkt nach dem Verschieben eines Objekts. Rechtsklick = zurück.
+const NO_ADVANCE = 'button,input,textarea,select,a,label,form,summary,details,.bd-svg,.bd-bar,.wh-svg,.wh-box,.dcam,.dcw,.results,.w-resize,.qr-form';
+let lastDrag = 0;
+function clickAdvances(e) {
+  if (!store.get().screen.lesson || !document.body.classList.contains('presenting') || remoteView) return false;
+  if (!e.target.closest('#stage-wrap') || e.target.closest(NO_ADVANCE) || Date.now() - lastDrag < 400 || e.button > 0) return false;
+  return !getSelection()?.toString();
+}
+function onContext(e) {
+  if (!store.get().screen.lesson || !document.body.classList.contains('presenting') || !e.target.closest('#stage-wrap') || e.target.closest('input,textarea,.bd-svg')) return;
+  e.preventDefault(); lessons.step(-1);
+}
+// Tasten wie in PowerPoint: weiter mit → ↓ Bild ab, Leertaste, Eingabe, N; zurück mit ← ↑ Bild auf, Rücktaste, P;
+// Pos1/Ende = erste/letzte Phase. Gilt im ganzen Fenster (nicht nur, wenn die Bühne den Fokus hat).
+const NEXT_KEYS = ['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter', 'n', 'N'], PREV_KEYS = ['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace', 'p', 'P'];
+function onDocKey(e) {
+  const cur = store.get().screen.lesson; if (!cur || !root || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.target.closest?.('input,textarea,select,[contenteditable],dialog') || document.querySelector('dialog[open]')) return;
+  const presenting = document.body.classList.contains('presenting'), k = e.key;
+  const onBtn = e.target.closest?.('button,a,summary');
+  if ((k === ' ' || k === 'Enter') && (onBtn || !presenting)) return;   // Leertaste/Eingabe bedienen sonst den Knopf mit Fokus
+  if ((k === 'ArrowUp' || k === 'ArrowDown' || k === 'Backspace' || k === 'n' || k === 'N' || k === 'p' || k === 'P') && !presenting) return;
+  if (!presenting && selected && k.startsWith('Arrow')) return;   // in der normalen Ansicht verschieben Pfeiltasten das gewählte Objekt
+  if (NEXT_KEYS.includes(k)) { e.preventDefault(); lessons.step(1); }
+  else if (PREV_KEYS.includes(k)) { e.preventDefault(); lessons.step(-1); }
+  else if (k === 'Home' && presenting) { e.preventDefault(); lessons.go(0); }
+  else if (k === 'End' && presenting) { e.preventDefault(); const l = lessons.byId(cur.id); if (l) lessons.go(l.phases.length - 1); }
+}
 async function onClick(e) {
   const ls = e.target.closest('[data-ls]'); if (ls) return lessons.navClick(ls);   // Phasen einer Stunde (seit 2.42.0)
   const b = e.target.closest('[data-act]');
   const wEl = e.target.closest('[data-wid]');
   if (wEl && selected !== wEl.dataset.wid) { selected = wEl.dataset.wid; root.querySelectorAll('.widget.selected').forEach(x => x.classList.remove('selected')); wEl.classList.add('selected'); }
-  if (!b) return;
+  if (!b) { if (clickAdvances(e)) lessons.step(1); return; }
   const act = b.dataset.act, id = wEl?.dataset.wid, w = id ? wid(id) : null, now = clockNow();
-  if (extra.click(act, w, b) || delaycam.click(act, w, b)) return;
+  if (extra.click(act, w, b) || delaycam.click(act, w, b) || slides.click(act, w, patch)) return;
   switch (act) {
     case 'layouts': layoutsDialog(); break;
     case 'album': albumDialog(); break;
@@ -741,16 +776,15 @@ function onPointerDown(e) {
   const up = () => {
     wEl.removeEventListener('pointermove', move); wEl.removeEventListener('pointerup', up); wEl.removeEventListener('pointercancel', up);
     wEl.classList.remove('dragging');
+    if (nx !== w.x || ny !== w.y || nw !== w.width || nh !== w.height) lastDrag = Date.now();
     if (nx !== w.x || ny !== w.y || nw !== w.width || nh !== w.height) patch(w.id, x => { x.x = nx; x.y = ny; x.width = nw; x.height = nh; });
   };
   wEl.addEventListener('pointermove', move); wEl.addEventListener('pointerup', up); wEl.addEventListener('pointercancel', up);
 }
 
 function onKey(e) {
-  // Stunde: Bild ab/auf (Presenter) bzw. ohne gewähltes Objekt auch → ← blättern durch die Phasen (seit 2.42.0)
-  if (store.get().screen.lesson && !e.target.closest('input,textarea,select') && (e.key === 'PageDown' || e.key === 'PageUp' || (!selected && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')))) {
-    if (lessons.step(e.key === 'PageDown' || e.key === 'ArrowRight' ? 1 : -1)) { e.preventDefault(); return; }
-  }
+  // Phasen einer Stunde blättern: onDocKey (seit 2.43.0 im ganzen Fenster); in der großen Ansicht verschieben die Pfeiltasten keine Objekte
+  if (store.get().screen.lesson && document.body.classList.contains('presenting')) return;
   if (!selected || !e.key.startsWith('Arrow') || e.target.closest('input,textarea,select')) return;
   const w = wid(selected); if (!w) return;
   e.preventDefault();

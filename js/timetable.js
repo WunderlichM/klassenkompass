@@ -147,7 +147,7 @@ function render() {
     <b class="nb-what">${esc(labelOf(r))}</b>
     <span class="nb-tpls">${tpls.map(l => `<button type="button" class="chip" data-nb="tpl" data-name="${esc(l.name)}" title="Vorlage laden">${esc(l.name.replace(/^.*?\d{1,2}\.\d{1,2}\.\s*/, '') || l.name)}</button>`).join('')}</span>
     ${les ? `<span class="nb-les">${esc(les.title || 'Stunde')} · ${les.phases.length} Phasen</span>` : ''}
-    <button type="button" class="btn primary sm" data-nb="go">${icon('play', 14)} ${les ? 'Stunde zeigen' : tpls.length ? 'Stunde öffnen' : esc(AREAS[areaOf(r)].replace(/ \(.*/, '')) + ' öffnen'}</button>
+    <button type="button" class="btn primary sm" data-nb="go">${icon('play', 14)} ${les ? 'Stunde starten' : tpls.length ? 'Stunde öffnen' : esc(AREAS[areaOf(r)].replace(/ \(.*/, '')) + ' öffnen'}</button>
     <span class="nb-sp"></span>${offHtml}<button type="button" class="link nb-edit" data-nb="edit">Stundenplan</button></div>`;
   bar.dataset.rid = r.id;
 }

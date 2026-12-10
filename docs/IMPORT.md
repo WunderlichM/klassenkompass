@@ -149,6 +149,13 @@ Import im Bereich **Stunden → Importieren** (JSON einfügen). Gleiche Lerngrup
 
 - `group`: Name der Lerngruppe (genau oder als Teil des Namens); ohne Treffer bleibt die Stunde ohne Lerngruppe.
 - `start` (HH:MM): Anfangszeit; der Stundenablauf rechnet damit die Uhrzeiten der Phasen, `follow` blättert zur Anfangszeit jeder Phase weiter (nur am Tag der Stunde).
-- `kind`: `ankommen`, `angebot` (Heute im Angebot), `checkin`, `text` (Impuls/Erklärung), `vorarbeit` (Vor der praktischen Arbeit), `arbeit` (Arbeitsphase: `must` Pflicht, `extra` Zusatz, `material`, `help`), `kurztest`, `vortrag`, `aufraeumen` (`must` Aufräumen, `extra` Dienste), `quiz` (`set`: Titel des Fragensatzes oder Jeopardy-Spielbretts), `abschluss`, `pause`.
+- `kind`: `ankommen`, `angebot` (Heute im Angebot), `checkin`, `text` (Impuls/Erklärung), `vorarbeit` (Vor der praktischen Arbeit), `arbeit` (Arbeitsphase: `must` Pflicht, `extra` Zusatz, `material`, `help`), `kurztest`, `vortrag`, `aufraeumen` (`must` Aufräumen, `extra` Dienste), `quiz` (`set`: Titel des Fragensatzes oder Jeopardy-Spielbretts), `abschluss`, `pause`, seit 2.43.0 `wiederholung`, `werkstueck`, `bild` (siehe unten).
 - Texte als String mit Zeilenumbrüchen oder als Liste; eine Zeile je Punkt. Ohne `must` nehmen Ankommen, Vor der praktischen Arbeit und Aufräumen + Dienste die **Bausteine**.
+- **Bildfolien (seit 2.43.0)** – über die ganze Bühne wie die Folie der POTM, ohne Timer:
+  - `wiederholung` (Wiederholung A–D): `must` Frage, `extra` Antworten A–D (eine Zeile je Karte), `imgs` bis zu vier Bilder (A–D), `sol` richtige Antwort als Buchstabe (`"B"`) – der erste Klick deckt sie auf.
+  - `werkstueck` (Werkstück heute): `must` Arbeitsfolge (eine Zeile je Schritt), `imgs` ein Bild des Werkstücks, `cur` heutiger Schritt ab 1 (davor erledigt, danach offen).
+  - `bild` (Erklärbild / Tafelbild): `title`, `must` Text (optional), `imgs` ein oder zwei Bilder, `grid: true` = kariert wie ein Tafelbild.
+  - `abschluss`: `must` zwei Fragen (je Karte eine Zeile), `imgs` optional ein Bild je Karte.
+  - `imgs`: Liste aus data:-URLs (`data:image/png;base64,…`, transparente PNG bevorzugt) – leere Plätze als `""`. Die Bilder werden beim Import aufs Gerät übernommen und mit Konto auf alle Geräte gebracht.
+  - Folien ohne Bild-, Ordner- oder Klassenarbeitshinweis (z. B. „Das gehört in deinen Ordner“, „Heute kommt Besuch“) als `text` mit eigenem `title`.
 - `min`: Minuten der Phase (ohne Angabe die Vorgabe der Art); `timer`: `egg`, `circle` oder `none` (Vorgabe: Ei-Timer bei Arbeitsphase, Kreis-Timer bei Kurztest, Vortrag, Aufräumen + Dienste und Pause).

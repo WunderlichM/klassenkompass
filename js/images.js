@@ -120,8 +120,16 @@ export function hallIdsIn(sport) {
   (sport?.gyms || []).forEach(g => g.items.forEach(i => { if (i.img) ids.add(i.img); }));   // feste Geräte eigener Hallen (seit 2.10.0)
   return [...ids].filter(x => ID_RE.test(x));
 }
-// Alles, was die App an Bildern braucht (Quiz und Hallenpläne) – für Sicherung, Konto-Abgleich und Aufräumen
-export const usedIds = state => [...new Set([...idsIn(state?.quiz), ...hallIdsIn(state?.sport)])];
+// Bilder der Stunden (seit 2.43.0): Bildphasen und Folien auf dem Bildschirm bzw. in Bildschirm-Vorlagen
+export function lessonIdsIn(state) {
+  const ids = new Set(), take = v => (Array.isArray(v) ? v : []).forEach(x => x && ids.add(x));
+  (state?.lessons?.list || []).forEach(l => (l.phases || []).forEach(p => take(p.imgs)));
+  const ws = [...(state?.screen?.widgets || []), ...(state?.screen?.layouts || []).flatMap(l => l.widgets || [])];
+  ws.forEach(w => { if (w?.type === 'slide') (w.items || []).forEach(i => i?.img && ids.add(i.img)); });
+  return [...ids].filter(x => ID_RE.test(x));
+}
+// Alles, was die App an Bildern braucht (Quiz, Hallenpläne, Stunden) – für Sicherung, Konto-Abgleich und Aufräumen
+export const usedIds = state => [...new Set([...idsIn(state?.quiz), ...hallIdsIn(state?.sport), ...lessonIdsIn(state)])];
 
 // Import/Export mit Bildern (seit 2.21.0): Bild als data:-URL in der Datei ↔ Kennung auf dem Gerät.
 // Beim Import wird wie beim Hochladen verkleinert (längste Seite 1280 px); gleiche Bilder ergeben dieselbe Kennung.
@@ -161,7 +169,7 @@ export async function unpack(map) {
 
 // Nach dem Zeichnen: alle <img data-img="…"> im Bereich mit dem gespeicherten Bild füllen
 export function hydrate(root) {
-  root?.querySelectorAll('img[data-img]').forEach(async el => {
+  root?.querySelectorAll('img[data-img]:not([src])').forEach(async el => {
     const id = el.dataset.img;
     if (urls.has(id)) { el.src = urls.get(id); return; }
     const u = await url(id);
