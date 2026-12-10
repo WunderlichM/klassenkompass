@@ -18,21 +18,23 @@ import * as lock from './lock.js';
 import * as importer from './importer.js';
 import * as links from './links.js';
 import * as timetable from './timetable.js';
+import * as lessons from './lessons.js';
 import * as offline from './offline.js';
 import { hooks } from './ui.js';
 import { MUSIC_MODES, musicMode, musicSupported, setMusicMode, testMusic } from './sound.js';
 
-export const VERSION = '2.41.0';
+export const VERSION = '2.42.0';
 // Bereiche (seit 2.0.0 nach Werkzeugen statt nach Fächern)
 const ROUTES = { '': { mod: gruppen, title: 'Gruppen', theme: '#c4501e', cls: 't-technik' },
   turniere: { mod: turniere, title: 'Turniere & Ranglisten', theme: '#2f6b55', cls: 't-sport' },
   hallenplaene: { mod: hallen, title: 'Hallenpläne', theme: '#2d6f7d', cls: 't-hall' },
   quiz: { mod: quiz, title: 'Kartenquiz', theme: '#a65a2a', cls: 't-quiz' },
   jeopardy: { mod: jeopardy, title: 'Jeopardy', theme: '#a65a2a', cls: 't-quiz', nav: 'quiz' },
+  stunden: { mod: lessons, title: 'Stunden', theme: '#557a3e', cls: 't-lessons' },   // seit 2.42.0
   bildschirm: { mod: screen, title: 'Unterrichtsbildschirm', theme: '#3d5a99', cls: 't-screen' },
   delaycam: { mod: delaycam, title: 'Delay-Cam', theme: '#3d5a99', cls: 't-screen', nav: 'bildschirm' } };   // seit 2.41.0 Objekt im Bildschirm; die Adresse setzt es dorthin
 // Frühere Adressen: #/sport öffnet Gruppen → Teams, #/gruppen ist dasselbe wie #/
-const ALIASES = { gruppen: '', sport: '', technik: '', hallenplan: 'hallenplaene', delay: 'delaycam', 'delay-cam': 'delaycam' };
+const ALIASES = { stunde: 'stunden', gruppen: '', sport: '', technik: '', hallenplan: 'hallenplaene', delay: 'delaycam', 'delay-cam': 'delaycam' };
 
 let unmount = null, installEvent = null;
 await lock.gate();   // mit App-Sperre: erst nach dem Passwort weiter
@@ -52,6 +54,7 @@ const NAV = cls => `<nav class="${cls}" aria-label="Bereiche">
       <a href="#/turniere" data-route="turniere">${icon('trophy', 16)}<span>Turniere</span></a>
       <a href="#/hallenplaene" data-route="hallenplaene">${icon('hall', 16)}<span>Hallenpläne</span></a>
       <a href="#/quiz" data-route="quiz">${icon('cards', 16)}<span>Quiz</span></a>
+      <a href="#/stunden" data-route="stunden">${icon('clipboard', 16)}<span>Stunden</span></a>
       <a href="#/bildschirm" data-route="bildschirm">${icon('screen', 16)}<span>Bildschirm</span></a>
     </nav>`;
 function shell() {
@@ -436,6 +439,8 @@ tour();
 timetable.setOfflineInfo(offline.info);
 timetable.start(document.getElementById('nowbar'), {
   showTeams: () => gruppen.showTeams(),
+  lessonFor: r => (r.gid ? lessons.forGroupOn(r.gid) : null),
+  present: l => lessons.present(l),
   canAuto: why => !document.querySelector('dialog[open]') && !quiz.busy() && !jeopardy.busy() && !delaycam.busy() && !(why === 'start' && startedWithLink),
 });
 // Offline-Stand prüfen (Leiste „Jetzt“): nach dem Start, nach jedem Abgleich der Bilder und alle 10 Minuten

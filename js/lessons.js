@@ -1,0 +1,318 @@
+// Bereich Stunden (seit 2.42.0): Unterrichtsstunden mit Phasen wie in den KWS-PowerPoint-Vorlagen – Ankommen, Heute im
+// Angebot, Check-in, Impuls, Vor der praktischen Arbeit, Arbeitsphase, Kurztest, Vortrag, Aufräumen + Dienste, Quiz,
+// Abschluss, Pause. Eine Stunde ersetzt die bisherigen Bildschirm-Vorlagen je Phase: Beim Zeigen baut die App den
+// Bildschirm der Phase (Auftragskarte, Timer, Stundenablauf mit fester Anfangszeit, Check-in …) und blättert mit
+// Weiter/Zurück (Presenter: Bild ab/auf) oder – auf Wunsch – nach der Uhr. Bausteine (Ankommen, Vor der praktischen
+// Arbeit, Aufräumen, Dienste) werden einmal gepflegt; eine Phase ohne eigenen Text nimmt den Baustein.
+// Gespeichert in store.lessons ({ list, blocks }), mit Konto auf allen Geräten gleich. Import: docs/IMPORT.md („lessons“).
+import * as store from './store.js';
+import * as groups from './groups.js';
+import * as timetable from './timetable.js';
+import { uid } from './engine.js';
+import { clockNow } from './clock.js';
+import { esc, icon, dialog, confirmDialog, toast, todayISO } from './ui.js';
+import { create as createWidget } from './widgets.js';
+import { looseJson } from './importformat.js';
+
+// Phasenarten: Name, Folienart (Farbe wie in der POTM: info blau, allg grün, auftrag terrakotta), Felder, Standardminuten, Timer
+export const KINDS = {
+  ankommen: { label: 'Ankommen', fam: 'allg', fields: { must: 'Schritte' }, block: 'ankommen', min: 3, timer: 'none' },
+  angebot: { label: 'Heute im Angebot', fam: 'allg', fields: {}, min: 2, timer: 'none' },
+  checkin: { label: 'Check-in', fam: 'allg', fields: {}, min: 3, timer: 'none' },
+  text: { label: 'Impuls / Erklärung', fam: 'info', fields: { must: 'Text (eine Zeile je Punkt)' }, min: 5, timer: 'none' },
+  vorarbeit: { label: 'Vor der praktischen Arbeit', fam: 'allg', fields: { must: 'Schritte' }, block: 'vorarbeit', min: 3, timer: 'none' },
+  arbeit: { label: 'Arbeitsphase', fam: 'auftrag', fields: { must: 'Pflicht', extra: 'Zusatz', material: 'Material und Werkzeug', help: 'Hilfe' }, min: 30, timer: 'egg' },
+  kurztest: { label: 'Kurztest', fam: 'auftrag', fields: { must: 'Auftrag' }, min: 15, timer: 'circle' },
+  vortrag: { label: 'Vortrag', fam: 'auftrag', fields: { must: 'Auftrag' }, min: 5, timer: 'circle' },
+  aufraeumen: { label: 'Aufräumen + Dienste', fam: 'allg', fields: { must: 'Aufräumen', extra: 'Dienste' }, block: 'aufraeumen', min: 15, timer: 'circle' },
+  quiz: { label: 'Kartenquiz / Jeopardy', fam: 'allg', fields: {}, min: 8, timer: 'none' },
+  abschluss: { label: 'Abschluss', fam: 'allg', fields: { must: 'Zwei Fragen zur Reflexion' }, min: 5, timer: 'none' },
+  pause: { label: 'Pause', fam: 'info', fields: {}, min: 15, timer: 'circle' },
+};
+// Bausteine: Vorgabe aus den KWS-Vorlagen (Stand 12.11.2026), in „Bausteine“ änderbar
+export const BLOCKS = {
+  ankommen: { label: 'Ankommen', def: '' },
+  vorarbeit: { label: 'Vor der praktischen Arbeit', def: 'Bleistift, Radiergummi und Lineal bereitlegen\nBlätter in den Ordner einsortieren\nBox unter den Werkzeugtisch stellen\nSchreibsachen in den Rucksack bringen' },
+  aufraeumen: { label: 'Aufräumen', def: 'Werkzeuge zurückbringen\nWerkstück und Ordner in die Box\nSchreibsachen in den Rucksack\nTisch mit dem Handfeger abkehren\nStuhl hochstellen' },
+  dienste: { label: 'Dienste (nur die Namen)', def: 'Saugdienst\nMaschinendienst\nWerkzeugdienst\nLagerraumdienst\nMediendienst' },
+};
+const data = () => store.get().lessons || { list: [], blocks: {} };
+const block = k => (data().blocks?.[k] || '').trim() || BLOCKS[k].def;
+export const byId = id => data().list.find(l => l.id === id) || null;
+const groupName = l => groups.list().find(g => g.id === l.gid)?.name || '';
+const titleOf = p => p.title || KINDS[p.kind]?.label || 'Phase';
+const pad = n => String(n).padStart(2, '0');
+const hm = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(s || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+const fmtHM = mins => `${Math.floor(mins / 60)}:${pad(mins % 60)}`;
+const dateLabel = iso => { if (!iso) return 'ohne Datum'; const d = new Date(iso + 'T12:00:00'); return d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }); };
+
+// Stunde für eine Lerngruppe an einem Tag (für den Stundenplan)
+export function forGroupOn(gid, iso = todayISO()) { return data().list.find(l => l.gid === gid && l.date === iso) || null; }
+// Anfangszeit aus dem Stundenplan (Datum und Lerngruppe)
+function startFromTimetable(iso, gid) {
+  if (!iso || !gid) return '';
+  const l = timetable.lessonsOn(new Date(iso + 'T12:00:00').getTime()).find(r => r.gid === gid);
+  if (!l) return '';
+  const d = new Date(l.start); return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+// ---------- Bildschirm einer Phase bauen ----------
+// Links die Hauptkarte (Auftragskarte bzw. Check-in), rechts Timer und Stundenablauf mit fester Anfangszeit.
+function agendaWidget(l, y, h, wide = false) {
+  const items = l.phases.filter(p => p.min > 0).map(p => ({ min: p.min, text: titleOf(p).slice(0, 70) }));
+  return { id: uid(), label: 'Stundenablauf', type: 'agenda', start: l.start || '', items, tone: 'none', x: wide ? 240 : 900, y, width: wide ? 800 : 360, height: h };
+}
+export function buildPhase(l, idx, now = clockNow()) {
+  const p = l.phases[idx]; if (!p) return [];
+  const K = KINDS[p.kind], ws = [];
+  const timer = p.timer || K.timer, ms = Math.max(1, p.min || K.min) * 60000;
+  const hasTimer = timer !== 'none' && p.kind !== 'quiz';
+  const lines = (v, k) => (String(v || '').trim() || (k ? block(k) : ''));
+  const task = (fields, heads) => ({ id: uid(), label: titleOf(p), type: 'task', ...fields, ...(heads ? { heads } : {}), x: 20, y: 20, width: 860, height: 680 });
+  switch (p.kind) {
+    case 'angebot': ws.push(agendaWidget(l, 40, 640, true)); return ws;
+    case 'checkin': { const c = createWidget('checkin'); ws.push({ id: uid(), label: 'Check-in', ...c, x: 20, y: 20, width: 860, height: 680 }); break; }
+    case 'arbeit': ws.push(task({ must: p.must, extra: p.extra, material: p.material, help: p.help })); break;
+    case 'aufraeumen': ws.push(task({ must: lines(p.must, 'aufraeumen'), extra: lines(p.extra, 'dienste'), material: '', help: '' }, { must: 'Aufräumen', extra: 'Dienste', material: '', help: '' })); break;
+    case 'ankommen': case 'vorarbeit': ws.push(task({ must: lines(p.must, K.block), extra: '', material: '', help: '' }, { must: titleOf(p), extra: '', material: '', help: '' })); break;
+    case 'quiz': ws.push(task({ must: p.set ? `Quiz: ${p.set}` : 'Kartenquiz', extra: '', material: '', help: '' }, { must: titleOf(p), extra: '', material: '', help: '' })); break;
+    case 'pause': ws.push(task({ must: p.must || 'Pause', extra: '', material: '', help: '' }, { must: titleOf(p), extra: '', material: '', help: '' })); break;
+    default: ws.push(task({ must: p.must, extra: '', material: '', help: '' }, { must: titleOf(p), extra: '', material: '', help: '' }));
+  }
+  if (hasTimer) {
+    // Läuft die Phase laut Uhr gerade (Tag der Stunde, mit Anfangszeit), endet der Timer mit der Phase
+    const win = phaseWindow(l, idx, now), endsAt = win && now >= win[0] && now < win[1] ? win[1] : now + ms;
+    ws.push({ id: uid(), label: timer === 'egg' ? 'Ei' : 'Kreis', type: 'timer', style: timer === 'egg' ? 'egg' : 'circle', durationMs: ms, remainingMs: ms, endsAt, sound: true, x: 900, y: 20, width: 360, height: 380 });
+    ws.push(agendaWidget(l, 416, 284));
+  } else ws.push(agendaWidget(l, 20, 680));
+  return ws;
+}
+// Phase auf den Bildschirm (ersetzt den jetzigen Bildschirm; „Rückgängig“ nur beim ersten Zeigen)
+export function show(l, idx, { from, big = false } = {}) {
+  const p = l.phases[idx]; if (!p) return;
+  if (p.kind === 'quiz' && p.set) {   // Quiz läuft im Bereich Quiz; zurück über die Leiste oder die Stunde
+    store.update(s => { s.screen.lesson = { id: l.id, idx }; });
+    const board = (store.get().quiz.boards || []).some(b => b.title === p.set);
+    location.hash = (board ? '#/jeopardy?brett=' : '#/quiz?satz=') + encodeURIComponent(p.set);
+    return;
+  }
+  const before = from === 'start' ? { background: store.get().screen.background, widgets: store.get().screen.widgets } : null;
+  store.update(s => { s.screen.background = 'paper'; s.screen.widgets = buildPhase(l, idx); s.screen.lesson = { id: l.id, idx }; });
+  if (!location.hash.startsWith('#/bildschirm')) location.hash = '#/bildschirm' + (big ? '?ansicht=gross' : '');   // Große Ansicht über den Direktlink (navigate setzt sie sonst zurück)
+  if (before) toast(`${l.title || 'Stunde'} – ${titleOf(p)}.`, { action: 'Rückgängig', onAction: () => store.update(s => { s.screen.background = before.background; s.screen.widgets = before.widgets; delete s.screen.lesson; }) });
+}
+export function present(l, idx) {
+  const i = Number.isInteger(idx) ? idx : phaseByClock(l) ?? 0;
+  if (location.hash.startsWith('#/bildschirm')) document.body.classList.add('presenting');
+  show(l, i, { from: 'start', big: true });
+}
+// Beginn und Ende einer Phase (ms) am Tag der Stunde; null ohne Anfangszeit oder an einem anderen Tag
+function phaseWindow(l, idx, now) {
+  const s = hm(l.start); if (s === null || l.date !== todayISO()) return null;
+  const d = new Date(now); d.setHours(0, 0, 0, 0);
+  let t = s; for (let i = 0; i < idx; i++) t += l.phases[i].min || 0;
+  return [d.getTime() + t * 60000, d.getTime() + (t + (l.phases[idx].min || 0)) * 60000];
+}
+// Phase nach der Uhr (nur am Tag der Stunde und mit Anfangszeit); null = keine
+export function phaseByClock(l, now = clockNow()) {
+  const s = hm(l.start); if (s === null || l.date !== todayISO()) return null;
+  const d = new Date(now), m = d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60;
+  let t = s;
+  for (let i = 0; i < l.phases.length; i++) { const p = l.phases[i]; if (!(p.min > 0)) continue; if (m >= t && m < t + p.min) return i; t += p.min; }
+  return null;
+}
+// Weiter/Zurück auf dem Bildschirm
+export function step(d) {
+  const cur = store.get().screen.lesson, l = cur && byId(cur.id); if (!l) return false;
+  const i = Math.max(0, Math.min(l.phases.length - 1, cur.idx + d)); if (i === cur.idx) return true;
+  show(l, i); return true;
+}
+// Leiste der Stunde auf dem Bildschirm (screen.js)
+export function navHtml() {
+  const cur = store.get().screen.lesson, l = cur && byId(cur.id); if (!l) return '';
+  const p = l.phases[cur.idx];
+  return `<div class="ls-nav no-print" data-lsnav><button type="button" class="icon-btn sm" data-ls="prev" ${cur.idx ? '' : 'disabled'} aria-label="Vorige Phase" title="Vorige Phase (Bild auf)">${icon('back', 16)}</button>
+    <span class="ls-pos"><b>${cur.idx + 1}/${l.phases.length}</b> ${esc(p ? titleOf(p) : '')}</span>
+    <button type="button" class="icon-btn sm" data-ls="next" ${cur.idx < l.phases.length - 1 ? '' : 'disabled'} aria-label="Nächste Phase" title="Nächste Phase (Bild ab)">${icon('forward', 16)}</button>
+    <button type="button" class="icon-btn xs" data-ls="end" aria-label="Stunde verlassen" title="Stunde verlassen (Bildschirm bleibt)">${icon('x', 13)}</button></div>`;
+}
+export function navClick(b) {
+  const a = b.dataset.ls;
+  if (a === 'prev') step(-1); else if (a === 'next') step(1);
+  else if (a === 'end') store.update(s => { delete s.screen.lesson; });
+}
+// Nach der Uhr weiterblättern (Stunde mit „folgt der Uhr“): nur beim Wechsel der Phase, nicht beim Öffnen mitten darin
+let lastClock = null;
+export function clockTick() {
+  const cur = store.get().screen.lesson, l = cur && byId(cur.id);
+  if (!l || !l.follow) { lastClock = null; return; }
+  const i = phaseByClock(l), key = l.id + ':' + i;
+  if (lastClock === null) { lastClock = key; return; }
+  if (key === lastClock) return;
+  lastClock = key;
+  if (i !== null && i !== cur.idx && l.phases[i]?.kind !== 'quiz') show(l, i);
+}
+
+// ---------- Bereich ----------
+let root = null, editing = null, offStore = null, tab = 'list';
+export function mount(el) {
+  root = el; editing = null; tab = 'list';
+  el.onclick = onClick; el.oninput = onInput; el.onchange = onInput;
+  offStore = store.subscribe(() => { if (!editing) draw(); });
+  draw();
+  return () => { offStore?.(); el.onclick = el.oninput = el.onchange = null; root = null; editing = null; };
+}
+function sortKey(l) { return (l.date || '9999') + ' ' + (l.start || ''); }
+function lessonRow(l) {
+  const g = groupName(l), sum = l.phases.reduce((a, p) => a + (p.min || 0), 0);
+  return `<li class="ls-row" data-id="${esc(l.id)}"><div class="ls-meta"><b>${esc(dateLabel(l.date))}${l.start ? ' · ' + esc(l.start) : ''}</b><span>${esc(g || 'ohne Lerngruppe')}</span></div>
+    <div class="ls-main"><b>${esc(l.title || 'Stunde')}</b><span class="muted">${l.phases.length} Phasen · ${sum} Min. · ${esc(l.phases.map(titleOf).slice(0, 6).join(' · '))}${l.phases.length > 6 ? ' …' : ''}</span></div>
+    <div class="ls-act"><button type="button" class="btn primary sm" data-a="present">${icon('play', 14)} Zeigen</button><button type="button" class="btn ghost sm" data-a="edit">${icon('edit', 14)} Bearbeiten</button><button type="button" class="icon-btn sm" data-a="copy" title="Kopieren">${icon('layers', 15)}</button><button type="button" class="icon-btn sm" data-a="del" title="Löschen">${icon('trash', 15)}</button></div></li>`;
+}
+function draw() {
+  if (!root) return;
+  if (editing) return drawEditor();
+  const today = todayISO(), all = [...data().list].sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
+  const sec = (t, list, open = true) => list.length ? `<details class="ls-sec" ${open ? 'open' : ''}><summary>${t} <span class="badge">${list.length}</span></summary><ul class="ls-list">${list.map(lessonRow).join('')}</ul></details>` : '';
+  const todays = all.filter(l => l.date === today), next = all.filter(l => l.date > today), none = all.filter(l => !l.date), past = all.filter(l => l.date && l.date < today).reverse();
+  root.innerHTML = `<section class="page lessons-page">
+    <div class="page-head"><div><p class="eyebrow">Stunden · Ablauf statt Folien</p><h1>Stunden<span class="dot">.</span></h1>
+      <p class="sub">Phasen wie in den Präsentationsvorlagen – die App baut daraus den Bildschirm mit Auftragskarte, Timer und Stundenablauf.</p></div>
+      <div class="head-btns"><button type="button" class="btn ghost" data-a="blocks">${icon('list', 16)} Bausteine</button><button type="button" class="btn ghost" data-a="import">${icon('upload', 16)} Importieren</button><button type="button" class="btn primary" data-a="new">${icon('plus', 16)} Neue Stunde</button></div></div>
+    ${all.length ? sec('Heute', todays) + sec('Kommende', next) + sec('Ohne Datum', none) + sec('Vergangene', past, false)
+      : `<div class="card ls-empty"><p><b>Noch keine Stunde.</b> „Neue Stunde“ legt eine Stunde mit dem üblichen Ablauf an (Ankommen, Heute im Angebot, Check-in, Vor der praktischen Arbeit, Arbeitsphase, Aufräumen + Dienste, Abschluss) – Phasen lassen sich ändern, verschieben, löschen und ergänzen.</p><p class="muted small-text">Steht eine Stunde für heute im Stundenplan, öffnet die Leiste „Jetzt“ sie direkt.</p></div>`}
+  </section>`;
+}
+// Vorgabe für eine neue Stunde
+function blank() {
+  const g = groups.active(), date = todayISO();
+  const ph = k => ({ id: uid(), kind: k, title: '', min: KINDS[k].min, must: '', extra: '', material: '', help: '', timer: '', set: '', note: '' });
+  return { id: uid(), date, gid: g?.id || '', title: '', start: startFromTimetable(date, g?.id), follow: true,
+    phases: ['ankommen', 'angebot', 'checkin', 'vorarbeit', 'arbeit', 'aufraeumen', 'abschluss'].map(ph) };
+}
+
+// ---------- Bearbeiten ----------
+function drawEditor() {
+  const l = editing, list = groups.list(), sum = l.phases.reduce((a, p) => a + (p.min || 0), 0);
+  const slot = l.date && l.gid ? timetable.lessonsOn(new Date(l.date + 'T12:00:00').getTime()).find(r => r.gid === l.gid) : null;
+  const avail = slot ? Math.round((slot.end - slot.start) / 60000) : null;
+  const end = hm(l.start) !== null ? fmtHM(hm(l.start) + sum) : '';
+  const phaseCard = (p, i) => {
+    const K = KINDS[p.kind], f = Object.entries(K.fields);
+    const ph = k => (K.block && k === 'must' ? block(K.block) : p.kind === 'aufraeumen' && k === 'extra' ? block('dienste') : '');
+    return `<li class="ph-card fam-${K.fam}" data-i="${i}">
+      <div class="ph-head"><span class="ph-no">${i + 1}</span>
+        <select class="select sm" data-f="kind">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${k === p.kind ? 'selected' : ''}>${v.label}</option>`).join('')}</select>
+        <input class="input sm" data-f="title" maxlength="60" value="${esc(p.title)}" placeholder="${esc(K.label)}">
+        <label class="ph-min"><input class="input sm" type="number" min="0" max="240" data-f="min" value="${p.min}"> Min.</label>
+        ${K.timer !== 'none' && p.kind !== 'quiz' ? `<select class="select sm" data-f="timer" title="Timer">${[['', (K.timer === 'egg' ? 'Ei-Timer' : 'Kreis-Timer') + ' (Standard)'], ['egg', 'Ei-Timer'], ['circle', 'Kreis-Timer'], ['none', 'ohne Timer']].filter(([v]) => v !== K.timer).map(([v, t]) => `<option value="${v}" ${p.timer === v ? 'selected' : ''}>${t}</option>`).join('')}</select>` : ''}
+        <span class="ph-tools"><button type="button" class="icon-btn xs" data-p="up" ${i ? '' : 'disabled'} aria-label="Nach oben">${icon('up', 14)}</button><button type="button" class="icon-btn xs" data-p="down" ${i < l.phases.length - 1 ? '' : 'disabled'} aria-label="Nach unten">${icon('down', 14)}</button><button type="button" class="icon-btn xs" data-p="show" title="Diese Phase zeigen">${icon('play', 14)}</button><button type="button" class="icon-btn xs" data-p="del" aria-label="Phase löschen">${icon('trash', 14)}</button></span></div>
+      ${f.length ? `<div class="ph-fields ${f.length > 2 ? 'four' : f.length === 2 ? 'two' : ''}">${f.map(([k, lab]) => `<label class="field">${esc(lab)}<textarea class="input" rows="${k === 'must' ? 4 : 3}" data-f="${k}" placeholder="${esc(ph(k) ? ph(k).split('\n').join(' · ') + ' (Baustein)' : 'eine Zeile je Punkt')}">${esc(p[k])}</textarea></label>`).join('')}</div>` : ''}
+      ${p.kind === 'quiz' ? `<label class="field">Fragensatz bzw. Spielbrett (Titel)<input class="input" data-f="set" list="ls-sets" value="${esc(p.set)}"></label>` : ''}
+      ${p.kind === 'checkin' ? '<p class="muted small-text">Zieht beim Zeigen einen Check-in (Stimmungsbild und Frage im Wechsel).</p>' : ''}
+      ${p.kind === 'angebot' ? '<p class="muted small-text">Zeigt den Stundenablauf groß – aus den Phasen und Minuten dieser Stunde.</p>' : ''}
+    </li>`;
+  };
+  const sets = [...(store.get().quiz.sets || []).map(t => t.title), ...(store.get().quiz.boards || []).map(b => b.title)];
+  root.innerHTML = `<section class="page lessons-page ls-edit">
+    <div class="page-head"><div><p class="eyebrow">Stunden · ${data().list.some(x => x.id === l.id) ? 'bearbeiten' : 'neu'}</p><h1>${esc(l.title || 'Neue Stunde')}<span class="dot">.</span></h1></div>
+      <div class="head-btns"><button type="button" class="btn ghost" data-a="cancel">Abbrechen</button><button type="button" class="btn ghost" data-a="save-show">${icon('play', 16)} Speichern und zeigen</button><button type="button" class="btn primary" data-a="save">${icon('check', 16)} Speichern</button></div></div>
+    <div class="card ls-form">
+      <div class="ls-grid">
+        <label class="field">Datum<input class="input" type="date" data-l="date" value="${esc(l.date)}"></label>
+        <label class="field">Lerngruppe<select class="select" data-l="gid"><option value="">– keine –</option>${list.map(g => `<option value="${esc(g.id)}" ${g.id === l.gid ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label>
+        <label class="field">Thema<input class="input" data-l="title" maxlength="80" value="${esc(l.title)}" placeholder="z. B. Bug raspeln und feilen"></label>
+        <label class="field">Beginn<span class="ls-start"><input class="input" type="time" data-l="start" value="${esc(l.start)}">${slot ? `<button type="button" class="link small-text" data-a="from-tt">aus Stundenplan</button>` : ''}</span></label>
+      </div>
+      <label class="check"><input type="checkbox" data-l="follow" ${l.follow ? 'checked' : ''}> Beim Zeigen der Uhr folgen – zur Anfangszeit jeder Phase automatisch weiterblättern (nur am Tag der Stunde)</label>
+      <p class="ls-sum ${avail !== null && sum > avail ? 'warn' : ''}">${sum} Min. geplant${avail !== null ? ` von ${avail} Min. laut Stundenplan` : ''}${end ? ` · Ende ${end}` : ''}</p>
+    </div>
+    <ol class="ph-list">${l.phases.map(phaseCard).join('')}</ol>
+    <div class="ph-add"><span class="muted small-text">Phase hinzufügen:</span>${Object.entries(KINDS).map(([k, v]) => `<button type="button" class="chip fam-${v.fam}" data-add="${k}">${esc(v.label)}</button>`).join('')}</div>
+    <datalist id="ls-sets">${sets.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
+  </section>`;
+}
+function onInput(e) {
+  if (!editing) return;
+  const t = e.target, card = t.closest('[data-i]');
+  if (t.dataset.l) {
+    const k = t.dataset.l; editing[k] = k === 'follow' ? t.checked : t.value;
+    if ((k === 'date' || k === 'gid') && e.type === 'change') { if (!editing.start) editing.start = startFromTimetable(editing.date, editing.gid); drawEditor(); }
+    if (k === 'start' && e.type === 'change') drawEditor();
+    return;
+  }
+  if (card && t.dataset.f) {
+    const p = editing.phases[Number(card.dataset.i)], k = t.dataset.f;
+    if (k === 'min') { p.min = Math.max(0, Math.min(240, Math.round(Number(t.value) || 0))); if (e.type === 'change') drawEditor(); return; }
+    if (k === 'kind') { p.kind = t.value; if (!p.min) p.min = KINDS[p.kind].min; p.timer = ''; drawEditor(); return; }
+    p[k] = t.value;
+  }
+}
+function save() {
+  const l = editing; if (!l) return null;
+  const clean = store.normLessons({ list: [l] }).list[0];
+  store.update(s => { s.lessons ||= { list: [], blocks: {} }; const i = s.lessons.list.findIndex(x => x.id === l.id); if (i >= 0) s.lessons.list[i] = clean; else s.lessons.list.push(clean); });
+  editing = null; return byId(clean.id);
+}
+async function onClick(e) {
+  const b = e.target.closest('button'); if (!b) return;
+  if (editing) {
+    const card = b.closest('[data-i]'), i = card ? Number(card.dataset.i) : -1, ps = editing.phases;
+    if (b.dataset.add) { const k = b.dataset.add; ps.push({ id: uid(), kind: k, title: '', min: KINDS[k].min, must: '', extra: '', material: '', help: '', timer: '', set: '', note: '' }); drawEditor(); root.querySelector('.ph-list > li:last-child')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    if (b.dataset.p === 'up' && i > 0) { [ps[i - 1], ps[i]] = [ps[i], ps[i - 1]]; return drawEditor(); }
+    if (b.dataset.p === 'down' && i < ps.length - 1) { [ps[i + 1], ps[i]] = [ps[i], ps[i + 1]]; return drawEditor(); }
+    if (b.dataset.p === 'del') { ps.splice(i, 1); return drawEditor(); }
+    if (b.dataset.p === 'show') { const l = save(); if (l) present(l, i); return; }
+    if (b.dataset.a === 'from-tt') { editing.start = startFromTimetable(editing.date, editing.gid); return drawEditor(); }
+    if (b.dataset.a === 'cancel') { editing = null; return draw(); }
+    if (b.dataset.a === 'save') { save(); toast('Stunde gespeichert.'); return draw(); }
+    if (b.dataset.a === 'save-show') { const l = save(); if (l) present(l); return; }
+    return;
+  }
+  const row = b.closest('[data-id]'), l = row ? byId(row.dataset.id) : null;
+  switch (b.dataset.a) {
+    case 'new': editing = blank(); return drawEditor();
+    case 'edit': if (l) { editing = structuredClone(l); drawEditor(); scrollTo(0, 0); } return;
+    case 'present': if (l) present(l); return;
+    case 'copy': if (l) { editing = { ...structuredClone(l), id: uid(), date: '', phases: l.phases.map(p => ({ ...p, id: uid() })) }; drawEditor(); scrollTo(0, 0); } return;
+    case 'del': if (l && await confirmDialog('Stunde löschen', `„${l.title || 'Stunde'}“ (${dateLabel(l.date)}) löschen?`)) store.update(s => { s.lessons.list = s.lessons.list.filter(x => x.id !== l.id); }); return;
+    case 'blocks': return blocksDialog();
+    case 'import': return importDialog();
+  }
+}
+
+// ---------- Bausteine ----------
+function blocksDialog() {
+  const b = data().blocks || {};
+  dialog({ title: 'Bausteine', wide: true, body: `<p class="muted small-text">Einmal pflegen, überall nutzen: Phasen ohne eigenen Text zeigen diese Bausteine. Eine Zeile je Schritt. Leer lassen = Vorgabe aus den KWS-Vorlagen.</p>
+    <div class="two">${Object.entries(BLOCKS).map(([k, v]) => `<label class="field">${esc(v.label)}<textarea class="input" rows="6" name="${k}" placeholder="${esc(v.def || 'z. B. leise an den Platz, Material bereitlegen …')}">${esc(b[k] || '')}</textarea></label>`).join('')}</div>`,
+    onSubmit: fd => { store.update(s => { s.lessons ||= { list: [], blocks: {} }; s.lessons.blocks = Object.fromEntries(Object.keys(BLOCKS).map(k => [k, String(fd.get(k) || '').trim()])); }); toast('Bausteine gespeichert.'); } });
+}
+
+// ---------- Import ----------
+// { "lessons": [ { "date": "2026-12-17", "group": "6ab", "title": "…", "start": "07:45", "follow": true,
+//   "phases": [ { "kind": "arbeit", "title": "…", "min": 40, "must": "…\n…", "extra": "…", "material": "…", "help": "…" } ] } ] }
+export function parseLessons(text) {
+  const raw = looseJson(text), arr = Array.isArray(raw) ? raw : Array.isArray(raw?.lessons) ? raw.lessons : raw?.phases ? [raw] : null;
+  if (!arr?.length) throw new Error('Keine Stunden gefunden („lessons“: [ … ]).');
+  const list = groups.list(), norm = s => String(s || '').toLocaleLowerCase('de').trim();
+  return arr.slice(0, 60).map((x, i) => {
+    if (!Array.isArray(x?.phases) || !x.phases.length) throw new Error(`Stunde ${i + 1}: „phases“ fehlt.`);
+    x.phases.forEach((p, k) => { if (!KINDS[p?.kind]) throw new Error(`Stunde ${i + 1}, Phase ${k + 1}: unbekannte Art „${p?.kind}“ (erlaubt: ${Object.keys(KINDS).join(', ')}).`); });
+    const gn = norm(x.group ?? x.gruppe), g = gn ? list.find(y => norm(y.name) === gn) || list.find(y => norm(y.name).includes(gn)) : null;
+    const join = v => (Array.isArray(v) ? v.join('\n') : v);
+    return { id: uid(), date: String(x.date || ''), gid: g?.id || '', title: x.title, start: String(x.start || '').replace(/^(\d):/, '0$1:'), follow: x.follow !== false, _group: x.group || '',
+      phases: x.phases.map(p => ({ ...p, id: uid(), min: p.min ?? KINDS[p.kind].min, must: join(p.must), extra: join(p.extra), material: join(p.material), help: join(p.help) })) };
+  });
+}
+function importDialog(text = '') {
+  dialog({ title: 'Stunden importieren', wide: true, submit: 'Importieren', body: `<p class="muted small-text">JSON mit „lessons“ einfügen (Format in docs/IMPORT.md). Gleiche Lerngruppe und gleiches Datum: die vorhandene Stunde wird ersetzt.</p>
+    <textarea class="input mono" name="t" rows="12" placeholder='{ "lessons": [ { "date": "2026-12-17", "group": "6ab", "title": "Bug fertig formen", "start": "07:45", "phases": [ { "kind": "arbeit", "min": 40, "must": "…" } ] } ] }'>${esc(text)}</textarea><p class="muted small-text" data-prev></p>`,
+    onOpen: el => { const ta = el.querySelector('[name=t]'), pv = el.querySelector('[data-prev]'); const upd = () => { if (!ta.value.trim()) { pv.textContent = ''; return; } try { const ls = parseLessons(ta.value); pv.textContent = ls.map(l => `${dateLabel(l.date)} · ${l.title || 'Stunde'} · ${l.phases.length} Phasen${l.gid ? '' : l._group ? ` · Lerngruppe „${l._group}“ nicht gefunden` : ''}`).join(' | '); } catch (e) { pv.textContent = '⚠ ' + e.message; } }; ta.addEventListener('input', upd); upd(); },
+    onSubmit: fd => {
+      const ls = parseLessons(String(fd.get('t') || '')).map(l => store.normLessons({ list: [l] }).list[0]);
+      let replaced = 0;
+      store.update(s => { s.lessons ||= { list: [], blocks: {} }; for (const l of ls) { const i = l.date && l.gid ? s.lessons.list.findIndex(x => x.date === l.date && x.gid === l.gid) : -1; if (i >= 0) { l.id = s.lessons.list[i].id; s.lessons.list[i] = l; replaced++; } else s.lessons.list.push(l); } });
+      toast(`${ls.length} Stunde${ls.length === 1 ? '' : 'n'} importiert${replaced ? ` (${replaced} ersetzt)` : ''}.`);
+    } });
+}

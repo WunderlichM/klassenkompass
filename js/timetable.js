@@ -111,7 +111,9 @@ export function templatesFor(r, date = Date.now()) {
 let hooks = {};
 export function go(r, { tpl } = {}) {
   if (r.gid && groupOf(r)) groups.setActive(r.gid);
-  const area = areaOf(r);
+  const area = areaOf(r), les = !tpl && hooks.lessonFor?.(r);
+  // Gibt es für heute eine Stunde (Bereich Stunden), wird sie gezeigt – vor den Bildschirm-Vorlagen
+  if (les && (area === 'bildschirm' || area === 'stunden')) { hooks.present?.(les); hooks.after?.(); return; }
   if (area === 'bildschirm') {
     const t = tpl || templatesFor(r)[0];
     location.hash = t ? '#/bildschirm?vorlage=' + encodeURIComponent(t.name) : '#/bildschirm';
@@ -136,12 +138,13 @@ function render() {
   const off = offlineInfo?.();
   const offHtml = off ? `<span class="nb-off ${off.ok ? 'ok' : ''}" title="${esc(off.text)}">${icon(off.ok ? 'check' : 'download', 13)}<span>${off.ok ? 'offline bereit' : esc(off.short)}</span></span>` : '';
   if (!r) { bar.hidden = false; bar.innerHTML = `<div class="nb-in"><span class="nb-when">${icon('clock', 14)} Gerade kein Unterricht${next ? ` · als Nächstes ${fmt(next.start)} ${esc(labelOf(next))}` : ''}</span><span class="nb-sp"></span>${offHtml}<button type="button" class="link nb-edit" data-nb="edit">Stundenplan</button></div>`; return; }
-  const tpls = areaOf(r) === 'bildschirm' ? templatesFor(r).slice(0, 4) : [];
+  const les = hooks.lessonFor?.(r), tpls = !les && areaOf(r) === 'bildschirm' ? templatesFor(r).slice(0, 4) : [];
   bar.hidden = false;
   bar.innerHTML = `<div class="nb-in"><span class="nb-when ${cur ? 'cur' : ''}">${cur ? '<span class="nb-dot"></span>Jetzt' : 'Gleich'} · ${span(r)} · ${cur ? 'bis ' + fmt(r.end) : 'ab ' + fmt(r.start)}</span>
     <b class="nb-what">${esc(labelOf(r))}</b>
     <span class="nb-tpls">${tpls.map(l => `<button type="button" class="chip" data-nb="tpl" data-name="${esc(l.name)}" title="Vorlage laden">${esc(l.name.replace(/^.*?\d{1,2}\.\d{1,2}\.\s*/, '') || l.name)}</button>`).join('')}</span>
-    <button type="button" class="btn primary sm" data-nb="go">${icon('play', 14)} ${tpls.length ? 'Stunde öffnen' : esc(AREAS[areaOf(r)].replace(/ \(.*/, '')) + ' öffnen'}</button>
+    ${les ? `<span class="nb-les">${esc(les.title || 'Stunde')} · ${les.phases.length} Phasen</span>` : ''}
+    <button type="button" class="btn primary sm" data-nb="go">${icon('play', 14)} ${les ? 'Stunde zeigen' : tpls.length ? 'Stunde öffnen' : esc(AREAS[areaOf(r)].replace(/ \(.*/, '')) + ' öffnen'}</button>
     <span class="nb-sp"></span>${offHtml}<button type="button" class="link nb-edit" data-nb="edit">Stundenplan</button></div>`;
   bar.dataset.rid = r.id;
 }

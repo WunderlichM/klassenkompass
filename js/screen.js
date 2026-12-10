@@ -14,6 +14,7 @@ import { play, scheduleEnd, endToneSeconds, endToneId, previewEnd, stopPreview, 
 import * as extra from './widgets.js';
 import * as account from './account.js';
 import * as delaycam from './delaycam.js';
+import * as lessons from './lessons.js';
 
 const MAX_WIDGETS = 30, MAX_RESULTS = 200, MAX_LAYOUTS = 100;   // seit 2.38.0 (2.36.0: 40, vorher 12): je Stunde und Phase eine Vorlage
 const ADD = [
@@ -76,7 +77,8 @@ export function mount(el) {
   draw();
   raf = requestAnimationFrame(tick);
   account.watchRemote(true);
-  return () => { off(); cancelAnimationFrame(raf); keepAwake(false); offView(); account.watchRemote(false); delaycam.closeAll(); el.onclick = el.onchange = el.onpointerdown = el.onkeydown = null; root = null; };
+  const lsT = setInterval(lessons.clockTick, 2000);   // Stunde: nach der Uhr weiterblättern (seit 2.42.0)
+  return () => { clearInterval(lsT); off(); cancelAnimationFrame(raf); keepAwake(false); offView(); account.watchRemote(false); delaycam.closeAll(); el.onclick = el.onchange = el.onpointerdown = el.onkeydown = null; root = null; };
 }
 
 // Direktlink (seit 2.35.0): #/bildschirm?vorlage=Name[&ansicht=gross][&start=1] – siehe js/links.js
@@ -171,6 +173,7 @@ function shellHtml(s, presenting) {
     <div class="stage-wrap" id="stage-wrap">
       <div class="stage" id="stage" style="height:${SCREEN_H}px"><!--stage--></div>
     </div>
+    ${lessons.navHtml()}
     <div class="dock no-present">
       ${favRow(s)}${ADD_GROUPS.map(([cat, kinds]) => `<div class="add-row" role="group" aria-label="${cat}"><span class="add-cat">${cat}</span>${kinds.map(k => allAdd.find(a => a.kind === k)).filter(Boolean).map(a => `<button class="add-btn" data-act="add" data-kind="${a.kind}">${icon(a.ic, 18)}<span>${a.label}</span></button>`).join('')}</div>`).join('')}
       <div class="dock-row">
@@ -639,6 +642,7 @@ function addWidget(kind) {
 }
 
 async function onClick(e) {
+  const ls = e.target.closest('[data-ls]'); if (ls) return lessons.navClick(ls);   // Phasen einer Stunde (seit 2.42.0)
   const b = e.target.closest('[data-act]');
   const wEl = e.target.closest('[data-wid]');
   if (wEl && selected !== wEl.dataset.wid) { selected = wEl.dataset.wid; root.querySelectorAll('.widget.selected').forEach(x => x.classList.remove('selected')); wEl.classList.add('selected'); }
@@ -743,6 +747,10 @@ function onPointerDown(e) {
 }
 
 function onKey(e) {
+  // Stunde: Bild ab/auf (Presenter) bzw. ohne gewähltes Objekt auch → ← blättern durch die Phasen (seit 2.42.0)
+  if (store.get().screen.lesson && !e.target.closest('input,textarea,select') && (e.key === 'PageDown' || e.key === 'PageUp' || (!selected && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')))) {
+    if (lessons.step(e.key === 'PageDown' || e.key === 'ArrowRight' ? 1 : -1)) { e.preventDefault(); return; }
+  }
   if (!selected || !e.key.startsWith('Arrow') || e.target.closest('input,textarea,select')) return;
   const w = wid(selected); if (!w) return;
   e.preventDefault();

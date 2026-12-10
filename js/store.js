@@ -6,7 +6,7 @@ import { animalName } from './animals.js';
 import { FORM_IDS, bandOf, normRules } from './hallplan.js';
 
 const KEY = 'klassenkompass.v1', ENC_KEY = 'klassenkompass.v1.enc';
-export const SCHEMA = 23;   // 23 = Stundenplan (timetable), Objekt Delay-Cam, Ei-Timer bei Arbeitsaufträgen (2.41.0) – ältere Fassungen würden beides beim Speichern löschen; 22 = Objekt Check-in (2.40.0) – ältere Fassungen würden es beim Speichern löschen; 21 = bis zu 100 Bildschirm-Vorlagen (2.38.0); 20 = bis zu 40 Bildschirm-Vorlagen statt 12 (2.36.0) – ältere Fassungen würden überzählige beim Speichern löschen; 19 = Ruhe-Welt wird beim Abgleich nicht mehr aussortiert (2.31.8) – ältere Fassungen würden sie beim Speichern löschen; 18 = Favoriten des Bildschirms (screen.favs, 2.31.1); 17 = Ordnungsdienste je Lerngruppe mit Wechsel (duties, 2.31.0); 16 = Tier-Sammelalbum des Ei-Timers je Lerngruppe (screen.album, 2.30.0); 2 = Lerngruppen, Fach, Themen und Phasen der Hallenpläne (2.0.0); 3 = eigene Themenliste der Hallenpläne (2.1.0); 4 = Spielregeln je Hallenplan (2.2.0); 5 = weitere Bildschirm-Objekte, Vorlagen und Quiz-Differenzierung (2.5.0); 6 = Standardsitzplan (2.6.0); 7 = Raumplaner (2.7.0); 8 = Räume oben wählbar, Organisationsformen je Raum, Standardraum je Klasse (2.8.0); 9 = weitere Raumteile: Bildschirm, Tafel mit Beamer, Glastür, Tisch ohne Plätze (2.9.0); 10 = Tischart je Raum (room.tables, 2.9.2); 11 = Seite der Stühle je Tisch (side, 2.9.3); 12 = eigene Sporthallen (sport.gyms), Halle je Hallenplan und Standardhalle je Lerngruppe (2.10.0); 13 = gemeinsame Einteilung für Sitzordnung „Gemischt“ und Teams im Sportteil (2.12.0); 14 = Jeopardy: Spielbretter und laufendes Spiel im Quiz (2.20.0); 15 = Jeopardy-Ergebnisse (quiz.jresults) und Objekt Lautstärke-Ampel (2.25.0)
+export const SCHEMA = 24;   // 24 = Bereich Stunden (lessons) und Phase auf dem Bildschirm (screen.lesson) (2.42.0); 23 = Stundenplan (timetable), Objekt Delay-Cam, Ei-Timer bei Arbeitsaufträgen (2.41.0) – ältere Fassungen würden beides beim Speichern löschen; 22 = Objekt Check-in (2.40.0) – ältere Fassungen würden es beim Speichern löschen; 21 = bis zu 100 Bildschirm-Vorlagen (2.38.0); 20 = bis zu 40 Bildschirm-Vorlagen statt 12 (2.36.0) – ältere Fassungen würden überzählige beim Speichern löschen; 19 = Ruhe-Welt wird beim Abgleich nicht mehr aussortiert (2.31.8) – ältere Fassungen würden sie beim Speichern löschen; 18 = Favoriten des Bildschirms (screen.favs, 2.31.1); 17 = Ordnungsdienste je Lerngruppe mit Wechsel (duties, 2.31.0); 16 = Tier-Sammelalbum des Ei-Timers je Lerngruppe (screen.album, 2.30.0); 2 = Lerngruppen, Fach, Themen und Phasen der Hallenpläne (2.0.0); 3 = eigene Themenliste der Hallenpläne (2.1.0); 4 = Spielregeln je Hallenplan (2.2.0); 5 = weitere Bildschirm-Objekte, Vorlagen und Quiz-Differenzierung (2.5.0); 6 = Standardsitzplan (2.6.0); 7 = Raumplaner (2.7.0); 8 = Räume oben wählbar, Organisationsformen je Raum, Standardraum je Klasse (2.8.0); 9 = weitere Raumteile: Bildschirm, Tafel mit Beamer, Glastür, Tisch ohne Plätze (2.9.0); 10 = Tischart je Raum (room.tables, 2.9.2); 11 = Seite der Stühle je Tisch (side, 2.9.3); 12 = eigene Sporthallen (sport.gyms), Halle je Hallenplan und Standardhalle je Lerngruppe (2.10.0); 13 = gemeinsame Einteilung für Sitzordnung „Gemischt“ und Teams im Sportteil (2.12.0); 14 = Jeopardy: Spielbretter und laufendes Spiel im Quiz (2.20.0); 15 = Jeopardy-Ergebnisse (quiz.jresults) und Objekt Lautstärke-Ampel (2.25.0)
 export const SCREEN_W = 1280, SCREEN_H = 720, SCREEN_W_WIDE = 1680;
 // Bühnenbreite je Format: 16:9 (1280 × 720) oder 21:9 für Ultrawide-Bildschirme (1680 × 720)
 export const stageW = s => (s?.format === 'wide' ? SCREEN_W_WIDE : SCREEN_W);
@@ -298,7 +298,7 @@ function normScreen(s, schema = SCHEMA) {
   if (schema < 23) s = { ...s, widgets: eggForTasks(s.widgets), layouts: Array.isArray(s.layouts) ? s.layouts.map(l => (l && typeof l === 'object' ? { ...l, widgets: eggForTasks(l.widgets) } : l)) : s.layouts };
   // Vorlagen (seit 2.5.0): gespeicherte Anordnungen, z. B. Ankommen, Arbeitsphase, Aufräumen
   const layouts = (Array.isArray(s.layouts) ? s.layouts : []).filter(l => l && str(l.name, 40)).slice(0, 100).map(l => ({ id: String(l.id || uid()), name: str(l.name, 40), background: BACKGROUNDS.includes(l.background) ? l.background : 'mint', widgets: normWidgets(l.widgets) }));
-  return { background: BACKGROUNDS.includes(s.background) ? s.background : 'mint', zoom: s.zoom || 'auto', format: s.format === 'wide' ? 'wide' : 'std', widgets: normWidgets(s.widgets), layouts, favs: normFavs(s.favs), album: normAlbum(s.album) };
+  return { background: BACKGROUNDS.includes(s.background) ? s.background : 'mint', zoom: s.zoom || 'auto', format: s.format === 'wide' ? 'wide' : 'std', widgets: normWidgets(s.widgets), layouts, favs: normFavs(s.favs), album: normAlbum(s.album), ...(s.lesson && typeof s.lesson === 'object' && s.lesson.id ? { lesson: { id: String(s.lesson.id), idx: int(s.lesson.idx, 0, 19, 0) } } : {}) };
 }
 // Stundenplan (seit 2.41.0, js/timetable.js)
 const HM_RE = /^\d{2}:\d{2}$/;
@@ -311,6 +311,19 @@ export function normTimetable(t) {
     return { id: String(r.id || uid()), day: int(r.day, 1, 5, 1), a, b: int(r.b, a, 16, a), subject: str(r.subject, 30), cls: str(r.cls, 20), gid: str(r.gid, 40), area: AREAS.includes(r.area) ? r.area : '' };
   });
   return { times, rows, free: str(t.free, 600), mode: t.mode === 'auto' ? 'auto' : 'hint' };
+}
+// Stunden (seit 2.42.0, js/lessons.js): Unterrichtsstunden mit Phasen wie in den PowerPoint-Vorlagen und Bausteine
+export const LESSON_KINDS = ['ankommen', 'angebot', 'checkin', 'text', 'vorarbeit', 'arbeit', 'kurztest', 'vortrag', 'aufraeumen', 'quiz', 'abschluss', 'pause'];
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+export function normLessons(l) {
+  const o = l && typeof l === 'object' ? l : {}, b = o.blocks && typeof o.blocks === 'object' ? o.blocks : {};
+  const ml = (v, n = 1600) => String(v ?? '').replace(/\r/g, '').slice(0, n);
+  const list = (Array.isArray(o.list) ? o.list : []).filter(x => x && typeof x === 'object').slice(0, 300).map(x => ({
+    id: String(x.id || uid()), date: DATE_RE.test(x.date) ? x.date : '', gid: str(x.gid, 40), title: str(x.title, 80), start: HM_RE.test(x.start) ? x.start : '', follow: x.follow !== false,
+    phases: (Array.isArray(x.phases) ? x.phases : []).filter(p => p && LESSON_KINDS.includes(p.kind)).slice(0, 20).map(p => ({
+      id: String(p.id || uid()), kind: p.kind, title: str(p.title, 60), min: int(p.min, 0, 240, 0), must: ml(p.must), extra: ml(p.extra), material: ml(p.material, 800), help: ml(p.help, 800),
+      timer: ['egg', 'circle', 'none'].includes(p.timer) ? p.timer : '', set: str(p.set, 80), note: ml(p.note, 800) })) }));
+  return { list, blocks: { ankommen: ml(b.ankommen), vorarbeit: ml(b.vorarbeit), aufraeumen: ml(b.aufraeumen), dienste: ml(b.dienste) }, set: !!o.set };
 }
 // ---------- Hallenpläne ----------
 export const HALL_MAX = 120;
@@ -515,7 +528,7 @@ export function normalize(raw) {
   return { schema: SCHEMA, active,
     technik: { classes, activeId: classes.some(c => c.id === raw.technik?.activeId) ? raw.technik.activeId : classes[0]?.id ?? null, rooms },
     sport: { groups, activeId: groups.some(g => g.id === raw.sport?.activeId) ? raw.sport.activeId : groups[0]?.id ?? null, ...hallPart(raw.sport, gyms) },
-    quiz: normQuiz(raw.quiz), screen: normScreen(raw.screen, Number(raw.schema) || 0), duties: normDuties(raw.duties, new Set([...classes, ...groups].map(x => x.id))), timetable: normTimetable(raw.timetable), welcomed: !!raw.welcomed };
+    quiz: normQuiz(raw.quiz), screen: normScreen(raw.screen, Number(raw.schema) || 0), duties: normDuties(raw.duties, new Set([...classes, ...groups].map(x => x.id))), timetable: normTimetable(raw.timetable), lessons: normLessons(raw.lessons), welcomed: !!raw.welcomed };
 }
 
 // ---------- Export / Import ----------

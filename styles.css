@@ -2499,3 +2499,39 @@ body.presenting .stage-wrap.stack .widget.calm .cw { height: 100%; }
 .tt-table th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 4px 6px; border-bottom: 1px solid var(--line); }
 .tt-table td { padding: 3px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 .tt-table .select.sm { padding-top: 3px; padding-bottom: 3px; min-width: 0; width: 100%; }
+/* Bereich Stunden (seit 2.42.0) – Farbfamilien wie in der POTM: Info blau, allgemein grün, Arbeitsauftrag terrakotta */
+body.t-lessons { --accent: #557a3e; --accent-dark: #4e713a; --accent-soft: #e8f0e1; }
+:root[data-theme="dark"] body.t-lessons { --accent: #7fa866; --accent-dark: #b9d6a6; --accent-soft: #24301e; }
+.lessons-page .page-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.lessons-page .head-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.ls-sec { margin: 14px 0; } .ls-sec > summary { cursor: pointer; font-weight: 700; font-size: 15px; padding: 6px 2px; }
+.ls-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
+.ls-row { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 12px; align-items: center; background: var(--surface, #fff); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
+.ls-meta { display: flex; flex-direction: column; font-size: 13px; } .ls-meta span { color: var(--muted); }
+.ls-main { display: flex; flex-direction: column; min-width: 0; } .ls-main b { font-size: 15.5px; } .ls-main .muted { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ls-act { display: flex; gap: 6px; align-items: center; }
+@media (max-width: 760px) { .ls-row { grid-template-columns: 1fr; } }
+.ls-empty { padding: 18px 20px; }
+.ls-form .ls-grid { display: grid; grid-template-columns: 170px 1fr 1.4fr 190px; gap: 10px; }
+@media (max-width: 860px) { .ls-form .ls-grid { grid-template-columns: 1fr 1fr; } }
+.ls-start { display: flex; gap: 8px; align-items: center; } .ls-start .input { flex: 1; }
+.ls-sum { margin: 8px 0 0; font-size: 13px; color: var(--muted); font-weight: 600; } .ls-sum.warn { color: #b8452a; }
+.ph-list { list-style: none; padding: 0; margin: 14px 0; display: grid; gap: 10px; }
+.ph-card { --fam: #557a3e; background: var(--surface, #fff); border: 1px solid var(--line); border-left: 6px solid var(--fam); border-radius: 14px; padding: 10px 12px; }
+.fam-info { --fam: #427697; } .fam-allg { --fam: #557a3e; } .fam-auftrag { --fam: #cc6c3c; }
+.ph-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ph-head .select.sm { width: auto; } .ph-head .input.sm[data-f=title] { flex: 1; min-width: 160px; }
+.ph-no { width: 26px; height: 26px; border-radius: 50%; background: var(--fam); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 13px; flex: none; }
+.ph-min { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); } .ph-min .input { width: 64px; }
+.ph-tools { display: inline-flex; gap: 2px; margin-left: auto; }
+.ph-fields { display: grid; gap: 8px; margin-top: 8px; } .ph-fields.two { grid-template-columns: 1fr 1fr; } .ph-fields.four { grid-template-columns: 1.4fr 1fr 1fr 1fr; }
+@media (max-width: 860px) { .ph-fields.two, .ph-fields.four { grid-template-columns: 1fr; } }
+.ph-fields textarea { font-size: 13.5px; }
+.ph-add { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 30px; }
+.ph-add .chip { border: 1px solid var(--line); border-left: 4px solid var(--fam); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
+/* Weiter/Zurück einer Stunde auf dem Bildschirm */
+.ls-nav { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 40; display: flex; align-items: center; gap: 6px; padding: 5px 6px 5px 6px; border-radius: 999px; background: rgba(255,255,255,.94); border: 1px solid var(--line); box-shadow: 0 8px 24px -10px rgba(30,40,70,.35); font-size: 14px; transition: opacity .3s; }
+.ls-pos { padding: 0 6px; white-space: nowrap; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; } .ls-pos b { color: #557a3e; margin-right: 4px; }
+body.presenting .ls-nav { opacity: .35; } body.presenting .ls-nav:hover, body.presenting .ls-nav:focus-within { opacity: 1; }
+[data-theme="dark"] .ls-nav { background: rgba(38,40,48,.95); }
+.nb-les { font-size: 13px; color: var(--muted); font-weight: 600; }

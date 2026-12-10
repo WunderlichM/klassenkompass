@@ -127,3 +127,28 @@ Die verschlüsselte Sicherung („Daten exportieren“) und ältere unverschlüs
 - Gespielt wird unter **Quiz → Jeopardy**; die Teams kommen aus Gruppen → Teams.
 - Fragen je Kategorie **von leicht (20) nach schwer (100)** ordnen: oben Wissen aus dem Alltag, dann Fachbegriffe und mehrteilige Antworten, unten Begründen oder Rechnen in mehreren Schritten.
 - Jede Frage braucht genau **eine** eindeutige Antwort, die die Lehrkraft mündlich prüfen kann.
+
+## Stunden (`lessons`, seit 2.42.0)
+
+Import im Bereich **Stunden → Importieren** (JSON einfügen). Gleiche Lerngruppe und gleiches Datum ersetzen die vorhandene Stunde.
+
+```json
+{ "lessons": [ {
+  "date": "2026-12-17", "group": "6ab", "title": "Bug fertig formen und Rundstäbe", "start": "07:45", "follow": true,
+  "phases": [
+    { "kind": "ankommen", "min": 3 },
+    { "kind": "angebot", "min": 2 },
+    { "kind": "checkin", "min": 3 },
+    { "kind": "vorarbeit", "min": 3 },
+    { "kind": "arbeit", "title": "Arbeitsphase", "min": 45, "must": ["Bug raspeln", "Bug feilen"], "extra": "Kanten brechen", "material": "Raspel, Feile\nSchraubstock", "help": "Hilfeheft Katamaran S. 6" },
+    { "kind": "aufraeumen", "min": 15 },
+    { "kind": "quiz", "min": 8, "set": "Raspel und Feile" },
+    { "kind": "abschluss", "min": 5, "must": "Woran erkennst du eine Raspel?\nWarum feilt man nach dem Raspeln?" }
+  ] } ] }
+```
+
+- `group`: Name der Lerngruppe (genau oder als Teil des Namens); ohne Treffer bleibt die Stunde ohne Lerngruppe.
+- `start` (HH:MM): Anfangszeit; der Stundenablauf rechnet damit die Uhrzeiten der Phasen, `follow` blättert zur Anfangszeit jeder Phase weiter (nur am Tag der Stunde).
+- `kind`: `ankommen`, `angebot` (Heute im Angebot), `checkin`, `text` (Impuls/Erklärung), `vorarbeit` (Vor der praktischen Arbeit), `arbeit` (Arbeitsphase: `must` Pflicht, `extra` Zusatz, `material`, `help`), `kurztest`, `vortrag`, `aufraeumen` (`must` Aufräumen, `extra` Dienste), `quiz` (`set`: Titel des Fragensatzes oder Jeopardy-Spielbretts), `abschluss`, `pause`.
+- Texte als String mit Zeilenumbrüchen oder als Liste; eine Zeile je Punkt. Ohne `must` nehmen Ankommen, Vor der praktischen Arbeit und Aufräumen + Dienste die **Bausteine**.
+- `min`: Minuten der Phase (ohne Angabe die Vorgabe der Art); `timer`: `egg`, `circle` oder `none` (Vorgabe: Ei-Timer bei Arbeitsphase, Kreis-Timer bei Kurztest, Vortrag, Aufräumen + Dienste und Pause).
