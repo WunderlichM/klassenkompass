@@ -53,7 +53,7 @@ export function html(w) {
   } else if (w.layout === 'agenda') {
     // seit 2.51.0 wie die POTM-Folie: eine Spalte, nummeriert, kurzer Name, rechts ein Stichwort und die Uhrzeit
     const rows = items.filter(i => i.t).slice(0, 6);
-    body = `${w.sub ? `<p class="sl-agsub">${esc(w.sub)}</p>` : ''}<ol class="sl-agenda n${rows.length}">${rows.map((it, i) => `<li>${it.img ? pic(it.img, 'sl-agic') : '<span class="sl-agic"></span>'}<span class="sl-agt"><span class="sl-agno">${i + 1}</span>${esc(it.t)}</span>${it.key ? `<span class="sl-agkey">${esc(it.key)}</span>` : '<span></span>'}${it.at ? `<span class="sl-agtime"><b>${esc(it.at)}</b></span>` : '<span></span>'}</li>`).join('')}</ol>`;
+    body = `${w.sub ? `<p class="sl-agsub">${esc(w.sub)}</p>` : ''}<ol class="sl-agenda n${rows.length}">${rows.map((it, i) => `<li><span class="sl-agno">${i + 1}</span>${it.img ? pic(it.img, 'sl-agic') : '<span class="sl-agic"></span>'}<span class="sl-agt">${esc(it.t)}</span>${it.key ? `<span class="sl-agkey">${esc(it.key)}</span>` : '<span></span>'}${it.at ? `<span class="sl-agtime"><b>${esc(it.at)}</b></span>` : '<span></span>'}</li>`).join('')}</ol>`;
   } else if (w.layout === 'build') {
     // Stiller Impuls (seit 2.51.0): Ebenen übereinander, w.step = sichtbare Bilder; danach erscheint der Text
     const imgs = arr(w.imgs).filter(Boolean), step = Math.max(1, Math.min(imgs.length + 1, Number(w.step) || 1)), rows = items.filter(i => i.t);

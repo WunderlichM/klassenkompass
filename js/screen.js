@@ -279,7 +279,8 @@ function fit() {
   const z = zoom, availW = wrap.clientWidth;
   const presenting = document.body.classList.contains('presenting');
   // Große Ansicht mit nur einem Objekt (seit 2.31.1): Es füllt ohne Rahmen den ganzen Bildschirm
-  const solo = presenting && scr().widgets.length === 1;
+  // seit 2.55.0: Objekte mit w.ov (z. B. Timer, Dienste) liegen über dem Hauptobjekt einer Stunde und zählen nicht mit
+  const solo = presenting && scr().widgets.filter(w => !w.ov).length === 1;
   wrap.classList.toggle('solo', solo);
   if (solo) {
     const vh0 = window.visualViewport?.height || innerHeight;
@@ -288,10 +289,20 @@ function fit() {
     // die Bühne liegt fest über dem ganzen Fenster (CSS .stage-wrap.solo)
     const vw0 = window.visualViewport?.width || innerWidth;
     stage.style.width = vw0 + 'px'; stage.style.height = vh0 + 'px'; wrap.style.height = '';
-    const sl = stage.querySelector('.widget.slide-w .sl'); if (sl) fitSlide(sl, vw0, vh0);
+    const sl = stage.querySelector('.widget.slide-w .sl'); if (sl) { fitSlide(sl, vw0, vh0); return; }
+    // Auftragskarte, Check-in usw. (seit 2.55.0): genauso groß wie eine Folie – gleiche Schrift, gleiches Farbband
+    const k = Math.min(vw0 / 1280, vh0 / 640), Wl = vw0 / k, Hl = vh0 / k;
+    scale = k; Object.assign(stage.style, { width: Wl + 'px', height: Hl + 'px', transform: `scale(${k})` });
+    for (const w of scr().widgets.filter(w => w.ov)) {
+      const el = stage.querySelector(`.widget[data-wid="${CSS.escape(w.id)}"]`); if (!el) continue;
+      // am rechten Rand verankert; eine Karte, die bis unten reicht, wächst mit der Höhe des Bildschirms
+      const h = w.y + w.height >= 680 ? Hl - 20 - w.y : w.height;
+      Object.assign(el.style, { left: (w.x + Wl - 1280) + 'px', top: w.y + 'px', width: w.width + 'px', height: h + 'px' });
+    }
     return;
   }
   stage.querySelectorAll('.sl[style]').forEach(el => el.removeAttribute('style'));
+  for (const w of scr().widgets.filter(w => w.ov)) { const el = stage.querySelector(`.widget[data-wid="${CSS.escape(w.id)}"]`); if (el) Object.assign(el.style, { left: w.x + 'px', top: w.y + 'px', width: w.width + 'px', height: w.height + 'px' }); }
   stage.style.width = W() + 'px'; stage.style.height = SCREEN_H + 'px';
   // Tablett hochkant in der großen Ansicht: Objekte groß untereinander statt einer kleinen 16:9-Bühne
   const stack = isPhone() || (availW < 640 && (z === 'auto' || presenting)) || (presenting && isTouch() && innerHeight > innerWidth);
@@ -340,6 +351,7 @@ function frame(w, inner, cls = '') {
   // seit 2.54.0: Objekte einer Stunde im Folien-Design (w.look 'sl'): gleiche Schrift, Größen und Farbband wie die Folien
   const sl = w.look === 'sl', fam = ['info', 'allg', 'auftrag'].includes(w.fam) ? w.fam : 'info';
   if (sl) cls += ` sl-look fam-${fam}`;
+  if (w.ov) cls += ' ov';
   return `<div class="widget ${cls} ${selected === w.id ? 'selected' : ''}" data-wid="${esc(w.id)}" tabindex="0" aria-label="${esc(w.label || '')}" style="left:${w.x}px;top:${w.y}px;width:${w.width}px;height:${w.height}px;order:${Math.round(w.y / 20) * 10000 + Math.round(w.x)}${w.k > 0 && w.k < 2 ? `;--sl-k:${Number(w.k)}` : ''}">
     <div class="w-head" data-drag>
       <span class="w-tools"><button class="icon-btn xs" data-act="fav" title="Als Favorit speichern – steht dann oben in der Leiste">${icon('star', 15)}</button><button class="icon-btn xs" data-act="settings" title="Einstellungen">${icon('gear', 15)}</button><button class="icon-btn xs" data-act="remove" title="Entfernen">${icon('trash', 15)}</button></span></div>

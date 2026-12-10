@@ -787,7 +787,8 @@ export function html(w, { ctrl }) {
       let n = 0;
       const step = l => { const m = l.match(/^(\d{1,2})[.):]\s*(.+)$/); n = m ? Number(m[1]) : n + 1; return `<li><span class="tk-no">${n}</span><span class="tk-tx">${esc(m ? m[2] : l)}</span></li>`; };
       const tiles = mat.map(t => { const k = pics ? toolart.match(t) : ''; return `<li class="${k ? '' : 'no-pic'}">${k ? toolart.svg(k) : ''}<span>${esc(t)}</span></li>`; }).join('');
-      return [`<div class="tk ${side ? 'two-col' : ''} ${pics ? 'pics' : ''}" data-live="tk">${showTitle ? `<h3 class="tk-title">${esc(title)}</h3>` : ''}
+      const ovr = Number(w.ovr) > 0 ? Math.min(800, Number(w.ovr)) : 0, ovt = Number(w.ovt) > 0 ? Math.min(600, Number(w.ovt)) : 0;   // Platz für Karten darüber (seit 2.55.0)
+      return [`<div class="tk ${side ? 'two-col' : ''} ${pics ? 'pics' : ''} ${ovr ? 'ovr' : ''} ${ovt ? 'ovt' : ''}" ${ovr || ovt ? `style="--tk-ovr:${ovr}px;--tk-ovt:${ovt}px"` : ''} data-live="tk">${showTitle ? `<h3 class="tk-title">${esc(title)}</h3>` : ''}
         <div class="tk-main">${must.length ? `<h4>${hd('must')}</h4><ol class="tk-steps">${must.map(step).join('')}</ol>` : ''}
           ${extra.length ? `<div class="tk-box tk-plus"><h4>${icon('star', 14)} ${hd('extra')}</h4><ul>${extra.map(l => `<li>${esc(l)}</li>`).join('')}</ul></div>` : ''}</div>
         ${side ? `<div class="tk-side">${mat.length ? `<h4>${hd('material')}</h4><ul class="tk-mat">${tiles}</ul>` : ''}

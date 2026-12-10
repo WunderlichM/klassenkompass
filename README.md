@@ -4,6 +4,14 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.55.0
+
+- **Rückmeldung Layout 10.12.2026:** Auf jeder Folie beginnen die Punkte an derselben Stelle (Ankommen, Heute im Angebot, Stichpunkte, Schritte, Fragen; Variablen `--sl-top`, `--sl-row`). Das Farbband ist überall gleich hoch (`--sl-band`), auch beim Check-in.
+- **Arbeitsfolge und Aufräumen füllen den ganzen Bildschirm:** Die Karte geht über die ganze Bühne; der Ei-Timer liegt klein oben rechts darüber (Material darunter), beim Aufräumen Timer und Dienste als Karten rechts. Dienste größer und fett.
+- **Stichpunkte:** Hinweis im Editor schon ab 5 Wörtern; Stichpunkte ohne Schlusspunkt; Vorlagen weiter gekürzt.
+- **Passende Bilder statt Glühbirne:** Ohne eigenes Bild sucht die Folie ein Bild nach Stichwörtern (Laubsäge, Feile, Box, Ordner, Aufräumen, Besuch, Vorführtisch, Frage …).
+- **Stiller Impuls** Stück für Stück jetzt auch bei „Impuls / Erklärung“ mit Bildern (Häkchen im Editor).
+
 ## Neu in 2.54.0
 
 - **Ein Folien-Design für die ganze Stunde** (Lehrkraft 10.12.2026: „Folien perfekt zueinander passen“): Alle Folien, Auftragskarten, Aufräumen, Check-in, Dienste und Timer einer Stunde haben dieselbe Schrift, dieselben Größen (Haupttext 36 px, Nebentext 28 px, Hinweis 24 px), dasselbe Farbband oben und dieselben runden Nummern in der Farbe der Folienart (Info blau, Allgemein grün, Auftrag terrakotta). Auch „Heute im Angebot“ und nummerierte Fragen nutzen jetzt die Nummernkreise.

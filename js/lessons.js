@@ -61,11 +61,11 @@ export const BLOCKS = {
   // seit 2.51.0 als kurze Stichpunkte (Rückmeldung 10.12.2026: wenige Wörter je Punkt)
   ankommen: { label: 'Ankommen', def: 'Nur mit Lehrkraft eintreten\nLeise eintreten\nMäppchen mitnehmen\nAlle Stühle runter' },   // Lehrkraft 10.12.2026: „Vor der Tür warten“ ist dasselbe wie Punkt 1
   vorarbeit: { label: 'Vor der praktischen Arbeit', def: 'Stifte und Lineal bereit\nBlätter in den Ordner\nBox unter den Werkzeugtisch\nSchreibsachen in den Rucksack' },
-  aufraeumen: { label: 'Aufräumen', def: 'Werkzeug zurück\nWerkstück und Ordner in die Box\nSchreibsachen in den Rucksack\nTisch abkehren\nStuhl hoch' },
+  aufraeumen: { label: 'Aufräumen', def: 'Werkzeug zurück\nWerkstück, Ordner in Box\nSchreibsachen in den Rucksack\nTisch abkehren\nStuhl hoch' },
   dienste: { label: 'Dienste (nur die Namen)', def: 'Saugdienst\nWerkzeugdienst\nMaschinendienst\nLagerraumdienst' },   // seit 2.50.0 vier Dienste (Einteilung 6ab, 7ab, 8b)
 };
 // frühere Vorgaben der Bausteine (lange Sätze bis 2.50.0) – gespeichert unverändert, gelten wie leer und nehmen die neue Vorgabe
-const OLD_BLOCKS = { ankommen2: 'Vor der Tür warten\nNur Mäppchen mit\nErst mit mir rein\nLeise rein, Stühle runter\nLagerraumdienst: Kisten', ankommen: 'Vor der Tür warten.\nNur das Mäppchen mitnehmen.\nDen Raum nur mit der Lehrkraft betreten.\nLeise hinein, alle Stühle herunter.\nDer Lagerraumdienst verteilt die Kisten.', vorarbeit: 'Bleistift, Radiergummi und Lineal bereitlegen\nBlätter in den Ordner einsortieren\nBox unter den Werkzeugtisch stellen\nSchreibsachen in den Rucksack bringen', aufraeumen: 'Werkzeuge zurückbringen\nWerkstück und Ordner in die Box\nSchreibsachen in den Rucksack\nTisch mit dem Handfeger abkehren\nStuhl hochstellen' };
+const OLD_BLOCKS = { aufraeumen2: 'Werkzeug zurück\nWerkstück und Ordner in die Box\nSchreibsachen in den Rucksack\nTisch abkehren\nStuhl hoch', ankommen2: 'Vor der Tür warten\nNur Mäppchen mit\nErst mit mir rein\nLeise rein, Stühle runter\nLagerraumdienst: Kisten', ankommen: 'Vor der Tür warten.\nNur das Mäppchen mitnehmen.\nDen Raum nur mit der Lehrkraft betreten.\nLeise hinein, alle Stühle herunter.\nDer Lagerraumdienst verteilt die Kisten.', vorarbeit: 'Bleistift, Radiergummi und Lineal bereitlegen\nBlätter in den Ordner einsortieren\nBox unter den Werkzeugtisch stellen\nSchreibsachen in den Rucksack bringen', aufraeumen: 'Werkzeuge zurückbringen\nWerkstück und Ordner in die Box\nSchreibsachen in den Rucksack\nTisch mit dem Handfeger abkehren\nStuhl hochstellen' };
 const data = () => store.get().lessons || { list: [], blocks: {} };
 const OLD_DUTIES = 'Saugdienst\nMaschinendienst\nWerkzeugdienst\nLagerraumdienst\nMediendienst';   // frühere Vorgabe (fünf Dienste)
 const block = k => { const v = (data().blocks?.[k] || '').trim(), n = v.replace(/\r/g, ''); return !v || (k === 'dienste' && n === OLD_DUTIES) || n === OLD_BLOCKS[k] || n === OLD_BLOCKS[k + '2'] ? BLOCKS[k].def : v; };
@@ -188,12 +188,24 @@ function buildPhase0(l, idx, now) {
     const dur = fit ? Math.round((win[1] - now) / 1000) * 1000 : ms;
     // seit 2.49.0 ohne Stundenablauf daneben (der steht auf „Heute im Angebot“); beim Aufräumen darunter, wer Dienst hat
     const duty = p.kind === 'aufraeumen' && l.gid && groups.byId(l.gid);
-    ws.push({ id: uid(), label: timer === 'egg' ? 'Ei' : 'Kreis', type: 'timer', look: 'sl', fam: K.fam, style: timer === 'egg' ? 'egg' : 'circle', durationMs: dur, remainingMs: dur, endsAt: now + dur, sound: true, x: 900, y: 20, width: 360, height: duty ? 300 : 680 });
-    if (duty) ws.push({ id: uid(), label: 'Dienste', ...createWidget('duty'), src: l.gid, ...look('Dienste', 'allg'), x: 900, y: 340, width: 360, height: 360 });
-  } else ws[0].width = 1240;
+    const tm = { id: uid(), label: timer === 'egg' ? 'Ei' : 'Kreis', type: 'timer', look: 'sl', fam: K.fam, style: timer === 'egg' ? 'egg' : 'circle', durationMs: dur, remainingMs: dur, endsAt: now + dur, sound: true };
+    if (ws[0].type === 'task') {
+      // seit 2.55.0 (Rückmeldung 10.12.2026): Die Karte füllt den ganzen Bildschirm, Timer (und Dienste) liegen als kleine
+      // Karten oben rechts darüber; die Karte lässt dort Platz (ovt: oben in der Materialspalte, ovr: rechts)
+      Object.assign(ws[0], { x: 0, y: 0, width: 1280, height: 720 });
+      if (duty) {
+        ws[0].ovr = 520;
+        ws.push({ ...tm, ov: true, x: 760, y: 106, width: 500, height: 230 });
+        ws.push({ id: uid(), label: 'Dienste', ...createWidget('duty'), src: l.gid, ...look('Dienste', 'allg'), ov: true, x: 760, y: 352, width: 500, height: 348 });
+      } else { ws[0].ovt = 280; ws.push({ ...tm, ov: true, x: 990, y: 106, width: 270, height: 260 }); }
+    } else ws.push({ ...tm, x: 900, y: 20, width: 360, height: 680 });
+  } else if (ws[0].type === 'task') Object.assign(ws[0], { x: 0, y: 0, width: 1280, height: 720 });
+  else ws[0].width = 1240;
   return ws;
 }
 // Bildfolie (Objekt „Folie“, slides.js) über die ganze Bühne
+// Stichpunkte ohne Schlusspunkt (seit 2.55.0), „…“ bleibt
+const noDot = t => t.replace(/([^.])\.$/, '$1');
 const textLines = v => String(v || '').split('\n').map(x => x.trim()).filter(Boolean);
 // Bilder, wenn die Phase keine eigenen hat (seit 2.50.0, Regel: jede Folie mit Bild) – aus der PowerPoint-Vorlage bzw. dem Hilfeheft
 const WERK = [[/katamaran/i, 'katamaran', 'Katamaran'], [/spardose/i, 'spardose', 'Spardose'], [/flaschen/i, 'flaschenoeffner', 'Flaschenöffner'], [/namensschild/i, 'namensschild', 'Namensschild'], [/padel/i, 'padel', 'Padel-Schläger']];
@@ -205,7 +217,18 @@ export function phaseImgs(l, p) {
   if (own.some(Boolean)) return own;
   if (p.kind === 'werkstueck') { const w = werkOf(p.title, l.title, groupName(l)); return w ? [w.img] : []; }
   if (p.kind === 'text' && /ziel/i.test(p.title || '')) return ['potm:ziel_berg'];
+  // seit 2.55.0 (Rückmeldung 10.12.2026: Glühbirne „nichtssagend“): Bild nach Stichwörtern aus Titel und Text
+  if (['text', 'frage', 'bild'].includes(p.kind)) { const m = imgsByWords(p.title, p.must); if (m.length) return m.slice(0, K.imgs || 1); }
   return DEF_IMGS[p.kind] || [];
+}
+const IMG_WORDS = [[/laubsäge|aussägen|sägen/i, 'laubsaege_1'], [/raspel|feile|feilen|bug\b/i, 'bug_feilen_zeichnung'], [/schleifpapier|schleifen/i, 'schleifpapier_foto'], [/katamaran/i, 'katamaran'],
+  [/box|kiste/i, 'box'], [/ordner|blatt|blätter|arbeitsblatt/i, 'ordner'], [/mäppchen|stifte/i, 'maeppchen'], [/lineal|messen/i, 'lineal'], [/dübel/i, 'duebel_offen_verdeckt'],
+  [/aufräum|abkehr|kehren|wegräum|tische/i, 'agenda_aufraeumen'], [/gäste|besuch/i, 'hand'], [/vorführ|zeigen|zuschau/i, 'agenda_vortrag'], [/frage|melden/i, 'agenda_fragen'],
+  [/quiz/i, 'quizkarte'], [/wiederhol/i, 'agenda_wiederholung'], [/werkstatt|arbeit/i, 'agenda_arbeitsphasewerkstatt'], [/pause/i, 'pause'], [/ziel/i, 'ziel_berg']];
+function imgsByWords(...t) {
+  const out = [];
+  for (const s of t.filter(Boolean)) for (const [re, n] of IMG_WORDS) if (re.test(s) && !out.includes('potm:' + n) && images.knownImg('potm:' + n)) out.push('potm:' + n);
+  return out;
 }
 function slideWidget(l, p) {
   const K = KINDS[p.kind], imgs = phaseImgs(l, p), base = { id: uid(), label: titleOf(p), type: 'slide', fam: K.fam, head: titleOf(p), x: 20, y: 20, width: 1240, height: 680, ...(p.url ? { link: p.url } : {}) };
@@ -214,17 +237,18 @@ function slideWidget(l, p) {
     return { ...base, layout: 'abcd', q: textLines(p.must).join(' '), items: Array.from({ length: n }, (_, i) => ({ t: t[i] || '', img: imgs[i] || '' })), sol: p.sol ?? -1, shown: false };
   }
   if (p.kind === 'werkstueck') { const t = textLines(p.must), wk = werkOf(p.title, l.title, groupName(l)); return { ...base, head: titleOf(p) === 'Werkstück heute' && wk ? `Werkstück heute: ${wk.name}` : titleOf(p), layout: 'progress', cur: p.cur ?? -1, notes: textLines(p.extra).slice(0, 10), items: (t.length ? t : ['']).map((x, i) => ({ t: x, img: i ? '' : imgs[0] || '' })) }; }
-  if (p.kind === 'ankommen' || p.kind === 'vorarbeit') return { ...base, layout: 'steps', imgs: imgs.filter(Boolean), items: textLines(p.must || block(K.block)).slice(0, 10).map(t => ({ t: t.replace(/^\d+[.)]\s*/, ''), img: '' })) };
+  if (p.kind === 'ankommen' || p.kind === 'vorarbeit') return { ...base, layout: 'steps', imgs: imgs.filter(Boolean), items: textLines(p.must || block(K.block)).slice(0, 10).map(t => ({ t: noDot(t.replace(/^\d+[.)]\s*/, '')), img: '' })) };
   if (p.kind === 'checkin') return { ...base, layout: 'ci', hint: textLines(p.extra).join(' '), imgs: imgs.filter(Boolean), items: textLines(p.must).slice(0, 8).map(t => ({ t })) };
   if (p.kind === 'angebot') return { ...base, layout: 'agenda', sub: l.title || '', items: agendaRows(l, l.phases.indexOf(p)) };
   if (p.kind === 'quiz' && boardOf(p)) return { ...base, layout: 'qa', hint: 'Das Team am Zug wählt ein Feld und antwortet gemeinsam.', imgs: [], shown: false, items: [{ t: quizLabel(p) }, { t: 'Bei falscher Antwort dürfen die anderen Teams klauen.' }] };
   if (p.kind === 'quiz') return { ...base, layout: 'qa', hint: 'Karte hochhalten, bis dein Tier bestätigt ist.', imgs: ['potm:quizkarte'], shown: false, items: [{ t: quizLabel(p) }, { t: 'Du antwortest mit deiner Karte – die Buchstabenseite oben zeigt deine Antwort.' }] };
-  if (p.kind === 'text') return { ...base, layout: 'qa', hint: '', imgs: imgs.filter(Boolean), shown: false, items: textLines(p.must).slice(0, 14).map(t => ({ t })) };
+  // Stiller Impuls Stück für Stück auch bei „Impuls / Erklärung“ mit Bildern (seit 2.55.0)
+  if ((p.kind === 'bild' || p.kind === 'text') && p.cur >= 0 && imgs.some(Boolean) && (p.imgs || []).some(Boolean)) return { ...base, layout: 'build', imgs: imgs.filter(Boolean), step: 1, items: textLines(p.must).slice(0, 6).map(t => ({ t })) };
+  if (p.kind === 'text') return { ...base, layout: 'qa', hint: '', imgs: imgs.filter(Boolean), shown: false, items: textLines(p.must).slice(0, 14).map(t => ({ t: noDot(t) })) };
   if (p.kind === 'frage') return { ...base, layout: 'qa', hint: textLines(p.extra).join(' '), imgs: imgs.filter(Boolean), shown: false, items: textLines(p.must).slice(0, 14).map(t => (/^(→|->)/.test(t) ? { t: t.replace(/^(→|->)\s*/, ''), sol: true } : { t })) };
   if (p.kind === 'abschluss') { const t = textLines(p.must); return { ...base, layout: 'two', hint: textLines(p.extra).join(' ') || 'Erst still denken – dann antworten alle gleichzeitig.', items: [0, 1].map(i => ({ t: t[i] || (i ? 'Frage zum zweiten Lernziel' : 'Frage zum ersten Lernziel'), img: imgs[i] || '' })) }; }
   // Stiller Impuls (seit 2.51.0, wie in PowerPoint): Bilder als Ebenen übereinander, jeder Klick blendet das nächste ein;
   // die Frage erscheint erst, wenn das ganze Bild steht („Was ist das? Was weißt du darüber?“)
-  if (p.kind === 'bild' && p.cur >= 0 && imgs.some(Boolean)) return { ...base, layout: 'build', imgs: imgs.filter(Boolean), step: 1, items: textLines(p.must).slice(0, 6).map(t => ({ t })) };
   return { ...base, layout: 'media', grid: !!p.grid, items: [...imgs.filter(Boolean).map(img => ({ t: '', img })), ...textLines(p.must).slice(0, 12).map(t => ({ t, img: '' }))] };
 }
 // Phase auf den Bildschirm (ersetzt den jetzigen Bildschirm; „Rückgängig“ nur beim ersten Zeigen)
@@ -425,11 +449,11 @@ function refreshPreview(i) {
   pvT = setTimeout(() => { const el = root?.querySelector(`.ph-card[data-i="${i}"] .ph-pv`); if (el && editing) { el.innerHTML = phasePreview(editing, i); images.hydrate(el); } }, 200);
 }
 // Stichpunkte statt Sätze (Rückmeldung 10.12.2026): Hinweis bei langen Zeilen auf Folien und Karten
-const WORDS_MAX = 6;
+const WORDS_MAX = 4;   // seit 2.55.0 (Rückmeldung 10.12.2026: „nur Stichpunkte“)
 function longLines(p) {
   const fields = ['must', 'extra'].filter(k => KINDS[p.kind]?.fields?.[k]);
   const words = t => t.replace(/^\d+[.)]\s*/, '').split(/\s+/).filter(w => /\p{L}/u.test(w)).length;   // nur Wörter mit Buchstaben
-  const long = fields.flatMap(k => textLines(p[k] || '')).filter(t => !/^(→|->)/.test(t) && words(t) > (/\?$/.test(t) ? WORDS_MAX + 4 : WORDS_MAX));
+  const long = fields.flatMap(k => textLines(p[k] || '')).filter(t => !/^(→|->)/.test(t) && words(t) > (/\?$/.test(t) ? WORDS_MAX + 2 : WORDS_MAX));
   return long.length ? `<p class="ph-long small-text">${icon('help', 13)} ${long.length === 1 ? 'Eine Zeile hat' : `${long.length} Zeilen haben`} mehr als ${WORDS_MAX} Wörter – als Stichpunkt kürzen: „${esc(long[0].slice(0, 60))}${long[0].length > 60 ? '…' : ''}“</p>` : '';
 }
 function drawEditor() {
@@ -458,7 +482,7 @@ function drawEditor() {
       ${p.kind === 'werkstueck' ? `<label class="field ph-inline">Heute bei Schritt<select class="select sm" data-f="cur"><option value="-1">– noch keiner –</option>${String(p.must || '').split('\n').filter(x => x.trim()).map((x, i) => `<option value="${i}" ${p.cur === i ? 'selected' : ''}>${i + 1}. ${esc(x.trim().slice(0, 40))}</option>`).join('')}</select><small class="muted">Davor: erledigt, dieser: heute, danach: offen.</small></label>` : ''}
       ${p.kind === 'gruppen' ? `<label class="field ph-inline">Ansicht<select class="select sm" data-f="view"><option value="tische" ${p.view !== 'teams' ? 'selected' : ''}>Gruppentische</option><option value="teams" ${p.view === 'teams' ? 'selected' : ''}>Teams (z. B. vor Jeopardy)</option></select></label><p class="muted small-text">Zeigt die Lerngruppe der Stunde. Namen antippen = fehlt heute; Tische und Teams passen sich an.</p>` : ''}
       ${KINDS[p.kind]?.slide ? `<label class="field ph-inline">Link <small class="muted">(z. B. Video in Google Drive – auf der Folie als Knopf „Öffnen“)</small><input class="input sm" type="url" data-f="url" value="${esc(p.url || '')}" placeholder="https://drive.google.com/file/d/…"></label>` : ''}
-      ${p.kind === 'bild' ? `<label class="check"><input type="checkbox" data-f="grid" ${p.grid ? 'checked' : ''}> Kariert wie ein Tafelbild</label> <label class="check"><input type="checkbox" data-f="build" ${p.cur >= 0 ? 'checked' : ''}> Stück für Stück einblenden (stiller Impuls)</label><small class="muted">Bilder als Ebenen gleicher Größe (transparente PNG): jeder Klick legt das nächste darüber, danach erscheint der Text.</small>` : ''}
+      ${p.kind === 'text' ? `<label class="check"><input type="checkbox" data-f="build" ${p.cur >= 0 ? 'checked' : ''}> Bilder Stück für Stück einblenden (stiller Impuls)</label>` : ''}${p.kind === 'bild' ? `<label class="check"><input type="checkbox" data-f="grid" ${p.grid ? 'checked' : ''}> Kariert wie ein Tafelbild</label> <label class="check"><input type="checkbox" data-f="build" ${p.cur >= 0 ? 'checked' : ''}> Stück für Stück einblenden (stiller Impuls)</label><small class="muted">Bilder als Ebenen gleicher Größe (transparente PNG): jeder Klick legt das nächste darüber, danach erscheint der Text.</small>` : ''}
       ${longLines(p)}
       ${p.kind === 'checkin' ? '<p class="muted small-text">Ohne Text zieht das Objekt beim Zeigen einen Check-in mit Bild (Stimmungsbild und Frage im Wechsel). Auf dem Bildschirm wechselt „Zufall“ ihn; am Zahnrad wählst du nach Kategorie.</p>' : ''}
       ${p.kind === 'angebot' ? '<p class="muted small-text">Zeigt den Stundenablauf groß – aus den Phasen und Minuten dieser Stunde.</p>' : ''}
