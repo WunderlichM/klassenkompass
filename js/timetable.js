@@ -104,7 +104,10 @@ export function templatesFor(r, date = Date.now()) {
   const d = ddmm(new Date(date)), g = groupOf(r);
   const keys = [r.cls, g?.name].map(norm).filter(Boolean).flatMap(k => [k, ...k.split(/\s+/).filter(x => /\d/.test(x))]);
   const nr = n => { const m = new RegExp(d.replace(/\./g, '\\.') + '\\s*(\\d+)').exec(n); return m ? Number(m[1]) : 99; };
-  return (store.get().screen.layouts || []).filter(l => l.name.includes(d) && keys.some(k => norm(l.name).includes(k))).sort((a, b) => nr(a.name) - nr(b.name));
+  const today = (store.get().screen.layouts || []).filter(l => l.name.includes(d)), by = ks => today.filter(l => ks.some(k => norm(l.name).includes(k)));
+  // ohne Treffer über die Klasse: erstes Wort des Fachs, wenn es kein Fachname ist (z. B. „Projekt 6 12.01. 2 Arbeitsphase“)
+  const w = norm(r.subject).split(/\s+/)[0], hits = by(keys).length ? by(keys) : w && w.length > 3 && !/^(technik|informatik|sport)$/.test(w) ? by([w]) : [];
+  return hits.sort((a, b) => nr(a.name) - nr(b.name));
 }
 
 // ---------- Hingehen ----------

@@ -4,6 +4,10 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.42.1
+
+- **Stundenplan:** Vorlagen ohne Klasse im Namen (z. B. „Projekt 6 12.01. 2 Arbeitsphase“) werden über das erste Wort des Fachs gefunden. Kein neuer Datenstand.
+
 ## Neu in 2.42.0
 
 **Neuer Datenstand 24:** Ältere Fassungen würden die Stunden beim Speichern löschen; sie speichern deshalb nichts mehr, bis sie aktualisiert sind.
