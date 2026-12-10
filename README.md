@@ -4,6 +4,10 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.53.1
+
+- **Ankommen** neu (Lehrkraft 10.12.2026): 1. Nur mit Lehrkraft eintreten · 2. Leise eintreten · 3. Mäppchen mitnehmen · 4. Alle Stühle runter – „Vor der Tür warten“ entfällt (Baustein und Musterfolien).
+
 ## Neu in 2.53.0
 
 Rückmeldung zum Unterrichtsbesuch vom 10.12.2026:

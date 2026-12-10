@@ -59,16 +59,16 @@ const ADD_ORDER = ['ankommen', 'angebot', 'checkin', 'wiederholung', 'frage', 'w
 // Bausteine: Vorgabe aus den KWS-Vorlagen (Stand 12.11.2026), in „Bausteine“ änderbar
 export const BLOCKS = {
   // seit 2.51.0 als kurze Stichpunkte (Rückmeldung 10.12.2026: wenige Wörter je Punkt)
-  ankommen: { label: 'Ankommen', def: 'Vor der Tür warten\nNur Mäppchen mit\nErst mit mir rein\nLeise rein, Stühle runter\nLagerraumdienst: Kisten' },
+  ankommen: { label: 'Ankommen', def: 'Nur mit Lehrkraft eintreten\nLeise eintreten\nMäppchen mitnehmen\nAlle Stühle runter' },   // Lehrkraft 10.12.2026: „Vor der Tür warten“ ist dasselbe wie Punkt 1
   vorarbeit: { label: 'Vor der praktischen Arbeit', def: 'Stifte und Lineal bereit\nBlätter in den Ordner\nBox unter den Werkzeugtisch\nSchreibsachen in den Rucksack' },
   aufraeumen: { label: 'Aufräumen', def: 'Werkzeug zurück\nWerkstück und Ordner in die Box\nSchreibsachen in den Rucksack\nTisch abkehren\nStuhl hoch' },
   dienste: { label: 'Dienste (nur die Namen)', def: 'Saugdienst\nWerkzeugdienst\nMaschinendienst\nLagerraumdienst' },   // seit 2.50.0 vier Dienste (Einteilung 6ab, 7ab, 8b)
 };
 // frühere Vorgaben der Bausteine (lange Sätze bis 2.50.0) – gespeichert unverändert, gelten wie leer und nehmen die neue Vorgabe
-const OLD_BLOCKS = { ankommen: 'Vor der Tür warten.\nNur das Mäppchen mitnehmen.\nDen Raum nur mit der Lehrkraft betreten.\nLeise hinein, alle Stühle herunter.\nDer Lagerraumdienst verteilt die Kisten.', vorarbeit: 'Bleistift, Radiergummi und Lineal bereitlegen\nBlätter in den Ordner einsortieren\nBox unter den Werkzeugtisch stellen\nSchreibsachen in den Rucksack bringen', aufraeumen: 'Werkzeuge zurückbringen\nWerkstück und Ordner in die Box\nSchreibsachen in den Rucksack\nTisch mit dem Handfeger abkehren\nStuhl hochstellen' };
+const OLD_BLOCKS = { ankommen2: 'Vor der Tür warten\nNur Mäppchen mit\nErst mit mir rein\nLeise rein, Stühle runter\nLagerraumdienst: Kisten', ankommen: 'Vor der Tür warten.\nNur das Mäppchen mitnehmen.\nDen Raum nur mit der Lehrkraft betreten.\nLeise hinein, alle Stühle herunter.\nDer Lagerraumdienst verteilt die Kisten.', vorarbeit: 'Bleistift, Radiergummi und Lineal bereitlegen\nBlätter in den Ordner einsortieren\nBox unter den Werkzeugtisch stellen\nSchreibsachen in den Rucksack bringen', aufraeumen: 'Werkzeuge zurückbringen\nWerkstück und Ordner in die Box\nSchreibsachen in den Rucksack\nTisch mit dem Handfeger abkehren\nStuhl hochstellen' };
 const data = () => store.get().lessons || { list: [], blocks: {} };
 const OLD_DUTIES = 'Saugdienst\nMaschinendienst\nWerkzeugdienst\nLagerraumdienst\nMediendienst';   // frühere Vorgabe (fünf Dienste)
-const block = k => { const v = (data().blocks?.[k] || '').trim(), n = v.replace(/\r/g, ''); return !v || (k === 'dienste' && n === OLD_DUTIES) || n === OLD_BLOCKS[k] ? BLOCKS[k].def : v; };
+const block = k => { const v = (data().blocks?.[k] || '').trim(), n = v.replace(/\r/g, ''); return !v || (k === 'dienste' && n === OLD_DUTIES) || n === OLD_BLOCKS[k] || n === OLD_BLOCKS[k + '2'] ? BLOCKS[k].def : v; };
 export const byId = id => data().list.find(l => l.id === id) || null;
 const groupName = l => groups.list().find(g => g.id === l.gid)?.name || '';
 const titleOf = p => p.title || KINDS[p.kind]?.label || 'Phase';

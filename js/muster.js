@@ -7,11 +7,11 @@ const L = (...a) => a.join('\n');
 
 export const MUSTER = [
   // Ankommen (Layout 20)
-  P('Ankommen', 'Ankommen', 'ankommen', { min: 2, must: L('Vor der Tür warten', 'Nur Mäppchen mit', 'Erst mit mir rein', 'Leise rein, Stühle runter', 'Lagerraumdienst: Kisten'), imgs: ['potm:tuer', 'potm:hand'] }),
-  P('Ankommen', 'Ankommen nach der Pause', 'ankommen', { min: 2, must: L('Vor der Tür warten', 'Leise an den Platz', 'Werkstück aus der Box', 'Arbeitsfolge: Wo warst du?', 'Leise weiterarbeiten'), imgs: ['potm:tuer', 'potm:hand'] }),
-  P('Ankommen', 'Ankommen mit Halbkreis', 'ankommen', { min: 3, must: L('Vor der Tür warten', 'Nur Mäppchen mit', 'Leise rein, Stühle runter', 'Dann in den Halbkreis', 'Lagerraumdienst: Kisten'), imgs: ['potm:tuer', 'potm:hand'] }),
-  P('Ankommen', 'Ankommen zur Klassenarbeit', 'ankommen', { min: 3, must: L('Vor der Tür warten', 'Nur [Stifte, Lineal] mit', 'Handy aus, in den Rucksack', 'Leise an den Platz', 'Blatt liegen lassen bis „Los“'), imgs: ['potm:tuer', 'potm:hand'] }),
-  P('Ankommen', 'Ankommen im PC-Raum', 'ankommen', { min: 2, must: L('Vor der Tür warten', 'Nur Mäppchen und Ordner', 'Leise an einen PC', 'Nicht anmelden, Blick nach vorn'), imgs: ['potm:tuer', 'potm:hand'] }),
+  P('Ankommen', 'Ankommen', 'ankommen', { min: 2, must: L('Nur mit Lehrkraft eintreten', 'Leise eintreten', 'Mäppchen mitnehmen', 'Alle Stühle runter'), imgs: ['potm:tuer', 'potm:hand'] }),
+  P('Ankommen', 'Ankommen nach der Pause', 'ankommen', { min: 2, must: L('Nur mit Lehrkraft eintreten', 'Leise an den Platz', 'Werkstück aus der Box', 'Arbeitsfolge: Wo warst du?', 'Leise weiterarbeiten'), imgs: ['potm:tuer', 'potm:hand'] }),
+  P('Ankommen', 'Ankommen mit Halbkreis', 'ankommen', { min: 3, must: L('Nur mit Lehrkraft eintreten', 'Leise eintreten', 'Mäppchen mitnehmen', 'Alle Stühle runter', 'Dann in den Halbkreis'), imgs: ['potm:tuer', 'potm:hand'] }),
+  P('Ankommen', 'Ankommen zur Klassenarbeit', 'ankommen', { min: 3, must: L('Nur mit Lehrkraft eintreten', 'Nur [Stifte, Lineal] mit', 'Handy aus, in den Rucksack', 'Leise an den Platz', 'Blatt liegen lassen bis „Los“'), imgs: ['potm:tuer', 'potm:hand'] }),
+  P('Ankommen', 'Ankommen im PC-Raum', 'ankommen', { min: 2, must: L('Nur mit Lehrkraft eintreten', 'Nur Mäppchen und Ordner', 'Leise an einen PC', 'Nicht anmelden, Blick nach vorn'), imgs: ['potm:tuer', 'potm:hand'] }),
   // Einstieg
   P('Einstieg', 'Heute im Angebot', 'angebot', { min: 1 }),
   P('Einstieg', 'Stiller Impuls (Stück für Stück)', 'bild', { title: 'Was ist das?', min: 3, cur: 0, must: L('Was ist das?', 'Was weißt du darüber?') }),
