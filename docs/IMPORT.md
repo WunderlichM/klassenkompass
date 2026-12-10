@@ -130,7 +130,9 @@ Die verschlüsselte Sicherung („Daten exportieren“) und ältere unverschlüs
 
 ## Stunden (`lessons`, seit 2.42.0)
 
-Import im Bereich **Stunden → Importieren** (JSON einfügen). Gleiche Lerngruppe und gleiches Datum ersetzen die vorhandene Stunde.
+Import im Bereich **Stunden → Importieren** (JSON einfügen oder seit 2.44.0 **Datei wählen**, z. B. `Stunde.kk.json` aus dem Stundenordner). Gleiche Lerngruppe und gleiches Datum ersetzen die vorhandene Stunde.
+
+**Import-Link (seit 2.44.0):** `#/stunden?import=<JSON, deflate-raw gepackt, base64url>` öffnet den Import mit Vorschau; übernommen wird erst mit „Importieren“. Erzeugen mit `python3 tools/stunden-link.py stunde.json` (gibt den fertigen Link aus). Bilder passen nicht in einen Link – das Skript entfernt sie; Stunden mit Bildern als Datei importieren.
 
 ```json
 { "lessons": [ {

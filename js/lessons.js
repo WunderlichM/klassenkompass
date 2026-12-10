@@ -14,6 +14,7 @@ import { esc, icon, dialog, confirmDialog, toast, todayISO } from './ui.js';
 import { create as createWidget } from './widgets.js';
 import { looseJson } from './importformat.js';
 import * as slides from './slides.js';
+import * as links from './links.js';
 import * as images from './images.js';
 
 // Phasenarten: Name, Folienart (Farbe wie in der POTM: info blau, allg grün, auftrag terrakotta), Felder, Standardminuten, Timer
@@ -185,12 +186,23 @@ export function clockTick() {
 }
 
 // ---------- Bereich ----------
-let root = null, editing = null, offStore = null, tab = 'list';
+let root = null, editing = null, offStore = null, tab = null, week = 0, pending = null;
+const VIEW_KEY = 'klassenkompass.lessonsView';
+// Von außen (Startseite Heute): neue Stunde planen bzw. eine Stunde bearbeiten
+export function plan(o = {}) { pending = { plan: o }; if (root) consume(); else location.hash = '#/stunden'; }
+export function edit(id) { pending = { edit: id }; if (root) consume(); else location.hash = '#/stunden'; }
+function consume() {
+  const p = pending; pending = null; if (!p) return;
+  if (p.edit) { const l = byId(p.edit); if (l) { editing = structuredClone(l); drawEditor(); scrollTo(0, 0); } return; }
+  if (p.plan) { editing = blank(p.plan); drawEditor(); scrollTo(0, 0); }
+}
 export function mount(el) {
-  root = el; editing = null; tab = 'list';
+  root = el; editing = null;
+  try { tab = localStorage.getItem(VIEW_KEY) || null; } catch { tab = null; }
+  if (!['week', 'list'].includes(tab)) tab = store.get().timetable?.rows?.length ? 'week' : 'list';
   el.onclick = onClick; el.oninput = onInput; el.onchange = onInput;
   offStore = store.subscribe(() => { if (!editing) draw(); });
-  draw();
+  draw(); consume();
   return () => { offStore?.(); el.onclick = el.oninput = el.onchange = null; root = null; editing = null; };
 }
 function sortKey(l) { return (l.date || '9999') + ' ' + (l.start || ''); }
@@ -205,21 +217,56 @@ function draw() {
   if (editing) return drawEditor();
   const today = todayISO(), all = [...data().list].sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
   const sec = (t, list, open = true) => list.length ? `<details class="ls-sec" ${open ? 'open' : ''}><summary>${t} <span class="badge">${list.length}</span></summary><ul class="ls-list">${list.map(lessonRow).join('')}</ul></details>` : '';
+    const tabs = `<div class="seg ls-tabs" role="tablist">${[['week', 'Woche', 'clock'], ['list', 'Liste', 'list']].map(([k, t, ic]) => `<button type="button" role="tab" class="${tab === k ? 'on' : ''}" aria-selected="${tab === k}" data-a="tab" data-tab="${k}">${icon(ic, 15)} ${t}</button>`).join('')}</div>`;
   const todays = all.filter(l => l.date === today), next = all.filter(l => l.date > today), none = all.filter(l => !l.date), past = all.filter(l => l.date && l.date < today).reverse();
   root.innerHTML = `<section class="page lessons-page">
     <div class="page-head"><div><p class="eyebrow">Stunden · Ablauf statt Folien</p><h1>Stunden<span class="dot">.</span></h1>
       <p class="sub">Phasen wie in den Präsentationsvorlagen – die App baut daraus den Bildschirm mit Auftragskarte, Timer und Stundenablauf.</p></div>
       <div class="head-btns"><button type="button" class="btn ghost" data-a="blocks">${icon('list', 16)} Bausteine</button><button type="button" class="btn ghost" data-a="import">${icon('upload', 16)} Importieren</button><button type="button" class="btn primary" data-a="new">${icon('plus', 16)} Neue Stunde</button></div></div>
-    ${all.length ? sec('Heute', todays) + sec('Kommende', next) + sec('Ohne Datum', none) + sec('Vergangene', past, false)
+    ${tabs}
+    ${tab === 'week' ? weekHtml(all) : all.length ? sec('Heute', todays) + sec('Kommende', next) + sec('Ohne Datum', none) + sec('Vergangene', past, false)
       : `<div class="card ls-empty"><p><b>Noch keine Stunde.</b> „Neue Stunde“ legt eine Stunde mit dem üblichen Ablauf an (Ankommen, Heute im Angebot, Check-in, Vor der praktischen Arbeit, Arbeitsphase, Aufräumen + Dienste, Abschluss) – Phasen lassen sich ändern, verschieben, löschen und ergänzen.</p><p class="muted small-text">Steht eine Stunde für heute im Stundenplan, öffnet die Leiste „Jetzt“ sie direkt.</p></div>`}
   </section>`;
 }
 const newPhase = k => ({ id: uid(), kind: k, title: '', min: KINDS[k].min, must: '', extra: '', material: '', help: '', timer: '', set: '', note: '', imgs: [], cur: -1, sol: -1, grid: false });
+// ---------- Woche ----------
+// Mo–Fr nach dem Stundenplan: je Stunde die geplante Stunde (Klick = bearbeiten, ▶ = starten) oder „+ planen“
+const isoOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+function monday(off = 0) { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + off * 7); return d; }
+const hmOf = ms => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+function weekHtml(all) {
+  const t = store.get().timetable;
+  if (!t?.rows?.length) return `<div class="card ls-empty"><p><b>Noch kein Stundenplan.</b> Mit Stundenplan zeigt die Woche jede deiner Stunden – geplant oder mit „+ planen“.</p><button type="button" class="btn primary sm" data-a="tt">${icon('clock', 14)} Stundenplan eintragen</button></div>`;
+  const mo = monday(week), today = todayISO(), sum = l => l.phases.reduce((a, p) => a + (p.min || 0), 0);
+  const days = [0, 1, 2, 3, 4].map(i => { const d = new Date(mo); d.setDate(mo.getDate() + i); return d; });
+  let open = 0;
+  const cols = days.map(d => {
+    const iso = isoOf(d), slots = timetable.lessonsOn(d.getTime()), used = new Set();
+    const cards = slots.map(r => {
+      const l = r.gid ? all.find(x => x.date === iso && x.gid === r.gid) : null; if (l) used.add(l.id);
+      const sport = timetable.areaOf(r) === 'gruppen' && !l;
+      if (!l && !sport && iso >= today) open++;
+      return `<div class="wk-slot ${l ? 'planned' : sport ? 'other' : 'open'}" ${l ? `data-id="${esc(l.id)}"` : ''}>
+        <span class="wk-time">${r.a}.${r.b > r.a ? '–' + r.b + '.' : ''} · ${hmOf(r.start)}</span><b class="wk-what">${esc(timetable.labelOf(r))}</b>
+        ${l ? `<button type="button" class="wk-les" data-a="edit" title="Bearbeiten">${esc(l.title || 'Stunde')}<small>${l.phases.length} Phasen · ${sum(l)} Min.</small></button><button type="button" class="icon-btn xs wk-play" data-a="present" title="Stunde starten">${icon('play', 13)}</button>`
+          : r.gid ? `<button type="button" class="link wk-plan" data-a="plan" data-date="${iso}" data-gid="${esc(r.gid)}" data-start="${hmOf(r.start)}">${icon('plus', 13)} planen</button>` : '<small class="muted">keine Lerngruppe zugeordnet</small>'}
+      </div>`;
+    }).join('');
+    const extra = all.filter(x => x.date === iso && !used.has(x.id)).map(l => `<div class="wk-slot planned" data-id="${esc(l.id)}"><span class="wk-time">${l.start ? esc(l.start) : 'ohne Zeit'}</span><b class="wk-what">${esc(groupName(l) || 'ohne Lerngruppe')}</b><button type="button" class="wk-les" data-a="edit">${esc(l.title || 'Stunde')}<small>${l.phases.length} Phasen · ${sum(l)} Min.</small></button><button type="button" class="icon-btn xs wk-play" data-a="present" title="Stunde starten">${icon('play', 13)}</button></div>`).join('');
+    const free = !slots.length && !extra;
+    return `<div class="wk-day ${iso === today ? 'today' : ''} ${iso < today ? 'past' : ''}"><h3>${esc(dateLabel(iso))}</h3>${cards}${extra}${free ? '<p class="muted small-text wk-free">kein Unterricht</p>' : ''}</div>`;
+  }).join('');
+  const kw = (() => { const d = new Date(mo); d.setDate(d.getDate() + 3); const j = new Date(d.getFullYear(), 0, 4); return 1 + Math.round(((d - j) / 864e5 - 3 + ((j.getDay() + 6) % 7)) / 7); })();
+  return `<div class="wk-head"><button type="button" class="icon-btn sm" data-a="wk" data-d="-1" aria-label="Vorige Woche">${icon('back', 16)}</button><b>KW ${kw}</b><span class="muted">${esc(dateLabel(isoOf(days[0])))} – ${esc(dateLabel(isoOf(days[4])))}</span><button type="button" class="icon-btn sm" data-a="wk" data-d="1" aria-label="Nächste Woche">${icon('forward', 16)}</button>${week ? '<button type="button" class="link small-text" data-a="wk" data-d="0">diese Woche</button>' : ''}<span class="wk-sp"></span>${open ? `<span class="badge warn">${open} noch nicht geplant</span>` : '<span class="muted small-text">alles geplant</span>'}</div>
+    <div class="wk-grid">${cols}</div>`;
+}
+// Letzte Stunde derselben Lerngruppe vor einem Datum (für „wie letzte Stunde“)
+function prevOf(l) { return data().list.filter(x => x.gid && x.gid === l.gid && x.id !== l.id && x.date && (!l.date || x.date < l.date)).sort((a, b) => b.date.localeCompare(a.date))[0] || null; }
 // Vorgabe für eine neue Stunde
-function blank() {
-  const g = groups.active(), date = todayISO();
+function blank(o = {}) {
+  const g = o.gid ? groups.list().find(x => x.id === o.gid) : groups.active(), date = o.date || todayISO();
   const ph = k => newPhase(k);
-  return { id: uid(), date, gid: g?.id || '', title: '', start: startFromTimetable(date, g?.id), follow: true,
+  return { id: uid(), date, gid: g?.id || '', title: '', start: o.start || startFromTimetable(date, g?.id), follow: true,
     phases: ['ankommen', 'angebot', 'checkin', 'vorarbeit', 'arbeit', 'aufraeumen', 'abschluss'].map(ph) };
 }
 
@@ -261,6 +308,7 @@ function drawEditor() {
         <label class="field">Thema<input class="input" data-l="title" maxlength="80" value="${esc(l.title)}" placeholder="z. B. Bug raspeln und feilen"></label>
         <label class="field">Beginn<span class="ls-start"><input class="input" type="time" data-l="start" value="${esc(l.start)}">${slot ? `<button type="button" class="link small-text" data-a="from-tt">aus Stundenplan</button>` : ''}</span></label>
       </div>
+      ${(() => { const pv = prevOf(l); return pv ? `<p class="ls-prev"><button type="button" class="btn ghost sm" data-a="like-prev">${icon('repeat', 14)} Wie letzte Stunde</button> <span class="muted small-text">übernimmt Thema und Phasen von ${esc(dateLabel(pv.date))} („${esc(pv.title || 'Stunde')}“); „Werkstück heute“ rückt einen Schritt weiter</span></p>` : ''; })()}
       <label class="check"><input type="checkbox" data-l="follow" ${l.follow ? 'checked' : ''}> Beim Zeigen der Uhr folgen – zur Anfangszeit jeder Phase automatisch weiterblättern (nur am Tag der Stunde)</label>
       <p class="ls-sum ${avail !== null && sum > avail ? 'warn' : ''}">${sum} Min. geplant${avail !== null ? ` von ${avail} Min. laut Stundenplan` : ''}${end ? ` · Ende ${end}` : ''}</p>
     </div>
@@ -310,6 +358,13 @@ async function onClick(e) {
       inp.click(); return;
     }
     if (b.dataset.p === 'show') { const l = save(); if (l) present(l, i); return; }
+    if (b.dataset.a === 'like-prev') {
+      const pv = prevOf(editing); if (!pv) return;
+      if (editing.phases.some(p => p.must || p.extra || p.title) && !(await confirmDialog('Wie letzte Stunde', 'Die Phasen dieser Stunde durch die der letzten Stunde ersetzen?'))) return;
+      editing.title ||= pv.title;
+      editing.phases = pv.phases.map(p => ({ ...structuredClone(p), id: uid(), ...(p.kind === 'werkstueck' ? { cur: Math.min((p.cur ?? -1) + 1, String(p.must || '').split('\n').filter(x => x.trim()).length - 1) } : {}), ...(p.kind === 'wiederholung' ? {} : {}) }));
+      toast(`Ablauf von ${dateLabel(pv.date)} übernommen – Texte jetzt anpassen.`); return drawEditor();
+    }
     if (b.dataset.a === 'from-tt') { editing.start = startFromTimetable(editing.date, editing.gid); return drawEditor(); }
     if (b.dataset.a === 'cancel') { editing = null; return draw(); }
     if (b.dataset.a === 'save') { save(); toast('Stunde gespeichert.'); return draw(); }
@@ -319,6 +374,10 @@ async function onClick(e) {
   const row = b.closest('[data-id]'), l = row ? byId(row.dataset.id) : null;
   switch (b.dataset.a) {
     case 'new': editing = blank(); return drawEditor();
+    case 'tab': tab = b.dataset.tab; try { localStorage.setItem(VIEW_KEY, tab); } catch {} return draw();
+    case 'wk': week = b.dataset.d === '0' ? 0 : week + Number(b.dataset.d); return draw();
+    case 'plan': editing = blank({ date: b.dataset.date, gid: b.dataset.gid, start: b.dataset.start }); drawEditor(); scrollTo(0, 0); return;
+    case 'tt': return timetable.editDialog();
     case 'edit': if (l) { editing = structuredClone(l); drawEditor(); scrollTo(0, 0); } return;
     case 'present': if (l) present(l); return;
     case 'copy': if (l) { editing = { ...structuredClone(l), id: uid(), date: '', phases: l.phases.map(p => ({ ...p, id: uid() })) }; drawEditor(); scrollTo(0, 0); } return;
@@ -355,10 +414,25 @@ export function parseLessons(text) {
         sol: typeof p.sol === 'string' ? 'ABCD'.indexOf(p.sol.trim().toUpperCase()) : p.sol ?? -1, cur: Number.isFinite(Number(p.cur)) && p.cur !== null && p.cur !== '' ? Number(p.cur) - 1 : -1 })) };
   });
 }
+// Import-Link (seit 2.44.0): #/stunden?import=<JSON mit „lessons“, deflate-raw gepackt, base64url> – erzeugt mit
+// tools/stunden-link.py (z. B. von Claude zu einer Stundenplanung). Öffnet den Import mit Vorschau; nichts wird ohne Klick übernommen.
+export async function openLink(p) {
+  const a = p.get('import'); if (!a) return;
+  links.clear();
+  try {
+    const b64 = a.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((a.length + 3) % 4);
+    const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    const text = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+    editing = null; draw();
+    importDialog(JSON.stringify(JSON.parse(text), null, 1));
+  } catch { toast('Der Import-Link ist unvollständig oder beschädigt.', { kind: 'warn' }); }
+}
 function importDialog(text = '') {
-  dialog({ title: 'Stunden importieren', wide: true, submit: 'Importieren', body: `<p class="muted small-text">JSON mit „lessons“ einfügen (Format in docs/IMPORT.md). Gleiche Lerngruppe und gleiches Datum: die vorhandene Stunde wird ersetzt.</p>
+  dialog({ title: 'Stunden importieren', wide: true, submit: 'Importieren', body: `<p class="muted small-text">JSON mit „lessons“ einfügen oder eine Datei wählen (Format in docs/IMPORT.md, Bilder als data:-URL). Gleiche Lerngruppe und gleiches Datum: die vorhandene Stunde wird ersetzt.</p>
+    <p><label class="btn ghost sm">${icon('upload', 14)} Datei wählen …<input type="file" accept=".json,application/json,text/plain" data-file hidden></label></p>
     <textarea class="input mono" name="t" rows="12" placeholder='{ "lessons": [ { "date": "2026-12-17", "group": "6ab", "title": "Bug fertig formen", "start": "07:45", "phases": [ { "kind": "arbeit", "min": 40, "must": "…" } ] } ] }'>${esc(text)}</textarea><p class="muted small-text" data-prev></p>`,
-    onOpen: el => { const ta = el.querySelector('[name=t]'), pv = el.querySelector('[data-prev]'); const upd = () => { if (!ta.value.trim()) { pv.textContent = ''; return; } try { const ls = parseLessons(ta.value); pv.textContent = ls.map(l => `${dateLabel(l.date)} · ${l.title || 'Stunde'} · ${l.phases.length} Phasen${l.gid ? '' : l._group ? ` · Lerngruppe „${l._group}“ nicht gefunden` : ''}`).join(' | '); } catch (e) { pv.textContent = '⚠ ' + e.message; } }; ta.addEventListener('input', upd); upd(); },
+    onOpen: el => { const ta = el.querySelector('[name=t]'), pv = el.querySelector('[data-prev]');
+      el.querySelector('[data-file]').onchange = async e => { const f = e.target.files?.[0]; if (!f) return; ta.value = await f.text(); ta.dispatchEvent(new Event('input')); }; const upd = () => { if (!ta.value.trim()) { pv.textContent = ''; return; } try { const ls = parseLessons(ta.value); pv.textContent = ls.map(l => `${dateLabel(l.date)} · ${l.title || 'Stunde'} · ${l.phases.length} Phasen${l.gid ? '' : l._group ? ` · Lerngruppe „${l._group}“ nicht gefunden` : ''}`).join(' | '); } catch (e) { pv.textContent = '⚠ ' + e.message; } }; ta.addEventListener('input', upd); upd(); },
     onSubmit: async fd => {
       const raw = parseLessons(String(fd.get('t') || ''));
       for (const l of raw) for (const p of l.phases) p.imgs = await Promise.all(p.imgs.map(v => (images.DATA_RE.test(v) ? images.fromDataUrl(v).catch(() => '') : v)));

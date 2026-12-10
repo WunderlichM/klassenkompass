@@ -4,6 +4,12 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.44.0
+
+- **Startseite Heute** (mit Stundenplan): die Stunden des Tages mit „Stunde starten“ bzw. „Stunde planen“, Sport mit „Gruppen öffnen“, darunter der nächste Schultag und wie viele Stunden der Woche noch offen sind.
+- **Wochenplan** im Bereich Stunden (Woche/Liste): Mo–Fr nach dem Stundenplan, je Stunde die geplante Stunde oder „+ planen“ (Datum, Lerngruppe und Beginn schon eingetragen). Im Editor „Wie letzte Stunde“: übernimmt Thema und Phasen der letzten Stunde dieser Lerngruppe, „Werkstück heute“ rückt einen Schritt weiter.
+- **Import-Link und Import aus Datei** für fertige Stundenplanungen (`tools/stunden-link.py`, siehe docs/IMPORT.md). Kein neuer Datenstand.
+
 ## Neu in 2.43.0
 
 - **Stunde wie in PowerPoint:** „Stunde starten“ (Bereich Stunden und Leiste „Jetzt“) öffnet die große Ansicht. Weiter mit Klick auf die Bühne, Leertaste, Eingabe, →, ↓, Bild ab oder N; zurück mit ←, ↑, Bild auf, Rücktaste, P oder Rechtsklick; Pos1/Ende springen zur ersten bzw. letzten Phase. Ein Klick auf „3/9“ in der Leiste zeigt alle Phasen zum Springen.

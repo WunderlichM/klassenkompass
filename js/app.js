@@ -19,17 +19,19 @@ import * as importer from './importer.js';
 import * as links from './links.js';
 import * as timetable from './timetable.js';
 import * as lessons from './lessons.js';
+import * as today from './today.js';
 import * as offline from './offline.js';
 import { hooks } from './ui.js';
 import { MUSIC_MODES, musicMode, musicSupported, setMusicMode, testMusic } from './sound.js';
 
-export const VERSION = '2.43.0';
+export const VERSION = '2.44.0';
 // Bereiche (seit 2.0.0 nach Werkzeugen statt nach Fächern)
 const ROUTES = { '': { mod: gruppen, title: 'Gruppen', theme: '#c4501e', cls: 't-technik' },
   turniere: { mod: turniere, title: 'Turniere & Ranglisten', theme: '#2f6b55', cls: 't-sport' },
   hallenplaene: { mod: hallen, title: 'Hallenpläne', theme: '#2d6f7d', cls: 't-hall' },
   quiz: { mod: quiz, title: 'Kartenquiz', theme: '#a65a2a', cls: 't-quiz' },
   jeopardy: { mod: jeopardy, title: 'Jeopardy', theme: '#a65a2a', cls: 't-quiz', nav: 'quiz' },
+  heute: { mod: today, title: 'Heute', theme: '#557a3e', cls: 't-today' },   // seit 2.44.0 Startseite (mit Stundenplan)
   stunden: { mod: lessons, title: 'Stunden', theme: '#557a3e', cls: 't-lessons' },   // seit 2.42.0
   bildschirm: { mod: screen, title: 'Unterrichtsbildschirm', theme: '#3d5a99', cls: 't-screen' },
   delaycam: { mod: delaycam, title: 'Delay-Cam', theme: '#3d5a99', cls: 't-screen', nav: 'bildschirm' } };   // seit 2.41.0 Objekt im Bildschirm; die Adresse setzt es dorthin
@@ -50,6 +52,7 @@ function resolveAlias() {
 
 // Bereichsleiste: oben in der Kopfzeile, auf dem Handy (seit 2.17.0) als eigene Leiste am unteren Rand
 const NAV = cls => `<nav class="${cls}" aria-label="Bereiche">
+      <a href="#/heute" data-route="heute">${icon('clock', 16)}<span>Heute</span></a>
       <a href="#/" data-route="">${icon('users', 16)}<span>Gruppen</span></a>
       <a href="#/turniere" data-route="turniere">${icon('trophy', 16)}<span>Turniere</span></a>
       <a href="#/hallenplaene" data-route="hallenplaene">${icon('hall', 16)}<span>Hallenpläne</span></a>
@@ -433,6 +436,8 @@ theme.init(() => { if (document.querySelector('meta[name=theme-color]')) setThem
 addEventListener('hashchange', navigate);
 links.listenLaunches();
 const startedWithLink = location.hash.includes('?');   // Direktlink (z. B. aus PowerPoint): nicht wegspringen
+// Startseite (seit 2.44.0): ohne Adresse und mit Stundenplan „Heute“
+if (!/^#\/?./.test(location.hash) && store.get().timetable?.rows?.length) history.replaceState(null, '', location.pathname + location.search + '#/heute');
 navigate();
 tour();
 // Stundenplan (seit 2.41.0): Leiste „Jetzt“ und auf Wunsch automatischer Wechsel zur laufenden Stunde
