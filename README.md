@@ -4,6 +4,10 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.49.1
+
+- **Mehr Stunden:** bis zu 2000 gespeicherte Stunden statt 300; wird es mehr, bleiben die neuesten (vorher fielen die neuesten weg).
+
 ## Neu in 2.49.0
 
 - **Bilder der PowerPoint-Vorlage:** Die Musterfolien bringen die Bilder der POTM mit (Tür und Hand beim Ankommen, Mäppchen/Ordner/Box, Werkzeuge, Katamaran, Laubsäge …). Sie liegen als feste Dateien in der App (`img/potm/`, in Phasen als `potm:name`) – nicht auf dem Gerät und nicht im Konto, offline mit der App da.
