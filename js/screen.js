@@ -36,7 +36,7 @@ const allAdd = [...ADD, ...extra.ADD];
 // Leiste unten nach Art geordnet (seit 2.17.0); Objekte, die hier fehlen, landen unter „Weitere“
 const ADD_GROUPS = (() => {
   const g = [['Zeit', ['digital', 'circle', 'egg', 'mochi', 'mouse', 'stopwatch', 'people', 'interval']],
-    ['Ablauf', ['agenda', 'mode', 'noise', 'calm', 'task', 'signal', 'stations']],
+    ['Ablauf', ['checkin', 'agenda', 'mode', 'noise', 'calm', 'task', 'signal', 'stations']],
     ['Klasse', ['pick', 'wheel', 'duty', 'queue', 'score']],
     ['Anzeige', ['board', 'qr', 'hall']]];
   const rest = allAdd.map(a => a.kind).filter(k => !g.some(([, ks]) => ks.includes(k)));
@@ -90,6 +90,19 @@ export function openLink(p) {
       show();
       toast(`${t.title || 'Auftrag'} geöffnet.`, { action: 'Rückgängig', onAction: () => store.update(s => { s.screen.background = before.background; s.screen.widgets = before.widgets; }) });
     }).catch(() => toast('Der Auftrag im Link ist beschädigt oder unvollständig.', { kind: 'warn', action: 'OK', onAction: () => {} }));
+    return;
+  }
+  if (!name && p.has('checkin')) {   // seit 2.40.0: Check-in direkt aus dem Link, z. B. #/bildschirm?checkin=wechsel&ansicht=gross
+    links.clear();
+    const before = { background: scr().background, widgets: scr().widgets }, mode = String(p.get('checkin') || '').toLowerCase();
+    const w = { id: uid(), label: 'Check-in', ...extra.create('checkin'), x: 140, y: 30, width: 1000, height: 660 };
+    const old = scr().widgets.find(x => x.type === 'checkin');   // Gezogene der bisherigen Check-in-Karte mitnehmen
+    if (old) Object.assign(w, { mode: old.mode, fach: old.fach, own: old.own, noRepeat: old.noRepeat, used: old.used || [], cur: old.cur || '' });
+    if (/^[a-z]+$/.test(mode) && extra.CHECKIN_MODES[mode]) w.mode = mode;
+    const n = extra.checkinNext(w); if (n) { w.prev = w.cur; w.cur = n.id; w.used = [...(w.used || []).filter(u => u !== n.id), n.id]; }
+    store.update(s => { s.screen.background = 'paper'; s.screen.widgets = [w]; });
+    show();
+    toast('Check-in geöffnet.', { action: 'Rückgängig', onAction: () => store.update(s => { s.screen.background = before.background; s.screen.widgets = before.widgets; }) });
     return;
   }
   if (!name) { links.clear(); show(); return; }
@@ -905,6 +918,7 @@ function helpDialog() {
       <li><b>Anzeigetafel:</b> Spielstand für zwei Teams, auf Wunsch mit Spielzeit und Schlusspfiff.</li>
       <li><b>Stationen:</b> Zeit je Station und Wechselzeit; die Tabelle zeigt, welche Gruppe an welcher Station ist und wohin sie wechselt – auf Wunsch mit Hallenplan daneben.</li>
       <li><b>Tafel:</b> Schreiben und Malen mit Stift, Finger oder Maus – fünf Farben, drei Strichstärken, Radierer (Striche antippen), „zurück“ und „wischen“. Hintergrund am Zahnrad: Weiß, Tafelgrün, liniert oder kariert. Verschieben an der Kopfzeile.</li>
+      <li><b>Check-in:</b> Stimmungsbilder 1–5, Entweder–oder und offene Fragen; „Zufall“ zieht einen (ohne Wiederholung), oben stellst du den Typ um, im Zahnrad gibt es Fachfragen, eigene Check-ins und eine Liste zum gezielten Auswählen. Direktlink: …#/bildschirm?checkin=wechsel&amp;ansicht=gross.</li>
       <li><b>Vorlagen:</b> Unten „Vorlagen“ speichert die jetzige Anordnung unter einem Namen (z. B. Ankommen, Arbeitsphase, Aufräumen) und lädt sie wieder. Der Ketten-Knopf neben einer Vorlage kopiert einen <b>Direktlink</b> (…#/bildschirm?vorlage=Name&amp;ansicht=gross) – z. B. für eine PowerPoint-Folie; der Klick darauf öffnet die Vorlage gleich groß.</li>
       <li><b>Favoriten:</b> Der Stern oben rechts an einem Objekt speichert es samt Einstellungen und Größe unter einem Namen (z. B. „Mochi 5 Minuten mit Ziehung“). Favoriten stehen ganz oben in der Leiste; ein Klick setzt eine frische Kopie auf den Bildschirm, das × entfernt den Favoriten.</li>
       <li><b>Werkzeuge am Objekt:</b> Stern, Zahnrad und Papierkorb erscheinen oben rechts, wenn du mit der Maus über das Objekt fährst oder es antippst. Ist in der Großen Ansicht nur ein Objekt da, füllt es ohne Rahmen den ganzen Bildschirm.</li>

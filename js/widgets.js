@@ -1,6 +1,6 @@
 // Weitere Objekte für den Unterrichtsbildschirm (seit 2.5.0): Zufallsauswahl (seit 2.28.0 Person, Gruppe oder Zahl), Arbeitsform mit Lautstärke-Ampel (seit 2.25.0
 // auch als eigenes Objekt „Lautstärke-Ampel“, Mikrofon wahlweise auf dem Handy),
-// Auftragskarte, Stundenablauf, Ruhezeichen, Dienste, Hilfe-Warteliste, Anzeigetafel, Stationen und Tafel.
+// Check-in (seit 2.40.0), Auftragskarte, Stundenablauf, Ruhezeichen, Dienste, Hilfe-Warteliste, Anzeigetafel, Stationen und Tafel.
 // js/screen.js bindet sie ein: Rahmen, Ziehen, Größe und Speichern liegen dort, Inhalt und Bedienung hier.
 import { clockNow } from './clock.js';
 import * as store from './store.js';
@@ -15,6 +15,7 @@ import { scene as modeScene, glyph as modeGlyph } from './modeart.js';
 import * as micsync from './micsync.js';
 import * as calmart from './calmart.js';
 import * as toolart from './toolart.js';
+import * as checkin from './checkin.js';
 
 export const ADD = [
   { kind: 'pick', label: 'Zufallsauswahl', ic: 'dice' },
@@ -22,6 +23,7 @@ export const ADD = [
   { kind: 'mode', label: 'Arbeitsform', ic: 'mic' },
   { kind: 'noise', label: 'Lautstärke-Ampel', ic: 'light' },
   { kind: 'calm', label: 'Ruhe-Welt', ic: 'fish' },
+  { kind: 'checkin', label: 'Check-in', ic: 'chat' },
   { kind: 'task', label: 'Auftragskarte', ic: 'clipboard' },
   { kind: 'agenda', label: 'Stundenablauf', ic: 'list' },
   { kind: 'signal', label: 'Ruhezeichen', ic: 'bell' },
@@ -32,7 +34,9 @@ export const ADD = [
   { kind: 'board', label: 'Tafel', ic: 'edit' },
 ];
 export const TYPES = ADD.map(a => a.kind);
-export const MIN = { calm: [260, 200], pick: [260, 260], wheel: [240, 280], mode: [240, 240], noise: [200, 240], task: [300, 220], agenda: [280, 240], signal: [180, 180], duty: [260, 220], queue: [240, 260], score: [380, 240], stations: [320, 330], board: [300, 240] };
+export const CHECKIN_MODES = checkin.MODES;
+export const checkinNext = w => { const r = checkin.next(w); if (r.reset) w.used = []; return r.pick; };
+export const MIN = { checkin: [320, 300], calm: [260, 200], pick: [260, 260], wheel: [240, 280], mode: [240, 240], noise: [200, 240], task: [300, 220], agenda: [280, 240], signal: [180, 180], duty: [260, 220], queue: [240, 260], score: [380, 240], stations: [320, 330], board: [300, 240] };
 
 const arr = v => (Array.isArray(v) ? v : []);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -72,6 +76,7 @@ export function create(kind) {
     case 'mode': return { type: 'mode', mode: 'stille', mic: false, adj: 0, alarm: false, src: 'here', ...ALARM_DEFAULTS, width: 320, height: 330 };
     case 'noise': return { type: 'noise', limit: 60, warn: 10, alarm: true, src: 'here', ...ALARM_DEFAULTS, width: 300, height: 470 };
     case 'calm': return { type: 'calm', scene: 'ocean', src: 'here', limit: 55, every: 8, max: 14, flee: 'all', delay: 1, alarm: true, tone: 'quiet', volume: 80, width: 560, height: 340 };
+    case 'checkin': { const w = { type: 'checkin', mode: 'wechsel', fach: 'alle', own: '', noRepeat: true, cur: '', prev: '', used: [], width: 820, height: 520 }; const n = checkin.next(w).pick; if (n) { w.cur = n.id; w.used = [n.id]; } return w; }
     case 'task': return { type: 'task', must: '', extra: '', material: '', help: '', width: 620, height: 380 };
     case 'agenda': return { type: 'agenda', start: '', items: [{ min: 10, text: 'Einstieg' }, { min: 25, text: 'Arbeitsphase' }, { min: 10, text: 'Aufräumen und Abschluss' }], tone: 'none', width: 380, height: 330 };
     case 'signal': return { type: 'signal', tone: 'bowl', volume: 90, width: 240, height: 250 };
@@ -323,6 +328,7 @@ const MODES = {
   plenum: { name: 'Alle hören zu', sub: 'Eine Person spricht, alle schauen nach vorn.', limit: 55, color: '#6a4c9c' },
 };
 const modeOf = w => (MODES[w.mode] ? w.mode : 'stille');
+const CI_CHIPS = [['wechsel', 'Abwechselnd'], ['skala', 'Stimmung'], ['eo', 'Entweder–oder'], ['frage', 'Frage'], ['alle', 'Alle']];
 // Grenze je Arbeitsform: seit 2.25.0 frei einstellbar (w.limits); ältere Objekte verschieben die Vorgabe mit w.adj
 const limitFor = (w, k) => clamp(Number(w.limits?.[k]) || MODES[k].limit + (Number(w.adj) || 0), 10, 95);
 const limitOf = w => (w.type === 'noise' ? clamp(Number(w.limit) || 60, 10, 95) : limitFor(w, modeOf(w)));
@@ -725,6 +731,21 @@ export function html(w, { ctrl }) {
         <div class="cw-hud"><p class="cw-msg" data-live="cwmsg" aria-live="polite"></p><span class="cw-meter" data-live="cwmeter"><i data-live="level"></i><b style="left:${calmLimit(w)}%"></b></span>
           <span class="w-ctrl no-present">${micCtrl(w, true)}</span></div>${usesPhone(w) ? '<p class="w-state no-present cw-remote" data-live="remote"></p>' : ''}</div>`, `calm calm-${sc}`];
     }
+    case 'checkin': {
+      const c = checkin.byId(w, w.cur), m = checkin.MODES[w.mode] ? w.mode : 'wechsel', st = checkin.left(w);
+      const chips = `<div class="pk-modes ci-modes no-present" role="group" aria-label="Welche Check-ins?">${CI_CHIPS.map(([k, l]) => `<button class="${k === m ? 'on' : ''}" data-act="x-ci-mode" data-mode="${k}" aria-pressed="${k === m}" title="${esc(checkin.MODES[k])}"><span>${l}</span></button>`).join('')}</div>`;
+      const img = (n, cls = 'ci-img') => n ? `<img class="${cls}" src="${checkin.imgUrl(n)}" alt="" draggable="false">` : '';
+      let card;
+      if (!c) card = `<div class="ci-empty"><p class="muted">${st.total ? 'Tippe auf „Zufall“ für einen Check-in.' : 'Für diese Auswahl gibt es keine Check-ins – Einstellungen ändern.'}</p></div>`;
+      else {
+        const eo = c.kind === 'eo' || c.eo, two = eo && (c.imgA || c.imgB);
+        const vis = eo ? `${c.img ? img(c.img) : ''}<div class="ci-eo ${two ? 'with-img' : ''}"><div class="ci-opt">${img(c.imgA, 'ci-oimg')}<span class="ci-l">A</span><b>${esc(c.a)}</b></div><span class="ci-or">oder</span><div class="ci-opt">${img(c.imgB, 'ci-oimg')}<span class="ci-l">B</span><b>${esc(c.b)}</b></div></div>` : img(c.img);
+        card = `<div class="ci ci-kind-${c.kind} ${eo ? 'ci-is-eo' : ''} ${(eo ? two || c.img : c.img) ? 'has-img' : 'no-img'}"><p class="ci-tag">${esc(checkin.KINDS[c.kind]?.short || '')}${c.fach ? ` · ${c.fach === 'technik' ? 'Technik' : 'Informatik'}` : ''}${c.mat ? ` · <span title="${esc(c.mat)}">Material bereitlegen</span>` : ''}</p>
+          <p class="ci-q">${esc(c.q)}</p>${vis}<p class="ci-how"><b>${esc(c.how)}</b> ${esc(c.note)}</p></div>`;
+      }
+      return [`${chips}${card}<div class="w-ctrl ci-ctrl"><button class="round-btn no-present" data-act="x-ci-back" aria-label="Vorheriger Check-in" title="Vorheriger Check-in" ${w.prev ? '' : 'disabled'}>${icon('back', 18)}</button><button class="btn primary ci-go" data-act="x-ci-next">${icon('dice', 17)} Zufall</button></div>
+        <p class="w-state no-present">${esc(checkin.MODES[m])}${w.noRepeat !== false && st.total ? ` · noch ${st.left} von ${st.total} neu` : ''}</p>`, `checkin ${c ? 'ci-k-' + c.kind : ''}`];
+    }
     case 'task': {
       // seit 2.38.0: Zeilen bis 160 Zeichen und eigene Überschriften (w.heads)
       // seit 2.39.0 im Stil der Hilfehefte: Schritte mit gelber Nummer (eine Nummer am Zeilenanfang wie „6.“ wird
@@ -985,6 +1006,14 @@ export function click(act, w, b) {
     case 'x-send': sendStart().then(() => patch(id, () => {})); return true;
     case 'x-send-off': micStop(); patch(id, () => {}); return true;
     case 'x-agenda-now': patch(id, x => { x.start = hhmm(new Date(clockNow())); }); return true;
+    case 'x-ci-next': {
+      const r = checkin.next(w); if (!r.pick) return toast('Für diese Auswahl gibt es keine Check-ins.'), true;
+      if (r.reset) toast('Alle Check-ins dieser Auswahl waren dran – es geht von vorn los.');
+      patch(id, x => { const keep = r.reset ? [] : arr(x.used).filter(u => u !== r.pick.id); x.prev = x.cur || ''; x.cur = r.pick.id; x.used = [...keep, r.pick.id].slice(-300); });
+      return true;
+    }
+    case 'x-ci-back': if (w.prev) patch(id, x => { const p = x.prev; x.prev = x.cur; x.cur = p; }); return true;
+    case 'x-ci-mode': { const m = checkin.MODES[b.dataset.mode] ? b.dataset.mode : 'wechsel'; if (m !== w.mode) patch(id, x => { x.mode = m; }); return true; }
     case 'x-signal': play(TONES[w.tone] ? w.tone : 'bowl', (w.volume ?? 90) / 100); return true;
     case 'x-duty': {
       const p = dutyPlan(w), d = Number(b.dataset.d) || 1; if (!p.total) return true;
@@ -1190,6 +1219,26 @@ export function settings(w, { durField, readDur, toneFields, readTone }) {
         if (!items.length) throw new Error('Bitte mindestens eine Phase mit Minuten eintragen.');
         x.items = items; x.start = /^\d{1,2}:\d{2}$/.test(fd.get('start')) ? String(fd.get('start')) : ''; x.tone = String(fd.get('tone'));
       } };
+    }
+    case 'checkin': {
+      const opt = (o, cur) => Object.entries(o).map(([k, l]) => `<option value="${k}" ${cur === k ? 'selected' : ''}>${l}</option>`).join('');
+      const groupsHtml = Object.entries(checkin.KINDS).map(([k, kd]) => { const list = checkin.pool({ ...w, fach: 'alle' }, [k]); return list.length ? `<optgroup label="${esc(kd.name)} (${list.length})">${list.map(c => `<option value="${esc(c.id)}">${esc(c.q)}${c.kind === 'eo' || c.eo ? ` – ${esc(c.a)} oder ${esc(c.b)}` : ''}</option>`).join('')}</optgroup>` : ''; }).join('');
+      return { wide: true, body: `<div class="two"><label class="field">Welche Check-ins zieht „Zufall“?<select name="ci_mode" class="select">${opt(checkin.MODES, checkin.MODES[w.mode] ? w.mode : 'wechsel')}</select></label>
+          <label class="field">Fachfragen<select name="ci_fach" class="select">${opt(checkin.FACH, w.fach || 'alle')}</select></label></div>
+        <label class="check"><input type="checkbox" name="ci_norep" ${w.noRepeat !== false ? 'checked' : ''}> Nicht wiederholen, bis alle einmal dran waren</label>
+        ${area('ci_own', 'Eigene Check-ins <small class="muted">(eine Zeile je Check-in; „Frage | A | B“ wird zu Entweder – oder)</small>', w.own, 4, 'Was war dein Highlight am Wochenende?\nWas lieber? | Kakao | Tee')}
+        <label class="field">Bestimmten Check-in zeigen<select name="ci_pick" class="select"><option value="">– per Zufall weiter –</option>${groupsHtml}</select></label>
+        <label class="check"><input type="checkbox" name="ci_reset"> Gezogene zurücksetzen (alle wieder neu)</label>
+        <p class="muted small-text">„Abwechselnd“ folgt der Regel aus der Planung: Stimmungsbild (Skala 1–5) und Fragen-Check-in wechseln sich ab. Check-ins mit Material (Tierkarten, Klammerkarten) kommen nur, wenn „Mit Material“ oder „Alle“ gewählt ist. Die Knöpfe oben am Objekt stellen die Auswahl schnell um.</p>`,
+        apply: (fd, x) => {
+          x.mode = checkin.MODES[fd.get('ci_mode')] ? String(fd.get('ci_mode')) : 'wechsel';
+          x.fach = checkin.FACH[fd.get('ci_fach')] ? String(fd.get('ci_fach')) : 'alle';
+          x.noRepeat = fd.get('ci_norep') === 'on';
+          x.own = String(fd.get('ci_own') || '').split(/\n/).map(l => l.trim()).filter(Boolean).slice(0, 60).map(l => l.slice(0, 160)).join('\n');
+          if (fd.get('ci_reset') === 'on') x.used = [];
+          const pick = String(fd.get('ci_pick') || '');
+          if (pick && checkin.byId(x, pick)) { x.prev = x.cur || ''; x.cur = pick; x.used = [...arr(x.used).filter(u => u !== pick), pick]; }
+        } };
     }
     case 'signal': return { body: `<label class="field">Ton${toneSelect('tone', w.tone || 'bowl')}</label>${volField(w.volume ?? 90)}`, onOpen: bindToneTest,
       apply: (fd, x) => { x.tone = String(fd.get('tone')); x.volume = clamp(Number(fd.get('volume')), 0, 100); } };

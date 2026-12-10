@@ -1,6 +1,14 @@
 # KlassenKompass
 
-Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung und Teams), **Turniere** (mit Einzelranglisten), **Hallenpläne**, ein **Kartenquiz** und ein **Unterrichtsbildschirm** mit Timern, Stoppuhren, Intervalltimer, QR-Codes, Hallenplänen und – seit 2.5.0 – Zufallsauswahl (seit 2.28.0 Person, Gruppe oder Zahl), Arbeitsform, Auftragskarte, Stundenablauf, Ruhezeichen, Diensten, Hilfe-Warteliste, Anzeigetafel, Stationen und Tafel – sowie seit 2.13.0 eine **Delay-Cam** (Kamerabild mit Verzögerung).
+Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung und Teams), **Turniere** (mit Einzelranglisten), **Hallenpläne**, ein **Kartenquiz** und ein **Unterrichtsbildschirm** mit Timern, Stoppuhren, Intervalltimer, QR-Codes, Hallenplänen und – seit 2.5.0 – Zufallsauswahl (seit 2.28.0 Person, Gruppe oder Zahl), Arbeitsform, Auftragskarte, Stundenablauf, Ruhezeichen, Diensten, Hilfe-Warteliste, Anzeigetafel, Stationen und Tafel – sowie seit 2.13.0 eine **Delay-Cam** (Kamerabild mit Verzögerung). Seit 2.40.0 gibt es auf dem Bildschirm außerdem den **Check-in** mit allen Check-ins aus den KWS-Präsentationen.
+
+## Neu in 2.40.0
+
+**Neuer Datenstand 22:** Ältere Fassungen würden das neue Objekt beim Speichern löschen; sie speichern deshalb nichts mehr, bis sie aktualisiert sind.
+
+- **Check-in als Bildschirm-Objekt (`js/checkin.js`, neu; `js/widgets.js`):** Erster Schritt, um PowerPoint abzulösen. Alle Check-ins aus den KWS-Präsentationen und -Vorlagen sind eingebaut – 20 Stimmungsbilder mit Skala 1–5 (Smileys, Grimassen, Werkstatt, Monster, Lampe, Ballon, Rakete, Segelboot, Eis, Pflanze, Mochi, Getränk, Urlaub, Dino, Kartoffel, Katze, Kino, Ladebalken, Pizza, Tierbild), 3 mit Material (Tierkarten, Wetter- und Akku-Klammerkarte), 45 Entweder–oder und 35 offene Fragen aus `Check-in_Fragen.md`, jeweils mit Frage, Bild und Ablaufhinweis wie auf der Folie. Die Bilder (eigene Zeichnungen) liegen als WebP in `checkin/` und werden für den Offline-Betrieb gespeichert.
+- **Zufall und Typen:** „Zufall“ zieht einen Check-in; ohne Wiederholung, bis alle einer Auswahl dran waren („noch 12 von 45 neu“), Pfeil zurück zum vorigen. Knöpfe oben am Objekt bzw. Einstellungen: *Abwechselnd* (Standard: Stimmungsbild und Frage wechseln sich ab, wie in der Planung vereinbart; Material nur auf Wunsch), *Stimmung*, *Entweder–oder*, *Frage*, *Alle*, dazu in den Einstellungen *Nur mit Material*, *Fragen* und *Nur eigene*. Fachfragen wählbar (Technik, Informatik, beide, keine). Eigene Check-ins: eine Zeile je Check-in, „Frage | A | B“ wird zu Entweder–oder (Idee nach digitaler-stuhlkreis.de). „Bestimmten Check-in zeigen“ wählt gezielt einen aus der Liste.
+- **Direktlink:** `#/bildschirm?checkin=wechsel&ansicht=gross` öffnet den Bildschirm mit einem frisch gezogenen Check-in (statt `wechsel` auch `skala`, `material`, `eo`, `frage`, `fragen`, `alle`, `eigen`); „Rückgängig“ holt den bisherigen Bildschirm zurück, schon Gezogenes bleibt gemerkt.
 
 ## Neu in 2.39.0
 
