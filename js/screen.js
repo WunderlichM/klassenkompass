@@ -70,7 +70,28 @@ let root = null, raf = 0, selected = null, scale = 1, muted = false;
 const alarms = new Map(); // eingeplante Endtöne je Timer: Schlüssel id:endsAt → Wiedergabe
 const lastPhase = new Map(), lastCount = new Map();
 
-const scr = () => store.get().screen;
+// Eigene Bereiche (seit 2.50.0): Delay-Cam und Ruhe-Welt stehen unter „Mehr“ auch allein – ein Objekt über die ganze Bühne,
+// unabhängig vom Bildschirm (der bleibt, wie er ist). Das Objekt liegt nur auf diesem Gerät (localStorage), nicht im Konto.
+let area = null, areaW = null;
+export const AREAS = {
+  dcam: { title: 'Delay-Cam', eyebrow: 'Bewegung ausführen, umdrehen, sich selbst sehen', make: () => delaycam.create() },
+  calm: { title: 'Ruhe-Welt', eyebrow: 'Je leiser die Klasse, desto lebendiger die Welt', make: () => extra.create('calm') },
+};
+const AREA_KEY = k => 'klassenkompass.area.' + k;
+function areaLoad(k) {
+  let w = null; try { w = JSON.parse(localStorage.getItem(AREA_KEY(k)) || 'null'); } catch {}
+  if (!w || w.type !== (k === 'dcam' ? 'dcam' : 'calm')) w = { id: 'area-' + k, label: AREAS[k].title, ...AREAS[k].make() };
+  return { ...w, id: 'area-' + k, x: 20, y: 20, width: 1240, height: 680 };
+}
+const areaSave = () => { try { if (area && areaW) localStorage.setItem(AREA_KEY(area), JSON.stringify(areaW)); } catch {} };
+const scr = () => (area ? { ...store.get().screen, widgets: [areaW], background: 'night', lesson: null } : store.get().screen);
+export function mountArea(el, k) {
+  if (!AREAS[k]) k = 'dcam';
+  area = k; areaW = areaLoad(k); extra.setAreaPatch(areaPatch);
+  const off = mount(el);
+  return () => { off(); areaSave(); area = null; areaW = null; extra.setAreaPatch(null); };
+}
+function areaPatch(id, fn) { if (!area || !areaW || areaW.id !== id) return false; fn(areaW); areaSave(); draw(); return true; }
 // Kompakte Ansicht (seit 2.30.0, Knopf „Kompakt“ seit 2.30.1): fürs Handy – nur Name, Anzeige und Knöpfe je Objekt, ohne große Bilder.
 // Der Abgleich mit dem Beamer hängt nicht davon ab; er läuft immer, solange der Bildschirm offen ist.
 // Gilt nur für dieses Gerät. Änderungen gehen über das Konto meist in unter einer Sekunde an den Bildschirm am Beamer (account.watchRemote).
@@ -84,7 +105,7 @@ const W = () => Math.min(SCREEN_W_WIDE, Math.max(deviceWide() ? SCREEN_W_WIDE : 
 const ZOOM_KEY = 'klassenkompass.screenZoom', ZOOMS = ['auto', 'fit', '0.5', '0.75', '1', '1.25', '1.5'];
 let zoom = (() => { try { const z = localStorage.getItem(ZOOM_KEY); return ZOOMS.includes(z) ? z : 'auto'; } catch { return 'auto'; } })();
 const wid = id => scr().widgets.find(w => w.id === id);
-const patch = (id, fn, opts) => store.update(s => { const w = s.screen.widgets.find(x => x.id === id); if (w) fn(w); }, opts);
+const patch = (id, fn, opts) => { if (areaPatch(id, fn)) return; store.update(s => { const w = s.screen.widgets.find(x => x.id === id); if (w) fn(w); }, opts); };
 
 export function mount(el) {
   root = el; shellKey = ''; topCache = null;
@@ -189,6 +210,13 @@ function patchStage(stage, s) {
   if (s.widgets.length && empty) empty.remove(); else if (!s.widgets.length && !empty) stage.insertAdjacentHTML('beforeend', EMPTY);
 }
 function shellHtml(s, presenting) {
+  if (area) return `
+  <section class="page screen area-mode bg-night">
+    <div class="page-head no-present"><div><p class="eyebrow">${esc(AREAS[area].eyebrow)}</p><h1>${esc(AREAS[area].title)}<span class="dot">.</span></h1></div>
+      <div class="tools"><button class="btn ghost" data-act="present">${icon(presenting ? 'shrink' : 'expand', 16)} ${presenting ? 'Ansicht verkleinern' : 'Große Ansicht'}</button></div></div>
+    <div class="stage-wrap" id="stage-wrap"><div class="stage" id="stage" style="height:${SCREEN_H}px"><!--stage--></div></div>
+    <p class="muted small-text no-present area-note">Auch als Objekt im Bildschirm: unten in der Leiste unter „Weitere“.</p>
+  </section>`;
   return `
   <section class="page screen bg-${s.background} ${remoteView ? 'remote' : ''}">
     ${remoteView ? `<p class="remote-note">${account.status().state === 'off' ? 'Kompakte Ansicht. Damit das Handy den Bildschirm am Beamer steuert, auf beiden Geräten mit demselben Konto anmelden (Zahnrad oben rechts).' : 'Kompakte Ansicht – was du hier tippst, erscheint sofort am Beamer (meist unter 1 s). Das gilt immer, auch in der normalen Ansicht.'}</p>` : ''}
@@ -724,7 +752,7 @@ function tplStep(d) {
   if (i === q.idx) { if (d > 0) toast('Das war die letzte Vorlage dieser Stunde.'); return true; }
   tplGo(i); return true;
 }
-const navActive = () => !!scr().lesson || !!tplSeq();
+const navActive = () => !area && (!!scr().lesson || !!tplSeq());
 const stepAny = d => (scr().lesson ? lessons.step(d) : tplStep(d));
 function tplNavHtml() {
   const q = tplSeq(); if (!q) return '';
@@ -759,13 +787,21 @@ function onContext(e) {
 // Pos1/Ende = erste/letzte Phase. Gilt im ganzen Fenster (nicht nur, wenn die Bühne den Fokus hat).
 const NEXT_KEYS = ['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter', 'n', 'N'], PREV_KEYS = ['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace', 'p', 'P'];
 function onDocKey(e) {
-  const cur = store.get().screen.lesson; if (!navActive() || !root || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+  const cur = store.get().screen.lesson, qz = scr().widgets.some(w => w.type === 'quizw') && quiz.widgetRunning();
+  if (!(navActive() || qz) || !root || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
   if (e.target.closest?.('input,textarea,select,[contenteditable],dialog') || document.querySelector('dialog[open]')) return;
   const presenting = document.body.classList.contains('presenting'), k = e.key;
   const onBtn = e.target.closest?.('button,a,summary');
-  if ((k === ' ' || k === 'Enter') && (onBtn || !presenting)) return;   // Leertaste/Eingabe bedienen sonst den Knopf mit Fokus
-  if ((k === 'ArrowUp' || k === 'ArrowDown' || k === 'Backspace' || k === 'n' || k === 'N' || k === 'p' || k === 'P') && !presenting) return;
-  if (!presenting && selected && k.startsWith('Arrow')) return;   // in der normalen Ansicht verschieben Pfeiltasten das gewählte Objekt
+  if ((k === ' ' || k === 'Enter') && (onBtn || (!presenting && !qz))) return;   // Leertaste/Eingabe bedienen sonst den Knopf mit Fokus
+  if ((k === 'ArrowUp' || k === 'ArrowDown' || k === 'Backspace' || k === 'n' || k === 'N' || k === 'p' || k === 'P') && !presenting && !qz) return;
+  if (!presenting && selected && !qz && k.startsWith('Arrow')) return;   // in der normalen Ansicht verschieben Pfeiltasten das gewählte Objekt
+  // seit 2.50.0: Läuft im Quiz-Objekt eine Runde, blättern die Tasten zuerst durch die Fragen (Enter/L löst auf);
+  // nach der letzten Frage geht es mit → zur nächsten Phase
+  if (qz) {
+    const sol = k === 'Enter' || k === 'l' || k === 'L', dir = NEXT_KEYS.includes(k) ? 1 : PREV_KEYS.includes(k) ? -1 : 0;
+    if ((sol || dir) && quiz.widgetKey(sol ? 0 : dir, sol)) { e.preventDefault(); return; }
+    if (!navActive()) return;
+  }
   if (NEXT_KEYS.includes(k)) { e.preventDefault(); stepAny(1); }
   else if (PREV_KEYS.includes(k)) { e.preventDefault(); stepAny(-1); }
   else if (k === 'Home' && presenting) { e.preventDefault(); if (cur) lessons.go(0); else tplGo(0); }
@@ -883,6 +919,7 @@ function onPointerDown(e) {
 function onKey(e) {
   // Phasen einer Stunde blättern: onDocKey (seit 2.43.0 im ganzen Fenster); in der großen Ansicht verschieben die Pfeiltasten keine Objekte
   if (navActive() && document.body.classList.contains('presenting')) return;
+  if (scr().widgets.some(x => x.type === 'quizw') && quiz.widgetRunning()) return;   // Pfeile blättern im Quiz
   if (!selected || !e.key.startsWith('Arrow') || e.target.closest('input,textarea,select')) return;
   const w = wid(selected); if (!w) return;
   e.preventDefault();

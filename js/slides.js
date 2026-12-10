@@ -23,8 +23,17 @@ export function html(w) {
     body = `<div class="sl-abcd n${Math.max(2, items.length)} ${items.some(i => i.img) ? 'with-img' : 'no-img'}">${items.map((it, i) => `<figure class="sl-card ${shown ? (i === sol ? 'right' : 'dim') : ''}"><span class="sl-letter">${LETTERS[i]}</span>${pic(it.img)}${it.t ? `<figcaption>${esc(it.t)}</figcaption>` : ''}</figure>`).join('')}</div>
       ${sol >= 0 ? `<button type="button" class="btn ${shown ? 'ghost' : 'primary'} sm sl-solbtn" data-act="sl-sol">${shown ? 'Lösung ausblenden' : 'Lösung zeigen'}</button>` : ''}`;
   } else if (w.layout === 'progress') {
+    // seit 2.50.0 wie eine Seite im Hilfeheft: links groß das Werkstück, rechts „Heute“, Hinweise als Karten und „Achtung“ rot,
+    // unten die Arbeitsfolge als Leiste (erledigt mit Haken, heute hervorgehoben, offen hell)
     const cur = Number.isInteger(w.cur) ? w.cur : -1, img = items.find(i => i.img)?.img, steps = items.filter(i => i.t), notes = arr(w.notes).filter(Boolean);
-    body = `<div class="sl-prog ${img || notes.length ? 'with-img' : ''}">${img || notes.length ? `<div class="sl-workcol">${img ? pic(img, 'sl-work') : ''}${notes.length ? `<ul class="sl-notes">${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}</div>` : ''}<ol class="sl-steps n${Math.min(12, steps.length)}">${steps.map((it, i) => `<li class="${cur < 0 ? 'open' : i < cur ? 'done' : i === cur ? 'cur' : 'open'}"><span class="sl-dot"></span><span class="sl-tx">${esc(it.t)}</span></li>`).join('')}</ol></div>`;
+    const warn = notes.filter(n => /^(!|achtung)/i.test(n)).map(n => n.replace(/^(!\s*|achtung:?\s*)/i, '')), info = notes.filter(n => !/^(!|achtung)/i.test(n));
+    const now = cur >= 0 ? steps[cur] : null;
+    body = `<div class="sl-werk ${img ? 'with-img' : 'no-img'}">${img ? `<div class="sl-wpic">${pic(img, 'sl-work')}</div>` : ''}<div class="sl-wcol">
+      ${now ? `<div class="sl-wnow"><span class="sl-wno">${cur + 1}</span><div><small>Heute</small><b>${esc(now.t)}</b></div></div>` : ''}
+      ${info.map(n => { const m = /^(.{2,60}?\?)\s+(.+)$/.exec(n); return `<div class="sl-wcard">${m ? `<b>${esc(m[1])}</b><span>${esc(m[2])}</span>` : `<span>${esc(n)}</span>`}</div>`; }).join('')}
+      ${warn.length ? `<div class="sl-wcard warn"><b>⚠ Achtung</b>${warn.map(n => `<span>${esc(n)}</span>`).join('')}</div>` : ''}
+      ${!now && !notes.length ? `<div class="sl-wcard"><span>Was ist heute dein nächster Schritt? Schau in die Arbeitsfolge und ins Hilfeheft.</span></div>` : ''}</div></div>
+      <ol class="sl-wstrip n${Math.min(12, steps.length)}">${steps.map((it, i) => `<li class="${cur < 0 ? 'open' : i < cur ? 'done' : i === cur ? 'cur' : 'open'}"><span class="sl-wsn">${cur >= 0 && i < cur ? '✓' : i + 1}</span><span>${esc(it.t)}</span></li>`).join('')}</ol>`;
   } else if (w.layout === 'steps') {
     // Ankommen, Vor der praktischen Arbeit (POTM 20/16): nummerierte Schritte, rechts die Bilder
     const imgs = arr(w.imgs).filter(Boolean), steps = items.filter(i => i.t);
@@ -44,7 +53,8 @@ export function html(w) {
     const rows = items.filter(i => i.t);
     body = `${w.sub ? `<p class="sl-agsub">${esc(w.sub)}</p>` : ''}<ol class="sl-agenda ${rows.length > 6 ? 'cols2' : ''}">${rows.map(it => `<li>${it.img ? pic(it.img, 'sl-agic') : '<span class="sl-agic"></span>'}<span class="sl-agt">${esc(it.t)}</span>${it.at || it.min ? `<span class="sl-agtime">${it.at ? `<b>${esc(it.at)}</b>` : ''}${it.min ? `<small>${it.min} Min.</small>` : ''}</span>` : ''}</li>`).join('')}</ol>`;
   } else if (w.layout === 'two') {
-    body = `<div class="sl-two">${items.slice(0, 2).map((it, i) => `<figure class="sl-card"><span class="sl-no">${i + 1}</span>${it.t ? `<figcaption>${esc(it.t)}</figcaption>` : ''}${pic(it.img)}</figure>`).join('')}</div>`;
+    // seit 2.50.0 besser lesbar: Frage groß und dunkel oben, Bild darunter, Antwortform als Leiste
+    body = `<div class="sl-two">${items.slice(0, 2).map((it, i) => `<figure class="sl-card"><span class="sl-no">${i + 1}</span>${it.t ? `<figcaption>${esc(it.t)}</figcaption>` : ''}${pic(it.img)}</figure>`).join('')}</div>${w.hint ? `<p class="sl-hint">${esc(w.hint)}</p>` : ''}`;
   } else {
     const imgs = items.filter(i => i.img), text = items.filter(i => i.t);
     // Bildfolge (POTM 08): gleich viele Bilder und Zeilen (2–4) → nummerierte Bilder mit Unterschrift

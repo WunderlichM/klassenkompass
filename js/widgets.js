@@ -16,6 +16,7 @@ import * as micsync from './micsync.js';
 import * as calmart from './calmart.js';
 import * as toolart from './toolart.js';
 import * as checkin from './checkin.js';
+import * as images from './images.js';
 
 export const ADD = [
   { kind: 'pick', label: 'Zufallsauswahl', ic: 'dice' },
@@ -40,7 +41,10 @@ export const MIN = { checkin: [320, 300], calm: [260, 200], pick: [260, 260], wh
 
 const arr = v => (Array.isArray(v) ? v : []);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const patch = (id, fn, opts) => store.update(s => { const w = s.screen.widgets.find(x => x.id === id); if (w) fn(w); }, opts);
+// Eigene Bereiche (seit 2.50.0, screen.js mountArea): Objekt außerhalb des Bildschirm-Stands
+let areaPatch = null;
+export const setAreaPatch = fn => { areaPatch = fn; };
+const patch = (id, fn, opts) => { if (areaPatch?.(id, fn)) return; store.update(s => { const w = s.screen.widgets.find(x => x.id === id); if (w) fn(w); }, opts); };
 const lastPts = new Map();
 const wheelTick = new Map();   // zuletzt unter dem Zeiger stehendes Feld je Glücksrad (für das Klicken)   // zuletzt gezeigter Punktestand je Anzeigetafel und Seite (für die kurze Animation)
 const lines = (v, max = 12, len = 80) => String(v ?? '').split(/\n/).map(l => l.trim().slice(0, len)).filter(Boolean).slice(0, max);
@@ -80,7 +84,7 @@ export function create(kind) {
     case 'task': return { type: 'task', must: '', extra: '', material: '', help: '', width: 620, height: 380 };
     case 'agenda': return { type: 'agenda', start: '', items: [{ min: 10, text: 'Einstieg' }, { min: 25, text: 'Arbeitsphase' }, { min: 10, text: 'Aufräumen und Abschluss' }], tone: 'none', width: 380, height: 330 };
     case 'signal': return { type: 'signal', tone: 'bowl', volume: 90, width: 240, height: 250 };
-    case 'duty': return { type: 'duty', ...src, duties: [{ name: 'Kehren', n: 2 }, { name: 'Werkzeug prüfen', n: 2 }, { name: 'Tische wischen', n: 1 }], offset: 0, width: 400, height: 300 };
+    case 'duty': return { type: 'duty', ...src, duties: [{ name: 'Saugdienst', n: 3 }, { name: 'Werkzeugdienst', n: 3 }, { name: 'Maschinendienst', n: 2 }, { name: 'Lagerraumdienst', n: 3 }], offset: 0, width: 400, height: 300 };   // die vier Dienste im Technikraum (seit 2.50.0)
     case 'queue': return { type: 'queue', ...src, items: [], width: 300, height: 360 };
     case 'score': return { type: 'score', a: { name: 'Team A', pts: 0 }, b: { name: 'Team B', pts: 0 }, timed: true, durationMs: 600000, remainingMs: 600000, endsAt: null, sound: true, tone: 'whistle', volume: 90, repeats: 2, warn: 0, width: 560, height: 320 };
     case 'board': return { type: 'board', bg: 'white', color: '#25272e', size: 4, tool: 'pen', strokes: [], width: 700, height: 440 };
@@ -572,8 +576,15 @@ function agendaParse(text) {
 }
 
 // ---------- Dienste ----------
-const dutyText = d => arr(d).map(x => `${x.name}${x.n > 1 ? ' ' + x.n : ''}`).join('\n');
-const dutyParse = text => lines(text, 12, 50).map(l => { const m = /^(.*?)\s+(\d)$/.exec(l); return m ? { name: m[1].trim(), n: clamp(Number(m[2]), 1, 6) } : { name: l, n: 1 }; }).filter(d => d.name);
+// seit 2.50.0 auch feste Einteilung: „Saugdienst: Filip, Tom, Milan“ – diese Kinder haben den Dienst immer
+const dutyText = d => arr(d).map(x => (arr(x.who).length ? `${x.name}: ${x.who.join(', ')}` : `${x.name}${x.n > 1 ? ' ' + x.n : ''}`)).join('\n');
+const dutyParse = text => lines(text, 12, 300).map(l => {
+  const f = /^([^:]{1,50}):\s*(.+)$/.exec(l);
+  if (f) { const who = f[2].split(/[,;]/).map(x => x.trim().slice(0, 40)).filter(Boolean).slice(0, 8); return { name: f[1].trim(), n: Math.max(1, who.length), who }; }
+  const m = /^(.*?)\s+(\d)$/.exec(l); return m ? { name: m[1].trim().slice(0, 50), n: clamp(Number(m[2]), 1, 6) } : { name: l.slice(0, 50), n: 1 }; }).filter(d => d.name);
+// Name aus der festen Einteilung → Kind der Lerngruppe (ganzer Name, sonst Vorname)
+const norm = t => String(t).toLocaleLowerCase('de').trim();
+const findKid = (all, name) => all.find(p => norm(p.name) === norm(name)) || all.find(p => norm(p.name).split(/\s+/)[0] === norm(name).split(/\s+/)[0]) || null;
 // Ordnungsdienste (seit 2.31.0): Bei einer Lerngruppe gehören die Dienste zur Lerngruppe (store.duties[Kennung]) und
 // wechseln auf Wunsch von selbst – täglich, wöchentlich oder alle zwei Wochen an einem Wochentag. Wer an der Reihe ist,
 // wird aus dem Datum berechnet (Anzahl Wechsel seit `anchor` + Verschiebung `base` durch „Weiter“/„Zurück“), also auf
@@ -605,15 +616,19 @@ function dutyNext(c, now) {
 }
 function dutyPlan(w, now = clockNow()) {
   const c = dutyCfg(w), g = groups.byId(w.src), duties = arr(c.list);
-  const all = g ? g.students.map(p => ({ id: p.id, name: p.name })) : people(w), off = g && c.skip ? groups.absent(g.id) : new Set();
-  const slots = duties.reduce((a, d) => a + d.n, 0), total = all.length, step = Math.max(1, Math.min(slots, total));
+  const every = g ? g.students.map(p => ({ id: p.id, name: p.name })) : people(w), off = g && c.skip ? groups.absent(g.id) : new Set();
+  // feste Einteilung (seit 2.50.0): diese Kinder stehen immer dort und fallen aus dem Wechsel der übrigen Dienste heraus
+  const fixedIds = new Set();
+  const fixed = new Map(duties.filter(d => arr(d.who).length).map(d => [d, d.who.map(n => { const p = findKid(every, n); if (p) fixedIds.add(p.id); return p ? { ...p, abs: off.has(p.id) } : { id: '', name: n }; })]));
+  const all = every.filter(p => !fixedIds.has(p.id));
+  const slots = duties.filter(d => !fixed.has(d)).reduce((a, d) => a + d.n, 0), total = all.length, step = Math.max(1, Math.min(slots, total));
   const pos = (Number(c.base) || 0) * step + dutyPeriods(c, now) * step;
   const order = i => { if (c.order !== 'mixed') return all[((i % total) + total) % total];
     const round = Math.floor(i / total), r = (() => { let h = 0; const sd = (c.gid || '') + ':' + round; for (let k = 0; k < sd.length; k++) h = Math.imul(h ^ sd.charCodeAt(k), 16777619) >>> 0; return () => { h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; return h / 4294967296; }; })();
     const p = all.map((x, k) => [r(), k]).sort((a, b) => a[0] - b[0]).map(x => all[x[1]]); return p[((i % total) + total) % total]; };
   let k = pos, used = 0;
-  const rows = duties.map(d => { const who = []; for (let i = 0; i < d.n && used < total; i++) { let guard = 0, p = order(k++); while (off.has(p.id) && guard++ < total) { p = { ...order(k++), sub: true }; } if (!off.has(p.id)) { who.push(p); used++; } } return { name: d.name, who }; });
-  return { rows, slots, total, cfg: c, next: dutyNext(c, now) };
+  const rows = duties.map(d => { if (fixed.has(d)) return { name: d.name, who: fixed.get(d), fixed: true }; const who = []; for (let i = 0; i < d.n && used < total; i++) { let guard = 0, p = order(k++); while (off.has(p.id) && guard++ < total) { p = { ...order(k++), sub: true }; } if (!off.has(p.id)) { who.push(p); used++; } } return { name: d.name, who }; });
+  return { rows, slots, total, cfg: c, next: fixed.size === duties.length ? null : dutyNext(c, now), fixedAll: fixed.size === duties.length };
 }
 
 // ---------- Stationen ----------
@@ -734,16 +749,25 @@ export function html(w, { ctrl }) {
     case 'checkin': {
       const c = checkin.byId(w, w.cur), m = checkin.MODES[w.mode] ? w.mode : 'wechsel', st = checkin.left(w);
       const chips = `<div class="pk-modes ci-modes no-present" role="group" aria-label="Welche Check-ins?">${CI_CHIPS.map(([k, l]) => `<button class="${k === m ? 'on' : ''}" data-act="x-ci-mode" data-mode="${k}" aria-pressed="${k === m}" title="${esc(checkin.MODES[k])}"><span>${l}</span></button>`).join('')}</div>`;
-      const img = (n, cls = 'ci-img') => n ? `<img class="${cls}" src="${checkin.imgUrl(n)}" alt="" draggable="false">` : '';
+      const img = (n, cls = 'ci-img', emo = '') => n ? `<img class="${cls}" src="${checkin.imgUrl(n)}" alt="" draggable="false">` : emo ? `<span class="${cls} ci-emo" aria-hidden="true">${emo}</span>` : '';
       let card;
-      if (!c) card = `<div class="ci-empty"><p class="muted">${st.total ? 'Tippe auf „Zufall“ für einen Check-in.' : 'Für diese Auswahl gibt es keine Check-ins – Einstellungen ändern.'}</p></div>`;
+      // Check-in aus einer Stunde bzw. Musterfolie (seit 2.50.0): Frage, Bilder der Vorlage und Hinweis, bis „Zufall“ wechselt
+      const fx = !c && w.fixed && typeof w.fixed === 'object' ? w.fixed : null;
+      if (fx) {
+        const rows = arr(fx.rows).filter(Boolean), pics = arr(fx.imgs).filter(Boolean), ab = pics.length === 2 && rows.length >= 3 && /^A\b/.test(rows[1]) && /^B\b/.test(rows[2]);
+        const pic = id => `<span class="ci-fpic">${images.imgTag(id, 'ci-img')}</span>`;
+        card = `<div class="ci ci-fixed ${ab ? 'ci-is-eo' : ''} ${pics.length ? 'has-img' : 'no-img'}"><p class="ci-q">${esc(rows[0] || 'Check-in')}</p>${ab
+          ? `<div class="ci-eo with-img">${[1, 2].map(k => `<div class="ci-opt">${pic(pics[k - 1])}<span class="ci-l">${'AB'[k - 1]}</span><b>${esc(rows[k].replace(/^[AB]\b\s*/, ''))}</b></div>`).join('<span class="ci-or">oder</span>')}</div>${rows.slice(3).map(r => `<p class="ci-how">${esc(r)}</p>`).join('')}`
+          : `${rows.slice(1).map(r => `<p class="ci-how">${esc(r)}</p>`).join('')}${pics.length ? `<div class="ci-fpics n${pics.length}">${pics.map(pic).join('')}</div>` : ''}`}${fx.hint ? `<p class="ci-how"><b>${esc(fx.hint)}</b></p>` : ''}</div>`;
+      } else if (!c) card = `<div class="ci-empty"><p class="muted">${st.total ? 'Tippe auf „Zufall“ für einen Check-in.' : 'Für diese Auswahl gibt es keine Check-ins – Einstellungen ändern.'}</p></div>`;
       else {
         const eo = c.kind === 'eo' || c.eo, two = eo && (c.imgA || c.imgB);
-        const vis = eo ? `${c.img ? img(c.img) : ''}<div class="ci-eo ${two ? 'with-img' : ''}"><div class="ci-opt">${img(c.imgA, 'ci-oimg')}<span class="ci-l">A</span><b>${esc(c.a)}</b></div><span class="ci-or">oder</span><div class="ci-opt">${img(c.imgB, 'ci-oimg')}<span class="ci-l">B</span><b>${esc(c.b)}</b></div></div>` : img(c.img);
-        card = `<div class="ci ci-kind-${c.kind} ${eo ? 'ci-is-eo' : ''} ${(eo ? two || c.img : c.img) ? 'has-img' : 'no-img'}"><p class="ci-tag">${esc(checkin.KINDS[c.kind]?.short || '')}${c.fach ? ` · ${c.fach === 'technik' ? 'Technik' : 'Informatik'}` : ''}${c.mat ? ` · <span title="${esc(c.mat)}">Material bereitlegen</span>` : ''}</p>
+        const emo2 = eo && !two && (c.emoA || c.emoB);
+        const vis = eo ? `${c.img ? img(c.img) : ''}<div class="ci-eo ${two || emo2 ? 'with-img' : ''}"><div class="ci-opt">${img(c.imgA, 'ci-oimg', c.emoA)}<span class="ci-l">A</span><b>${esc(c.a)}</b></div><span class="ci-or">oder</span><div class="ci-opt">${img(c.imgB, 'ci-oimg', c.emoB)}<span class="ci-l">B</span><b>${esc(c.b)}</b></div></div>` : img(c.img, 'ci-img', c.emo);
+        card = `<div class="ci ci-kind-${c.kind} ${eo ? 'ci-is-eo' : ''} ${(eo ? two || c.img || emo2 : c.img || c.emo) ? 'has-img' : 'no-img'}"><p class="ci-tag">${esc(checkin.KINDS[c.kind]?.short || '')}${c.fach ? ` · ${c.fach === 'technik' ? 'Technik' : 'Informatik'}` : ''}${c.mat ? ` · <span title="${esc(c.mat)}">Material bereitlegen</span>` : ''}</p>
           <p class="ci-q">${esc(c.q)}</p>${vis}<p class="ci-how"><b>${esc(c.how)}</b> ${esc(c.note)}</p></div>`;
       }
-      return [`${chips}${card}<div class="w-ctrl ci-ctrl"><button class="round-btn no-present" data-act="x-ci-back" aria-label="Vorheriger Check-in" title="Vorheriger Check-in" ${w.prev ? '' : 'disabled'}>${icon('back', 18)}</button><button class="btn primary ci-go" data-act="x-ci-next">${icon('dice', 17)} Zufall</button></div>
+      return [`${chips}${card}<div class="w-ctrl ci-ctrl"><button class="round-btn no-present" data-act="x-ci-back" aria-label="Vorheriger Check-in" title="Vorheriger Check-in" ${w.prev || (w.cur && w.fixed) ? '' : 'disabled'}>${icon('back', 18)}</button><button class="btn primary ci-go" data-act="x-ci-next">${icon('dice', 17)} Zufall</button></div>
         <p class="w-state no-present">${esc(checkin.MODES[m])}${w.noRepeat !== false && st.total ? ` · noch ${st.left} von ${st.total} neu` : ''}</p>`, `checkin ${c ? 'ci-k-' + c.kind : ''}`];
     }
     case 'task': {
@@ -780,8 +804,8 @@ export function html(w, { ctrl }) {
       const p = dutyPlan(w), c = p.cfg;
       if (!p.rows.length) return [emptyBtn('Dienste eintragen, z. B. „Kehren 2“ für zwei Kinder.', 'Dienste eintragen'), 'duty'];
       const fmt = d => d.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' });
-      const when = c.rot === 'manual' ? 'Wechsel mit „Weiter“' : `${c.rot === 'daily' ? 'Heute' : 'Diese Woche'}${p.next ? ` · nächster Wechsel ${fmt(p.next)}` : ''}`;
-      return [`<table class="dt"><tbody>${p.rows.map(r => `<tr><th>${esc(r.name)}</th><td>${r.who.length ? r.who.map(x => `<span class="${x.sub ? 'dt-sub' : ''}" ${x.sub ? 'title="springt für ein fehlendes Kind ein"' : ''}>${personHtml(x)}</span>`).join('') : '<span class="muted">–</span>'}</td></tr>`).join('')}</tbody></table>
+      const when = p.fixedAll ? 'Feste Einteilung' : c.rot === 'manual' ? 'Wechsel mit „Weiter“' : `${c.rot === 'daily' ? 'Heute' : 'Diese Woche'}${p.next ? ` · nächster Wechsel ${fmt(p.next)}` : ''}`;
+      return [`<table class="dt"><tbody>${p.rows.map(r => `<tr><th>${esc(r.name)}</th><td>${r.who.length ? r.who.map(x => `<span class="${x.sub ? 'dt-sub' : ''}${x.abs ? ' dt-abs' : ''}" ${x.sub ? 'title="springt für ein fehlendes Kind ein"' : x.abs ? 'title="fehlt heute"' : ''}>${x.id ? personHtml(x) : esc(x.name)}</span>`).join('') : '<span class="muted">–</span>'}</td></tr>`).join('')}</tbody></table>
         <p class="dt-when">${icon(c.rot === 'manual' ? 'hand' : 'repeat', 13)} ${esc(when)}</p>
         <div class="w-ctrl no-present"><button class="round-btn" data-act="x-duty" data-d="-1" aria-label="Vorherige Einteilung" title="Eine Einteilung zurück">${icon('back', 18)}</button><button class="btn primary" data-act="x-duty" data-d="1" title="Dienste an die Nächsten weitergeben">Weiter ${icon('forward', 16)}</button></div>`, 'duty'];
     }
@@ -1012,7 +1036,7 @@ export function click(act, w, b) {
       patch(id, x => { const keep = r.reset ? [] : arr(x.used).filter(u => u !== r.pick.id); x.prev = x.cur || ''; x.cur = r.pick.id; x.used = [...keep, r.pick.id].slice(-300); });
       return true;
     }
-    case 'x-ci-back': if (w.prev) patch(id, x => { const p = x.prev; x.prev = x.cur; x.cur = p; }); return true;
+    case 'x-ci-back': if (w.prev || (w.cur && w.fixed)) patch(id, x => { const p = x.prev || ''; x.prev = x.cur; x.cur = p; }); return true;
     case 'x-ci-mode': { const m = checkin.MODES[b.dataset.mode] ? b.dataset.mode : 'wechsel'; if (m !== w.mode) patch(id, x => { x.mode = m; }); return true; }
     case 'x-signal': play(TONES[w.tone] ? w.tone : 'bowl', (w.volume ?? 90) / 100); return true;
     case 'x-duty': {
@@ -1222,14 +1246,25 @@ export function settings(w, { durField, readDur, toneFields, readTone }) {
     }
     case 'checkin': {
       const opt = (o, cur) => Object.entries(o).map(([k, l]) => `<option value="${k}" ${cur === k ? 'selected' : ''}>${l}</option>`).join('');
-      const groupsHtml = Object.entries(checkin.KINDS).map(([k, kd]) => { const list = checkin.pool({ ...w, fach: 'alle' }, [k]); return list.length ? `<optgroup label="${esc(kd.name)} (${list.length})">${list.map(c => `<option value="${esc(c.id)}">${esc(c.q)}${c.kind === 'eo' || c.eo ? ` – ${esc(c.a)} oder ${esc(c.b)}` : ''}</option>`).join('')}</optgroup>` : ''; }).join('');
       return { wide: true, body: `<div class="two"><label class="field">Welche Check-ins zieht „Zufall“?<select name="ci_mode" class="select">${opt(checkin.MODES, checkin.MODES[w.mode] ? w.mode : 'wechsel')}</select></label>
           <label class="field">Fachfragen<select name="ci_fach" class="select">${opt(checkin.FACH, w.fach || 'alle')}</select></label></div>
         <label class="check"><input type="checkbox" name="ci_norep" ${w.noRepeat !== false ? 'checked' : ''}> Nicht wiederholen, bis alle einmal dran waren</label>
         ${area('ci_own', 'Eigene Check-ins <small class="muted">(eine Zeile je Check-in; „Frage | A | B“ wird zu Entweder – oder)</small>', w.own, 4, 'Was war dein Highlight am Wochenende?\nWas lieber? | Kakao | Tee')}
-        <label class="field">Bestimmten Check-in zeigen<select name="ci_pick" class="select"><option value="">– per Zufall weiter –</option>${groupsHtml}</select></label>
+        <div class="ci-chooser"><div class="two"><label class="field">Kategorie<select name="ci_cat" class="select">${Object.entries(checkin.KINDS).map(([k, kd]) => { const n = checkin.pool({ ...w, fach: 'alle' }, [k]).length; return n ? `<option value="${k}" ${(checkin.byId(w, w.cur)?.kind || 'skala') === k ? 'selected' : ''}>${esc(kd.name)} (${n})</option>` : ''; }).join('')}</select></label>
+          <div class="field"><span>Check-in wählen</span><button type="button" class="btn ghost" data-ci-rand>${icon('dice', 16)} Zufällig aus der Kategorie</button></div></div>
+          <input type="hidden" name="ci_pick" value=""><div class="ci-tiles" data-ci-tiles></div>
+          <p class="muted small-text" data-ci-chosen>Antippen wählt den Check-in; „Speichern“ zeigt ihn.</p></div>
         <label class="check"><input type="checkbox" name="ci_reset"> Gezogene zurücksetzen (alle wieder neu)</label>
         <p class="muted small-text">„Abwechselnd“ folgt der Regel aus der Planung: Stimmungsbild (Skala 1–5) und Fragen-Check-in wechseln sich ab. Check-ins mit Material (Tierkarten, Klammerkarten) kommen nur, wenn „Mit Material“ oder „Alle“ gewählt ist. Die Knöpfe oben am Objekt stellen die Auswahl schnell um.</p>`,
+        onOpen: el => {
+          const cat = el.querySelector('[name=ci_cat]'), box = el.querySelector('[data-ci-tiles]'), pick = el.querySelector('[name=ci_pick]'), info = el.querySelector('[data-ci-chosen]');
+          const thumb = c => { const n = c.img || c.imgA; return n ? `<img src="${checkin.imgUrl(n)}" alt="">` : `<span class="ci-emo">${c.emo || [c.emoA, c.emoB].filter(Boolean).join('') || '💬'}</span>`; };
+          const choose = id => { pick.value = id; box.querySelectorAll('[data-ci-id]').forEach(b => b.classList.toggle('on', b.dataset.ciId === id)); const c = checkin.byId(w, id); info.textContent = c ? `Gewählt: ${c.q}${c.a ? ` – ${c.a} oder ${c.b}` : ''}` : ''; };
+          const fill = () => { const list = checkin.pool({ ...w, fach: 'alle' }, [cat.value]); box.innerHTML = list.map(c => `<button type="button" class="ci-tile" data-ci-id="${esc(c.id)}" title="${esc(c.q)}">${thumb(c)}<small>${esc(c.a ? `${c.a} / ${c.b}` : c.q)}</small></button>`).join(''); if (pick.value) choose(pick.value); };
+          cat.onchange = fill; fill();
+          box.onclick = e => { const b = e.target.closest('[data-ci-id]'); if (b) choose(b.dataset.ciId); };
+          el.querySelector('[data-ci-rand]').onclick = () => { const list = checkin.pool({ ...w, fach: 'alle' }, [cat.value]).filter(c => c.id !== w.cur && c.id !== pick.value); if (!list.length) return; const c = list[Math.floor(Math.random() * list.length)]; choose(c.id); box.querySelector(`[data-ci-id="${CSS.escape(c.id)}"]`)?.scrollIntoView({ block: 'nearest' }); };
+        },
         apply: (fd, x) => {
           x.mode = checkin.MODES[fd.get('ci_mode')] ? String(fd.get('ci_mode')) : 'wechsel';
           x.fach = checkin.FACH[fd.get('ci_fach')] ? String(fd.get('ci_fach')) : 'alle';
@@ -1244,7 +1279,7 @@ export function settings(w, { durField, readDur, toneFields, readTone }) {
       apply: (fd, x) => { x.tone = String(fd.get('tone')); x.volume = clamp(Number(fd.get('volume')), 0, 100); } };
     case 'duty': {
       const c = dutyCfg(w);
-      return { body: `${srcField(w)}${area('duties', 'Dienste <small class="muted">(je Zeile ein Dienst; Zahl am Ende = Anzahl Kinder)</small>', dutyText(c.list), 6, 'Kehren 2\nWerkzeug prüfen 2\nTische wischen')}
+      return { body: `${srcField(w)}${area('duties', 'Dienste <small class="muted">(je Zeile ein Dienst; Zahl am Ende = Anzahl Kinder, die wechseln; feste Einteilung mit Doppelpunkt: „Saugdienst: Filip, Tom“)</small>', dutyText(c.list), 6, 'Saugdienst: Filip, Maximilian, Farzam\nWerkzeugdienst 3\nMaschinendienst 2\nLagerraumdienst 3')}
         <div data-duty-rot ${groups.byId(w.src) ? '' : 'hidden'}><div class="two"><label class="field">Wechsel<select name="rot" class="select">${Object.entries(DUTY_ROT).map(([k, l]) => `<option value="${k}" ${c.rot === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
           <label class="field" data-duty-day>am<select name="day" class="select">${[1, 2, 3, 4, 5].map(d => `<option value="${d}" ${Number(c.day) === d ? 'selected' : ''}>${WDAYS[d]}</option>`).join('')}</select></label></div>
           <div class="two"><label class="field">Reihenfolge<select name="order" class="select"><option value="list" ${c.order !== 'mixed' ? 'selected' : ''}>reihum nach der Liste</option><option value="mixed" ${c.order === 'mixed' ? 'selected' : ''}>gemischt (trotzdem jeder einmal)</option></select></label>

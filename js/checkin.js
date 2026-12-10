@@ -140,6 +140,29 @@ const OFFEN = [
   ['Informatik: Welches Spiel würdest du gern einmal von innen verstehen?'],
 ];
 
+// Bild für jeden Check-in (seit 2.50.0): Wo keine Zeichnung da ist, steht ein großes Symbol (Emoji) – so hat jeder Check-in ein Bild
+const EMO = {
+  'fliegen': '🦅', 'unsichtbar sein': '👻', 'mit Tieren sprechen': '🐾', 'alle Sprachen sprechen': '🌍', 'Sommer': '☀️', 'Winter': '❄️',
+  'in die Vergangenheit': '🏰', 'in die Zukunft': '🚀', 'einen Roboter': '🤖', 'ein Baumhaus': '🌳', 'Erfinder': '💡', 'Entdecker': '🧭',
+  'Hund': '🐶', 'Katze': '🐱', 'Frühaufsteher': '🌅', 'Langschläfer': '😴', 'Achterbahn': '🎢', 'Riesenrad': '🎡', 'im Zelt': '⛺', 'im Schloss': '🏰',
+  'Pizza': '🍕', 'Pommes': '🍟', 'Fahrrad': '🚲', 'Skateboard': '🛹', 'in einer Stadt unter Wasser': '🐠', 'in einer Stadt auf dem Mond': '🌙',
+  'Drache': '🐉', 'Einhorn': '🦄', 'im Wald': '🌲', 'am See': '🏞️', 'ein Spiel erfinden': '✏️', 'ein Spiel spielen': '🎲', 'sägen': '🪚', 'schleifen': '🧽',
+  'ein Spiel programmieren': '🎮', 'einen Roboter steuern': '🤖', 'mit Blöcken programmieren': '🧩', 'mit Text programmieren': '⌨️',
+  'einen Tag lang Riese sein': '🦒', 'einen Tag lang winzig sein': '🐜', '100 Jahre in die Zukunft reisen': '🛸', 'zu den Dinosauriern reisen': '🦖',
+  'Regen': '🌧️', 'Schnee': '☃️', 'Berg hochwandern': '🥾', 'Berg runterrodeln': '🛷', 'Musik hören': '🎧', 'Musik machen': '🥁', 'eine Höhle': '🦇', 'einen Dschungel': '🦜',
+  'früher Schulschluss': '🏃', 'später Schulbeginn': '🛌', 'Flugzeug': '✈️', 'Zug': '🚆', 'Hörspiel': '📻', 'Film': '🎬', 'mit einem Delfin schwimmen': '🐬', 'mit einem Adler fliegen': '🦅',
+  'Astronaut': '👩‍🚀', 'Tiefseeforscher': '🤿', 'salzig': '🥨', 'süß': '🍭', 'Gedanken lesen': '🧠', 'in die Zukunft sehen': '🔮', 'drinnen': '🏠', 'draußen': '🌳',
+  'auf einem Schiff wohnen': '🚢', 'in einem Baumhaus wohnen': '🌳', 'Sonnenaufgang': '🌅', 'Sonnenuntergang': '🌇', 'einen Tag ohne Schwerkraft': '🪐', 'einen Tag mit Zeitlupe': '🐌',
+  'alles selbst bauen': '🔨', 'alles fertig kaufen': '🛒', 'genau anzeichnen': '📏', 'schnell sägen': '🪚', 'Akkuschrauber': '🪛', 'Hammer': '🔨',
+  'etwas, das fährt': '🚗', 'etwas, das fliegt': '🛩️', 'am Computer arbeiten': '🖥️', 'am Tablet arbeiten': '📱', 'ein Programm schreiben': '👩‍💻', 'einen Fehler im Programm suchen': '🐞',
+  'Holz': '🪵', 'Metall': '🔩',
+};
+// offene Fragen: Stichwort in der Frage → Symbol (erstes passendes)
+const EMO_Q = [[/Superkraft/, '🦸'], [/erfinden|Erfindung/, '💡'], [/Tier|Haustier/, '🐾'], [/reisen|Ort auf der Welt/, '🗺️'], [/Beruf/, '👷'], [/Roboter/, '🤖'], [/Essen/, '🍝'],
+  [/kannst du gut/, '⭐'], [/geräusch/i, '👂'], [/gute Laune|Lustigste/, '😄'], [/Spiel/, '🎮'], [/freien Tag/, '🏖️'], [/Werkzeug/, '🧰'], [/bauen|gebaut|repariert/, '🔧'], [/App|programmieren/, '📱'],
+  [/Computer/, '💻'], [/Lied/, '🎵'], [/Traumhaus/, '🏡'], [/freust/, '🎉'], [/lernen/, '📚'], [/Fahrzeug/, '🏎️'], [/Feiertag/, '🎈'], [/Wetter/, '🌦️'], [/Rekord/, '🏆'],
+  [/unsichtbar/, '👻'], [/Sportart/, '⚽'], [/Jahreszeit/, '🍂'], [/Maschine/, '⚙️'], [/Wochenende/, '🌞']];
+const emoQ = q => EMO_Q.find(([re]) => re.test(q))?.[1] || '💬';
 const EO_HOW = '1 Finger = A, 2 Finger = B.', OPEN_HOW = 'Reihum ein Wort oder ein Satz.', OPEN_NOTE = '„Weiter“ sagen ist erlaubt.';
 // „Technik: …“ → Fach technik, Text ohne Vorsatz
 const fachOf = q => { const m = /^(Technik|Informatik):\s*/.exec(q); return m ? [m[1].toLowerCase(), q.slice(m[0].length)] : ['', q]; };
@@ -147,8 +170,8 @@ const slug = t => t.toLocaleLowerCase('de').replace(/ä/g, 'ae').replace(/ö/g, 
 
 export const ALL = [
   ...SKALEN, ...MATERIAL,
-  ...EO.map(([q0, a, b, ia, ib]) => { const [fach, q] = fachOf(q0); return { id: 'e-' + slug(a + ' ' + b), kind: 'eo', q, a, b, imgA: ib ? ia : '', imgB: ib || '', img: ia && !ib ? ia : '', fach, how: EO_HOW, note: FREE }; }),
-  ...OFFEN.map(([q0, img]) => { const [fach, q] = fachOf(q0); return { id: 'f-' + slug(q), kind: 'frage', q, img: img || '', fach, how: OPEN_HOW, note: OPEN_NOTE }; }),
+  ...EO.map(([q0, a, b, ia, ib]) => { const [fach, q] = fachOf(q0); return { id: 'e-' + slug(a + ' ' + b), kind: 'eo', q, a, b, imgA: ib ? ia : '', imgB: ib || '', img: ia && !ib ? ia : '', emoA: ib ? '' : EMO[a] || '🅰️', emoB: ib ? '' : EMO[b] || '🅱️', fach, how: EO_HOW, note: FREE }; }),
+  ...OFFEN.map(([q0, img]) => { const [fach, q] = fachOf(q0); return { id: 'f-' + slug(q), kind: 'frage', q, img: img || '', emo: img ? '' : emoQ(q), fach, how: OPEN_HOW, note: OPEN_NOTE }; }),
 ];
 export const imgUrl = name => `checkin/${name}.webp`;
 export const IMAGES = [...new Set(ALL.flatMap(c => [c.img, c.imgA, c.imgB]).filter(Boolean))].map(imgUrl);
@@ -159,9 +182,9 @@ export function ownList(text) {
   for (const raw of String(text ?? '').split(/\n/).map(l => l.trim()).filter(Boolean).slice(0, 60)) {
     const l = raw.slice(0, 160), parts = l.split('|').map(x => x.trim()).filter(Boolean);
     const id = 'o-' + slug(l);
-    if (parts.length >= 3) out.push({ id, kind: 'eigen', eo: true, q: parts[0], a: parts[1], b: parts[2], how: EO_HOW, note: FREE });
-    else if (parts.length === 2) out.push({ id, kind: 'eigen', eo: true, q: 'Was lieber?', a: parts[0], b: parts[1], how: EO_HOW, note: FREE });
-    else out.push({ id, kind: 'eigen', q: l, how: OPEN_HOW, note: OPEN_NOTE });
+    if (parts.length >= 3) out.push({ id, kind: 'eigen', eo: true, q: parts[0], a: parts[1], b: parts[2], emoA: EMO[parts[1]] || '🅰️', emoB: EMO[parts[2]] || '🅱️', how: EO_HOW, note: FREE });
+    else if (parts.length === 2) out.push({ id, kind: 'eigen', eo: true, q: 'Was lieber?', a: parts[0], b: parts[1], emoA: EMO[parts[0]] || '🅰️', emoB: EMO[parts[1]] || '🅱️', how: EO_HOW, note: FREE });
+    else out.push({ id, kind: 'eigen', q: l, emo: emoQ(l), how: OPEN_HOW, note: OPEN_NOTE });
   }
   return out;
 }

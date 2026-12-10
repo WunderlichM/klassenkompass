@@ -4,6 +4,31 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.50.0
+
+- **Nur mit Konto:** Beim Start erscheint die Anmeldung, bis ein Konto angemeldet ist. Ein angemeldetes Gerät startet auch offline.
+- **Dienste:** Es gibt jetzt vier Dienste: Saugdienst, Werkzeugdienst, Maschinendienst und Lagerraumdienst. Neu ist die feste Einteilung je Lerngruppe, z. B. „Saugdienst: Filip, Tom“. Fehlende Kinder sind durchgestrichen. Ältere Fassungen können nicht mehr speichern (Datenstand 30).
+- **Check-in:**
+  - Jeder Check-in hat ein Bild. Wo es keine Zeichnung gibt, steht ein großes Symbol.
+  - Am Zahnrad wählst du nach Kategorie oder per Zufall.
+  - In Stunden zeigt die Phase das Check-in-Objekt mit „Zufall“.
+- **Bilder auf jeder Folie:**
+  - Ankommen zeigt Tür und Hand.
+  - Vor der praktischen Arbeit zeigt Mäppchen, Ordner und Box.
+  - Der Abschluss zeigt den Halbkreis vor der Leinwand und Sprechblasen. Er ist größer und dunkler gesetzt und hat eine Antwortform.
+- **Werkstück heute** sieht aus wie eine Seite im Hilfeheft:
+  - Links das Bild des Werkstücks aus dem Hilfeheft (Katamaran, Spardose, Flaschenöffner, Namensschild, Padel-Schläger).
+  - Rechts „Heute“ mit dem Schritt, die Hinweise als Karten und „Achtung“ in Rot.
+  - Unten die Arbeitsfolge als Leiste.
+- **Heute im Angebot** zeigt nur das Wesentliche: Einstieg, Wiederholung, Arbeitsphase, Aufräumen, Abschluss.
+- **Kartenquiz bleibt auf dem Bildschirm:**
+  - Das Quiz-Objekt sieht aus wie die große Quiz-Ansicht, ohne Fragenliste und Lösungen.
+  - Eine Quiz-Phase startet den Fragensatz darin, ohne Bereichswechsel und ohne Vollbild.
+  - Pfeiltasten blättern durch die Fragen, Enter oder L löst auf.
+- **Eigene Bereiche unter „Mehr“:** Delay-Cam und Ruhe-Welt. Beide gibt es weiterhin auch als Objekt.
+- **Folien herunterladen:** Neben jeder Stunde und im Editor kannst du die Folien als PDF (über den Druckdialog) oder als JPG-Bilder speichern.
+- **Unterlagen:** Neben jeder Stunde öffnet ein Ordner-Knopf die Unterlagen. Mit gespeichertem Link öffnet er den Ordner direkt, sonst sucht er in Google Drive nach dem Ordner mit dem Datum.
+
 ## Neu in 2.49.1
 
 - **Mehr Stunden:** bis zu 2000 gespeicherte Stunden statt 300; wird es mehr, bleiben die neuesten (vorher fielen die neuesten weg).

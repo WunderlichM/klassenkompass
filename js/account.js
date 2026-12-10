@@ -115,6 +115,8 @@ const friendly = e => {
 export function status() { return { state, email: session?.user?.email || '', lastSync: meta.lastSyncAt || null, error: lastError, dirty }; }
 function set(s, err = '') { state = s; lastError = err; onChange(status()); }
 export const loggedIn = () => !!(session && encKey);
+// seit 2.50.0: Die App läuft nur mit Konto. Ein Gerät mit gespeicherter Anmeldung startet auch offline.
+export const hasSession = () => !!session;
 
 export async function init({ conflict, changed }) {
   onConflict = conflict; onChange = changed || onChange;

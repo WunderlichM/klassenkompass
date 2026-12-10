@@ -18,6 +18,8 @@ import * as links from './links.js';
 import { MUSTER, GROUPS } from './muster.js';
 import * as images from './images.js';
 import { previewHtml } from './screen.js';
+import { startSet as quizStartSet } from './quiz.js';
+import * as exporter from './export.js';
 
 // Phasenarten: Name, Folienart (Farbe wie in der POTM: info blau, allg grün, auftrag terrakotta), Felder, Standardminuten, Timer
 export const KINDS = {
@@ -31,7 +33,7 @@ export const KINDS = {
   vortrag: { label: 'Vortrag', fam: 'auftrag', fields: { must: 'Auftrag' }, min: 5, timer: 'circle' },
   aufraeumen: { label: 'Aufräumen + Dienste', fam: 'allg', fields: { must: 'Aufräumen', extra: 'Dienste' }, block: 'aufraeumen', min: 15, timer: 'circle' },
   quiz: { label: 'Kartenquiz / Jeopardy', fam: 'allg', fields: {}, min: 8, timer: 'none', slide: true },
-  abschluss: { label: 'Abschluss', fam: 'allg', fields: { must: 'Zwei Fragen zur Reflexion (eine Zeile je Karte)' }, min: 5, timer: 'none', imgs: 2, slide: true },
+  abschluss: { label: 'Abschluss', fam: 'allg', fields: { must: 'Zwei Fragen zur Reflexion (eine Zeile je Karte)', extra: 'Antwortform, z. B. „Erst still denken – dann Finger zeigen.“' }, min: 5, timer: 'none', imgs: 2, slide: true },
   pause: { label: 'Pause', fam: 'info', fields: {}, min: 15, timer: 'circle' },
   // Bildfolien der POTM (seit 2.43.0) – ganze Bühne wie die Folie, ohne Timer und Ablauf
   wiederholung: { label: 'Wiederholung A–D', fam: 'allg', fields: { must: 'Frage', extra: 'Antworten A–D (eine Zeile je Karte)' }, min: 5, timer: 'none', imgs: 4, slide: true },
@@ -47,10 +49,11 @@ export const BLOCKS = {
   ankommen: { label: 'Ankommen', def: 'Vor der Tür warten.\nNur das Mäppchen mitnehmen.\nDen Raum nur mit der Lehrkraft betreten.\nLeise hinein, alle Stühle herunter.\nDer Lagerraumdienst verteilt die Kisten.' },
   vorarbeit: { label: 'Vor der praktischen Arbeit', def: 'Bleistift, Radiergummi und Lineal bereitlegen\nBlätter in den Ordner einsortieren\nBox unter den Werkzeugtisch stellen\nSchreibsachen in den Rucksack bringen' },
   aufraeumen: { label: 'Aufräumen', def: 'Werkzeuge zurückbringen\nWerkstück und Ordner in die Box\nSchreibsachen in den Rucksack\nTisch mit dem Handfeger abkehren\nStuhl hochstellen' },
-  dienste: { label: 'Dienste (nur die Namen)', def: 'Saugdienst\nMaschinendienst\nWerkzeugdienst\nLagerraumdienst\nMediendienst' },
+  dienste: { label: 'Dienste (nur die Namen)', def: 'Saugdienst\nWerkzeugdienst\nMaschinendienst\nLagerraumdienst' },   // seit 2.50.0 vier Dienste (Einteilung 6ab, 7ab, 8b)
 };
 const data = () => store.get().lessons || { list: [], blocks: {} };
-const block = k => (data().blocks?.[k] || '').trim() || BLOCKS[k].def;
+const OLD_DUTIES = 'Saugdienst\nMaschinendienst\nWerkzeugdienst\nLagerraumdienst\nMediendienst';   // frühere Vorgabe (fünf Dienste)
+const block = k => { const v = (data().blocks?.[k] || '').trim(); return !v || (k === 'dienste' && v.replace(/\r/g, '') === OLD_DUTIES) ? BLOCKS[k].def : v; };
 export const byId = id => data().list.find(l => l.id === id) || null;
 const groupName = l => groups.list().find(g => g.id === l.gid)?.name || '';
 const titleOf = p => p.title || KINDS[p.kind]?.label || 'Phase';
@@ -73,11 +76,31 @@ function startFromTimetable(iso, gid) {
 // Links die Hauptkarte (Auftragskarte bzw. Check-in), rechts Timer und Stundenablauf mit fester Anfangszeit.
 // „Heute im Angebot“ als Folie (seit 2.49.0): Phasen mit Symbol der POTM, Uhrzeit (mit Anfangszeit) und Minuten
 const AG_IC = k => ({ wiederholung: 'wiederholung', frage: 'wiederholung', quiz: 'wiederholung', checkin: 'abschluss', abschluss: 'abschluss', aufraeumen: 'aufraeumen', pause: 'aufraeumen', werkstueck: 'arbeitsphasewerkstatt', vorarbeit: 'arbeitsphasewerkstatt', arbeit: 'arbeitsphasewerkstatt', kurztest: 'arbeitsphasewerkstatt' }[k] || 'einstieg');
+// seit 2.50.0 nur das Wesentliche wie in der POTM (Folie „Heute im Angebot“): Einstieg, Wiederholung, Arbeitsphase,
+// Aufräumen, Abschluss (und Pause) – aufeinanderfolgende Phasen eines Abschnitts zusammengefasst, mit Anfangszeit und Minuten
+const SECTIONS = { einstieg: ['Einstieg', 'einstieg'], wiederholung: ['Wiederholung', 'wiederholung'], arbeit: ['Arbeitsphase', 'arbeitsphasewerkstatt'], aufraeumen: ['Aufräumen', 'aufraeumen'], abschluss: ['Abschluss', 'abschluss'], pause: ['Pause', 'aufraeumen'] };
+function sectionOf(p, afterWork, afterTidy) {
+  const k = p.kind;
+  if (k === 'pause') return 'pause';
+  if (k === 'aufraeumen') return 'aufraeumen';
+  if (k === 'abschluss' || afterTidy || (k === 'frage' && /^abschluss/i.test(titleOf(p)))) return 'abschluss';
+  if (['werkstueck', 'vorarbeit', 'arbeit', 'kurztest', 'vortrag'].includes(k) || (afterWork && ['text', 'bild'].includes(k))) return 'arbeit';
+  if (['wiederholung', 'frage', 'quiz'].includes(k)) return 'wiederholung';
+  return 'einstieg';
+}
 function agendaRows(l) {
-  let t = hm(l.start);
-  return l.phases.map(p => { const at = t === null ? '' : fmtHM(t); if (t !== null) t += p.min || 0; return { p, at }; })
-    .filter(({ p }) => p.kind !== 'ankommen' && p.kind !== 'angebot' && p.min > 0)
-    .map(({ p, at }) => ({ t: titleOf(p).slice(0, 70), at, min: p.min, img: 'potm:agenda_' + (p.kind === 'frage' && /^abschluss/i.test(titleOf(p)) ? 'abschluss' : AG_IC(p.kind)) }));
+  let t = hm(l.start), work = false, tidy = false;
+  const rows = [];
+  for (const p of l.phases) {
+    const at = t === null ? '' : fmtHM(t); if (t !== null) t += p.min || 0;
+    if (p.kind === 'ankommen' || p.kind === 'angebot' || !(p.min > 0)) continue;
+    const sec = sectionOf(p, work, tidy);
+    if (sec === 'arbeit') work = true; if (sec === 'aufraeumen') tidy = true;
+    const last = rows[rows.length - 1];
+    if (last && last.sec === sec) { last.min += p.min; continue; }
+    rows.push({ sec, t: SECTIONS[sec][0], at, min: p.min, img: 'potm:agenda_' + SECTIONS[sec][1] });
+  }
+  return rows.map(({ sec, ...r }) => r);
 }
 function agendaWidget(l, y, h, wide = false) {
   const items = l.phases.filter(p => p.min > 0).map(p => ({ min: p.min, text: titleOf(p).slice(0, 70) }));
@@ -90,9 +113,15 @@ export function buildPhase(l, idx, now = clockNow()) {
   const hasTimer = timer !== 'none' && p.kind !== 'quiz';
   const lines = (v, k) => (String(v || '').trim() || (k ? block(k) : ''));
   const task = (fields, heads) => ({ id: uid(), label: titleOf(p), type: 'task', ...fields, ...(heads ? { heads } : {}), x: 20, y: 20, width: 860, height: 680 });
-  if (K.slide || (p.kind === 'checkin' && (String(p.must || '').trim() || (p.imgs || []).some(Boolean)))) { ws.push(slideWidget(l, p)); return ws; }
+  if (p.kind === 'quiz' && p.set) { ws.push({ id: uid(), label: 'Quiz', type: 'quizw', x: 20, y: 20, width: 1240, height: 680 }); return ws; }
+  if (K.slide) { ws.push(slideWidget(l, p)); return ws; }
   switch (p.kind) {
-    case 'checkin': { const c = createWidget('checkin'); ws.push({ id: uid(), label: 'Check-in', ...c, x: 20, y: 20, width: 860, height: 680 }); break; }
+    // seit 2.50.0 immer das Objekt Check-in (mit Bild, Zufall und Auswahl nach Kategorie); Text und Bilder der Phase stehen darin, bis „Zufall“ wechselt
+    case 'checkin': {
+      const fixed = String(p.must || '').trim() || (p.imgs || []).some(Boolean) ? { rows: textLines(p.must).slice(0, 8), imgs: (p.imgs || []).filter(Boolean).slice(0, 2), hint: textLines(p.extra).join(' ').slice(0, 200) } : null;
+      const c = createWidget('checkin'); if (fixed) { c.fixed = fixed; c.cur = ''; c.used = []; }
+      ws.push({ id: uid(), label: 'Check-in', ...c, x: 20, y: 20, width: 860, height: 680 }); break;
+    }
     case 'arbeit': ws.push(task({ must: p.must, extra: p.extra, material: p.material, help: p.help })); break;
     case 'aufraeumen': ws.push(task({ must: lines(p.must, 'aufraeumen'), extra: lines(p.extra, 'dienste'), material: '', help: '' }, { must: 'Aufräumen', extra: 'Dienste', material: '', help: '' })); break;
     case 'ankommen': case 'vorarbeit': ws.push(task({ must: lines(p.must, K.block), extra: '', material: '', help: '' }, { must: titleOf(p), extra: '', material: '', help: '' })); break;
@@ -116,31 +145,44 @@ export function buildPhase(l, idx, now = clockNow()) {
 }
 // Bildfolie (Objekt „Folie“, slides.js) über die ganze Bühne
 const textLines = v => String(v || '').split('\n').map(x => x.trim()).filter(Boolean);
+// Bilder, wenn die Phase keine eigenen hat (seit 2.50.0, Regel: jede Folie mit Bild) – aus der PowerPoint-Vorlage bzw. dem Hilfeheft
+const WERK = [[/katamaran/i, 'katamaran', 'Katamaran'], [/spardose/i, 'spardose', 'Spardose'], [/flaschen/i, 'flaschenoeffner', 'Flaschenöffner'], [/namensschild/i, 'namensschild', 'Namensschild'], [/padel/i, 'padel', 'Padel-Schläger']];
+export const werkOf = (...t) => { const s = t.filter(Boolean).join(' '); const m = WERK.find(([re]) => re.test(s)); return m ? { img: 'potm:werk_' + m[1], name: m[2] } : null; };
+const DEF_IMGS = { ankommen: ['potm:tuer', 'potm:hand'], vorarbeit: ['potm:maeppchen', 'potm:ordner', 'potm:box'], abschluss: ['potm:abschluss_halbkreis', 'potm:agenda_abschluss'], text: ['potm:agenda_einstieg'], quiz: ['potm:quizkarte'] };
+export function phaseImgs(l, p) {
+  const K = KINDS[p.kind] || {}, own = (p.imgs || []).slice(0, K.imgs || 0);
+  if (own.some(Boolean)) return own;
+  if (p.kind === 'werkstueck') { const w = werkOf(p.title, l.title, groupName(l)); return w ? [w.img] : []; }
+  if (p.kind === 'text' && /ziel/i.test(p.title || '')) return ['potm:ziel_berg'];
+  return DEF_IMGS[p.kind] || [];
+}
 function slideWidget(l, p) {
-  const K = KINDS[p.kind], imgs = (p.imgs || []).slice(0, K.imgs || 0), base = { id: uid(), label: titleOf(p), type: 'slide', fam: K.fam, head: titleOf(p), x: 20, y: 20, width: 1240, height: 680 };
+  const K = KINDS[p.kind], imgs = phaseImgs(l, p), base = { id: uid(), label: titleOf(p), type: 'slide', fam: K.fam, head: titleOf(p), x: 20, y: 20, width: 1240, height: 680 };
   if (p.kind === 'wiederholung') {
     const t = textLines(p.extra), n = Math.min(4, Math.max(2, t.length, imgs.reduce((a, v, i) => (v ? i + 1 : a), 0)));
     return { ...base, layout: 'abcd', q: textLines(p.must).join(' '), items: Array.from({ length: n }, (_, i) => ({ t: t[i] || '', img: imgs[i] || '' })), sol: p.sol ?? -1, shown: false };
   }
-  if (p.kind === 'werkstueck') { const t = textLines(p.must); return { ...base, layout: 'progress', cur: p.cur ?? -1, notes: textLines(p.extra).slice(0, 10), items: (t.length ? t : ['']).map((x, i) => ({ t: x, img: i ? '' : imgs[0] || '' })) }; }
+  if (p.kind === 'werkstueck') { const t = textLines(p.must), wk = werkOf(p.title, l.title, groupName(l)); return { ...base, head: titleOf(p) === 'Werkstück heute' && wk ? `Werkstück heute: ${wk.name}` : titleOf(p), layout: 'progress', cur: p.cur ?? -1, notes: textLines(p.extra).slice(0, 10), items: (t.length ? t : ['']).map((x, i) => ({ t: x, img: i ? '' : imgs[0] || '' })) }; }
   if (p.kind === 'ankommen' || p.kind === 'vorarbeit') return { ...base, layout: 'steps', imgs: imgs.filter(Boolean), items: textLines(p.must || block(K.block)).slice(0, 10).map(t => ({ t: t.replace(/^\d+[.)]\s*/, ''), img: '' })) };
   if (p.kind === 'checkin') return { ...base, layout: 'ci', hint: textLines(p.extra).join(' '), imgs: imgs.filter(Boolean), items: textLines(p.must).slice(0, 8).map(t => ({ t })) };
   if (p.kind === 'angebot') return { ...base, layout: 'agenda', sub: l.title || '', items: agendaRows(l) };
   if (p.kind === 'quiz') return { ...base, layout: 'qa', hint: 'Karte hochhalten, bis dein Tier bestätigt ist.', imgs: ['potm:quizkarte'], shown: false, items: [{ t: p.set ? `Kartenquiz: ${p.set}` : 'Kartenquiz' }, { t: 'Du antwortest mit deiner Karte – die Buchstabenseite oben zeigt deine Antwort.' }] };
   if (p.kind === 'text') return { ...base, layout: 'qa', hint: '', imgs: imgs.filter(Boolean), shown: false, items: textLines(p.must).slice(0, 14).map(t => ({ t })) };
   if (p.kind === 'frage') return { ...base, layout: 'qa', hint: textLines(p.extra).join(' '), imgs: imgs.filter(Boolean), shown: false, items: textLines(p.must).slice(0, 14).map(t => (/^(→|->)/.test(t) ? { t: t.replace(/^(→|->)\s*/, ''), sol: true } : { t })) };
-  if (p.kind === 'abschluss') { const t = textLines(p.must); return { ...base, layout: 'two', items: [0, 1].map(i => ({ t: t[i] || '', img: imgs[i] || '' })) }; }
+  if (p.kind === 'abschluss') { const t = textLines(p.must); return { ...base, layout: 'two', hint: textLines(p.extra).join(' ') || 'Erst still denken – dann antworten alle gleichzeitig.', items: [0, 1].map(i => ({ t: t[i] || (i ? 'Frage zum zweiten Lernziel' : 'Frage zum ersten Lernziel'), img: imgs[i] || '' })) }; }
   return { ...base, layout: 'media', grid: !!p.grid, items: [...imgs.filter(Boolean).map(img => ({ t: '', img })), ...textLines(p.must).slice(0, 12).map(t => ({ t, img: '' }))] };
 }
 // Phase auf den Bildschirm (ersetzt den jetzigen Bildschirm; „Rückgängig“ nur beim ersten Zeigen)
 export function show(l, idx, { from, big = false } = {}) {
   const p = l.phases[idx]; if (!p) return;
-  if (p.kind === 'quiz' && p.set) {   // Quiz läuft im Bereich Quiz; zurück über die Leiste oder die Stunde
+  const board = p.kind === 'quiz' && p.set && (store.get().quiz.boards || []).some(b => b.title === p.set);
+  if (board) {   // Jeopardy läuft im eigenen Bereich; zurück über die Leiste oder die Stunde
     store.update(s => { s.screen.lesson = { id: l.id, idx }; });
-    const board = (store.get().quiz.boards || []).some(b => b.title === p.set);
-    location.hash = (board ? '#/jeopardy?brett=' : '#/quiz?satz=') + encodeURIComponent(p.set);
+    location.hash = '#/jeopardy?brett=' + encodeURIComponent(p.set);
     return;
   }
+  // seit 2.50.0 bleibt das Kartenquiz auf dem Bildschirm: Quiz-Objekt über die ganze Bühne, der Fragensatz startet darin
+  if (p.kind === 'quiz' && p.set && !quizStartSet(p.set)) toast(`Kein Fragensatz „${p.set}“ gefunden. Den Titel im Quiz prüfen.`, { kind: 'warn' });
   const before = from === 'start' ? { background: store.get().screen.background, widgets: store.get().screen.widgets } : null;
   store.update(s => { s.screen.background = 'paper'; s.screen.widgets = buildPhase(l, idx); s.screen.lesson = { id: l.id, idx }; });
   if (!location.hash.startsWith('#/bildschirm')) location.hash = '#/bildschirm' + (big ? '?ansicht=gross' : '');   // Große Ansicht über den Direktlink (navigate setzt sie sonst zurück)
@@ -240,7 +282,26 @@ function lessonRow(l) {
   const g = groupName(l), sum = l.phases.reduce((a, p) => a + (p.min || 0), 0);
   return `<li class="ls-row" data-id="${esc(l.id)}"><div class="ls-meta"><b>${esc(dateLabel(l.date))}${l.start ? ' · ' + esc(l.start) : ''}</b><span>${esc(g || 'ohne Lerngruppe')}</span></div>
     <div class="ls-main"><b>${esc(l.title || 'Stunde')}</b><span class="muted">${l.phases.length} Phasen · ${sum} Min. · ${esc(l.phases.map(titleOf).slice(0, 6).join(' · '))}${l.phases.length > 6 ? ' …' : ''}</span></div>
-    <div class="ls-act"><button type="button" class="btn primary sm" data-a="present" title="Wie in PowerPoint: Klick, Leertaste oder → weiter, ← zurück">${icon('play', 14)} Stunde starten</button><button type="button" class="btn ghost sm" data-a="edit">${icon('edit', 14)} Bearbeiten</button><button type="button" class="icon-btn sm" data-a="copy" title="Kopieren">${icon('layers', 15)}</button><button type="button" class="icon-btn sm" data-a="del" title="Löschen">${icon('trash', 15)}</button></div></li>`;
+    <div class="ls-act"><button type="button" class="btn primary sm" data-a="present" title="Wie in PowerPoint: Klick, Leertaste oder → weiter, ← zurück">${icon('play', 14)} Stunde starten</button><button type="button" class="btn ghost sm" data-a="edit">${icon('edit', 14)} Bearbeiten</button><button type="button" class="icon-btn sm" data-a="folder" title="${l.folder ? 'Ordner mit den Unterlagen öffnen (Google Drive)' : 'Unterlagen in Google Drive suchen (Ordner mit dem Datum)'}">${icon('folder', 15)}</button><button type="button" class="icon-btn sm" data-a="dl" title="Folien herunterladen (PDF oder JPG)">${icon('download', 15)}</button><button type="button" class="icon-btn sm" data-a="copy" title="Kopieren">${icon('layers', 15)}</button><button type="button" class="icon-btn sm" data-a="del" title="Löschen">${icon('trash', 15)}</button></div></li>`;
+}
+// Unterlagen der Stunde (seit 2.50.0): gespeicherter Link zum Ordner, sonst die Suche in Google Drive nach dem Datum
+// im Ordnernamen (Ablage in KWS: „2026.12.10 - Thema“) – findet den Stundenordner ohne Einrichten
+export function folderUrl(l) {
+  if (l.folder) return l.folder;
+  const d = l.date ? l.date.replace(/-/g, '.') : '', q = d ? `type:folder ${d}` : `type:folder ${l.title || ''}`;
+  return 'https://drive.google.com/drive/search?q=' + encodeURIComponent(q.trim());
+}
+function openFolder(l) { window.open(folderUrl(l), '_blank', 'noopener'); }
+function downloadDialog(l) {
+  if (!l.phases.length) return toast('Die Stunde hat noch keine Phasen.');
+  dialog({ title: 'Folien herunterladen', submit: null, cancel: 'Schließen', body: `<p class="muted small-text">Für die Unterrichtsskizze: alle ${l.phases.length} Folien dieser Stunde, so wie sie auf dem Bildschirm erscheinen.</p>
+    <div class="menu-grid"><button type="button" class="menu-item" data-x="pdf">${icon('download')}<span><b>Als PDF</b><small>Eine Datei, eine Folie je Seite. Im Druckfenster „Als PDF speichern“ wählen.</small></span></button>
+    <button type="button" class="menu-item" data-x="jpg">${icon('image')}<span><b>Als JPG-Bilder</b><small>Je Folie ein Bild (1920 × 1080). Der Browser fragt eventuell, ob mehrere Dateien geladen werden dürfen.</small></span></button></div>`,
+    onOpen: (el, close) => el.querySelectorAll('[data-x]').forEach(b => b.onclick = async () => {
+      close(); const opts = { build: buildPhase, titleOf };
+      try { if (b.dataset.x === 'pdf') await exporter.pdf(l, opts); else { toast('Folien werden gespeichert …'); const n = await exporter.jpg(l, opts); toast(`${n} ${n === 1 ? 'Folie' : 'Folien'} als JPG gespeichert.`); } }
+      catch (e) { toast('Herunterladen nicht möglich: ' + (e.message || e), { kind: 'warn' }); }
+    }) });
 }
 function draw() {
   if (!root) return;
@@ -333,19 +394,20 @@ function drawEditor() {
       ${p.kind === 'wiederholung' ? `<label class="field ph-inline">Richtige Antwort<select class="select sm" data-f="sol"><option value="-1">– keine (ohne Aufdecken) –</option>${[0, 1, 2, 3].map(i => `<option value="${i}" ${p.sol === i ? 'selected' : ''}>${'ABCD'[i]}</option>`).join('')}</select><small class="muted">Der erste Klick deckt sie auf, der nächste blättert weiter.</small></label>` : ''}
       ${p.kind === 'werkstueck' ? `<label class="field ph-inline">Heute bei Schritt<select class="select sm" data-f="cur"><option value="-1">– noch keiner –</option>${String(p.must || '').split('\n').filter(x => x.trim()).map((x, i) => `<option value="${i}" ${p.cur === i ? 'selected' : ''}>${i + 1}. ${esc(x.trim().slice(0, 40))}</option>`).join('')}</select><small class="muted">Davor: erledigt, dieser: heute, danach: offen.</small></label>` : ''}
       ${p.kind === 'bild' ? `<label class="check"><input type="checkbox" data-f="grid" ${p.grid ? 'checked' : ''}> Kariert wie ein Tafelbild</label>` : ''}
-      ${p.kind === 'checkin' ? '<p class="muted small-text">Zieht beim Zeigen einen Check-in (Stimmungsbild und Frage im Wechsel).</p>' : ''}
+      ${p.kind === 'checkin' ? '<p class="muted small-text">Ohne Text zieht das Objekt beim Zeigen einen Check-in mit Bild (Stimmungsbild und Frage im Wechsel). Auf dem Bildschirm wechselt „Zufall“ ihn; am Zahnrad wählst du nach Kategorie.</p>' : ''}
       ${p.kind === 'angebot' ? '<p class="muted small-text">Zeigt den Stundenablauf groß – aus den Phasen und Minuten dieser Stunde.</p>' : ''}
     </li>`;
   };
   const sets = [...(store.get().quiz.sets || []).map(t => t.title), ...(store.get().quiz.boards || []).map(b => b.title)];
   root.innerHTML = `<section class="page lessons-page ls-edit">
     <div class="page-head"><div><p class="eyebrow">Stunden · ${data().list.some(x => x.id === l.id) ? 'bearbeiten' : 'neu'}</p><h1>${esc(l.title || 'Neue Stunde')}<span class="dot">.</span></h1></div>
-      <div class="head-btns"><button type="button" class="btn ghost" data-a="cancel">Abbrechen</button><button type="button" class="btn ghost" data-a="save-show">${icon('play', 16)} Speichern und zeigen</button><button type="button" class="btn primary" data-a="save">${icon('check', 16)} Speichern</button></div></div>
+      <div class="head-btns"><button type="button" class="btn ghost" data-a="cancel">Abbrechen</button><button type="button" class="btn ghost" data-a="ed-dl" title="Folien herunterladen (PDF oder JPG)">${icon('download', 16)} Folien</button><button type="button" class="btn ghost" data-a="save-show">${icon('play', 16)} Speichern und zeigen</button><button type="button" class="btn primary" data-a="save">${icon('check', 16)} Speichern</button></div></div>
     <div class="card ls-form">
       <div class="ls-grid">
         <label class="field">Datum<input class="input" type="date" data-l="date" value="${esc(l.date)}"></label>
         <label class="field">Lerngruppe<select class="select" data-l="gid"><option value="">– keine –</option>${list.map(g => `<option value="${esc(g.id)}" ${g.id === l.gid ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label>
         <label class="field">Thema<input class="input" data-l="title" maxlength="80" value="${esc(l.title)}" placeholder="z. B. Bug raspeln und feilen"></label>
+        <label class="field ls-folder">Unterlagen in Google Drive <small class="muted">(Link zum Stundenordner; leer = Suche nach dem Datum)</small><span class="ls-start"><input class="input" type="url" data-l="folder" value="${esc(l.folder || '')}" placeholder="https://drive.google.com/drive/folders/…"><button type="button" class="link small-text" data-a="ed-folder">öffnen</button></span></label>
         <label class="field">Beginn<span class="ls-start"><input class="input" type="time" data-l="start" value="${esc(l.start)}">${slot ? `<button type="button" class="link small-text" data-a="from-tt">aus Stundenplan</button>` : ''}</span></label>
       </div>
       ${(() => { const pv = prevOf(l); return pv ? `<p class="ls-prev"><button type="button" class="btn ghost sm" data-a="like-prev">${icon('repeat', 14)} Wie letzte Stunde</button> <span class="muted small-text">übernimmt Thema und Phasen von ${esc(dateLabel(pv.date))} („${esc(pv.title || 'Stunde')}“); „Werkstück heute“ rückt einen Schritt weiter</span></p>` : ''; })()}
@@ -412,6 +474,8 @@ async function onClick(e) {
     if (b.dataset.a === 'cancel') { editing = null; return draw(); }
     if (b.dataset.a === 'save') { save(); toast('Stunde gespeichert.'); return draw(); }
     if (b.dataset.a === 'save-show') { const l = save(); if (l) present(l); return; }
+    if (b.dataset.a === 'ed-dl') return downloadDialog(editing);
+    if (b.dataset.a === 'ed-folder') return openFolder(editing);
     return;
   }
   const row = b.closest('[data-id]'), l = row ? byId(row.dataset.id) : null;
@@ -423,6 +487,8 @@ async function onClick(e) {
     case 'tt': return timetable.editDialog();
     case 'edit': if (l) { editing = structuredClone(l); drawEditor(); scrollTo(0, 0); } return;
     case 'present': if (l) present(l); return;
+    case 'folder': if (l) openFolder(l); return;
+    case 'dl': if (l) downloadDialog(l); return;
     case 'copy': if (l) { editing = { ...structuredClone(l), id: uid(), date: '', phases: l.phases.map(p => ({ ...p, id: uid() })) }; drawEditor(); scrollTo(0, 0); } return;
     case 'del': if (l && await confirmDialog('Stunde löschen', `„${l.title || 'Stunde'}“ (${dateLabel(l.date)}) löschen?`)) store.update(s => { s.lessons.list = s.lessons.list.filter(x => x.id !== l.id); }); return;
     case 'blocks': return blocksDialog();

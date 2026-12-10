@@ -25,7 +25,7 @@ import * as offline from './offline.js';
 import { hooks } from './ui.js';
 import { MUSIC_MODES, musicMode, musicSupported, setMusicMode, testMusic } from './sound.js';
 
-export const VERSION = '2.49.1';
+export const VERSION = '2.50.0';
 // Bereiche (seit 2.0.0 nach Werkzeugen statt nach Fächern)
 // Seit 2.46.0 nur vier Punkte, seit 2.48.0 Heute, Bildschirm, Lerngruppen und Mehr – Stunden (über Heute erreichbar), Quiz und Sport liegen unter „Mehr“
 const ROUTES = { '': { mod: gruppen, title: 'Lerngruppen', theme: '#c4501e', cls: 't-technik' },
@@ -37,11 +37,14 @@ const ROUTES = { '': { mod: gruppen, title: 'Lerngruppen', theme: '#c4501e', cls
   heute: { mod: today, title: 'Heute', theme: '#557a3e', cls: 't-today' },   // seit 2.44.0 Startseite (mit Stundenplan)
   stunden: { mod: lessons, title: 'Stunden', theme: '#557a3e', cls: 't-lessons', nav: 'mehr' },   // seit 2.42.0
   bildschirm: { mod: screen, title: 'Unterrichtsbildschirm', theme: '#3d5a99', cls: 't-screen' },
-  delaycam: { mod: delaycam, title: 'Delay-Cam', theme: '#3d5a99', cls: 't-screen', nav: 'bildschirm' } };   // seit 2.41.0 Objekt im Bildschirm; die Adresse setzt es dorthin
+  // seit 2.50.0 wieder eigene Bereiche unter „Mehr“ (und weiterhin Objekte im Bildschirm)
+  delaycam: { mod: { mount: el => screen.mountArea(el, 'dcam') }, title: 'Delay-Cam', theme: '#3d5a99', cls: 't-screen', nav: 'mehr' },
+  ruhewelt: { mod: { mount: el => screen.mountArea(el, 'calm') }, title: 'Ruhe-Welt', theme: '#3d5a99', cls: 't-screen', nav: 'mehr' } };
 // Frühere Adressen: #/sport öffnet Gruppen → Teams, #/gruppen ist dasselbe wie #/
-const ALIASES = { stunde: 'stunden', gruppen: '', sport: '', technik: '', hallenplan: 'hallenplaene', delay: 'delaycam', 'delay-cam': 'delaycam' };
+const ALIASES = { 'ruhe-welt': 'ruhewelt', ruhe: 'ruhewelt', stunde: 'stunden', gruppen: '', sport: '', technik: '', hallenplan: 'hallenplaene', delay: 'delaycam', 'delay-cam': 'delaycam' };
 
 let unmount = null, installEvent = null;
+let gateWait = account.enabled && account.hasSession(), toured = false;   // Anmeldung gespeichert: erst den Schlüssel laden lassen (seit 2.50.0)
 await lock.gate();   // mit App-Sperre: erst nach dem Passwort weiter
 
 function routeKey() { const k = location.hash.replace(/^#\/?/, '').split('?')[0]; return ROUTES[k] ? k : ALIASES[k] ?? ''; }
@@ -395,13 +398,8 @@ function tour({ force = false } = {}) {
       <p class="muted small-text">Zum Ausprobieren sind zwei Demo-Lerngruppen mit erfundenen Namen angelegt. Du kannst sie jederzeit löschen.</p>` },
     { ic: icon('check', 30), title: 'Deine Daten', html: `<ul class="help-list">
       <li>Bitte <b>nur Vornamen</b> eintragen (optional die Klasse).</li>
-      <li>Ohne Konto bleibt alles <b>nur in diesem Browser auf diesem Gerät</b>. Werden die Browserdaten gelöscht, sind auch deine Klassen weg.</li>
+      <li>Deine Daten werden auf dem Gerät mit deinem Passwort <b>verschlüsselt</b> und im Konto gesichert – auf allen deinen Geräten gleich.</li>
       <li>Über das Zahnrad oben rechts kannst du jederzeit eine Sicherung exportieren und wieder importieren.</li></ul>` },
-    ...(account.enabled ? [{ ic: icon('user', 30), title: 'Konto erstellen – empfohlen', html: `<p>Mit einem kostenlosen Konto sind deine Daten <b>gesichert</b> und auf <b>allen deinen Geräten gleich</b> – PC in der Schule, Laptop zu Hause, Tablet und Handy.</p>
-      <ul class="help-list"><li>Die Daten werden auf deinem Gerät mit deinem Passwort <b>verschlüsselt</b>. Niemand sonst kann die Namen lesen.</li>
-      <li>Darum gilt: <b>Passwort gut merken</b> – vergessen heißt, die Daten im Konto sind verloren.</li></ul>
-      <p><button type="button" class="btn primary" data-t="account">${icon('user', 16)} Jetzt Konto erstellen</button> <button type="button" class="btn ghost" data-t="login">Ich habe schon ein Konto</button></p>
-      <p class="muted small-text">Du kannst das auch später über das Zahnrad → „Konto &amp; Synchronisierung“ machen.</p>` }] : []),
     ...(isInstalled() ? [] : [{ ic: icon('install', 30), title: 'Als App installieren', html: `<p>Installiert startet KlassenKompass vom Home-Bildschirm bzw. Desktop wie eine normale App und funktioniert auch ohne Internet.</p>
       <p><button type="button" class="btn primary" data-t="install">${icon('install', 16)} So geht’s</button></p>
       <p class="muted small-text">Später jederzeit über den Knopf ${icon('install', 14)} oben rechts.</p>` }]),
@@ -438,7 +436,8 @@ const startedWithLink = location.hash.includes('?');   // Direktlink (z. B. aus 
 // Startseite (seit 2.44.0, seit 2.46.0 immer): ohne Adresse „Heute“
 if (!/^#\/?./.test(location.hash)) history.replaceState(null, '', location.pathname + location.search + '#/heute');
 navigate();
-tour();
+// seit 2.50.0 nur mit Konto: Ohne Anmeldung liegt die Anmeldeseite über der App (offline geht es mit gespeicherter Anmeldung weiter)
+if (!account.enabled || devNoGate()) { toured = true; tour(); } else if (gateNeeded()) showGate();
 // Stundenplan (seit 2.41.0): Leiste „Jetzt“ und auf Wunsch automatischer Wechsel zur laufenden Stunde
 timetable.setOfflineInfo(offline.info);
 timetable.start(document.getElementById('nowbar'), {
@@ -462,6 +461,27 @@ if (store.outdated()) toast('Diese Daten stammen von einer neueren App-Fassung. 
   try { localStorage.setItem(k, String(Date.now())); } catch {}
   setTimeout(() => toast('Schülernamen liegen auf diesem Gerät unverschlüsselt. Mit der App-Sperre werden sie mit einem Passwort verschlüsselt.', { action: 'Einrichten', onAction: lockDialog }), 2500);
 })();
+// ---------- Anmeldung beim Start (seit 2.50.0) ----------
+// Tests auf dem eigenen Rechner (localhost) dürfen die Anmeldung überspringen
+function devNoGate() { try { return location.hostname === 'localhost' && localStorage.getItem('klassenkompass.devNoGate') === '1'; } catch { return false; } }
+function gateNeeded() { return account.enabled && !devNoGate() && !account.loggedIn() && !(account.hasSession() && gateWait); }
+function showGate() {
+  if (!account.enabled || document.getElementById('auth-gate')) return;
+  const el = document.createElement('div'); el.id = 'auth-gate'; el.className = 'lock-screen auth-gate';
+  el.innerHTML = `<div class="lock-card"><span class="logo">${logo(34)}</span><h1>KlassenKompass</h1>
+    <p class="muted">Melde dich mit deinem Konto an. Deine Daten sind dann auf allen deinen Geräten gleich und verschlüsselt gesichert.</p>
+    <button type="button" class="btn primary" data-g="login">${icon('user', 16)} Anmelden</button>
+    <button type="button" class="btn ghost" data-g="register">Neues Konto anlegen</button>
+    <p class="muted small-text">Nach der Anmeldung geht es auf diesem Gerät auch ohne Internet weiter.</p></div>`;
+  el.onclick = e => { const g = e.target.closest('[data-g]')?.dataset.g; if (g) accountDialog(g); };
+  document.body.appendChild(el); document.body.classList.add('gated');
+}
+function checkGate() {
+  if (!account.enabled || devNoGate()) { if (!toured) { toured = true; setTimeout(() => tour(), 300); } return; }
+  const g = document.getElementById('auth-gate');
+  if (account.loggedIn()) { if (g) { g.remove(); document.body.classList.remove('gated'); navigate(); } if (!toured) { toured = true; setTimeout(() => tour(), 300); } }
+  else if (!gateWait) showGate();
+}
 function renderStatus() {
   const el = document.getElementById('status'); if (!el) return;
   const err = store.storageError(), ac = account.status(), st = ac.state !== 'off' ? { ...ac, fileName: ac.email } : { state: 'off' };
@@ -556,11 +576,12 @@ function accountDialog(startMode = 'login') {
     } });
 }
 
-account.init({
-  changed: renderStatus,
+const accountReady = account.init({
+  changed: () => { renderStatus(); checkGate(); },
   conflict: remote => remoteChoice(remote, { title: 'Sync-Konflikt', intro: 'Auf einem anderen Gerät und auf diesem Gerät wurde seit dem letzten Abgleich etwas geändert. Welcher Stand soll gelten?' }).then(c => { if (c === 'remote') setTimeout(navigate); return c; }),
 });
 
+accountReady.then(() => { gateWait = false; checkGate(); });
 cloudimages.init();
 
 // Die frühere Sync-Datei wird nicht mehr unterstützt: gespeicherten Dateizugriff entfernen, einmal Hinweis zeigen

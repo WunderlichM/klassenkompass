@@ -34,6 +34,11 @@ function draw() {
       ${tile('#/quiz', 'cards', 'Quiz', `${q ? q + (q === 1 ? ' Fragensatz · ' : ' Fragensätze · ') : ''}Kartenquiz mit Antwortkarten`)}
       ${tile('#/jeopardy', 'grid', 'Jeopardy', 'Spielbretter für Wiederholungsstunden')}
     </div>
+    <h2 class="mo-h2">Bereiche</h2>
+    <div class="mo-grid">
+      ${tile('#/delaycam', 'camera', 'Delay-Cam', 'Kamerabild mit Verzögerung, z. B. für Bewegungen im Sport')}
+      ${tile('#/ruhewelt', 'moon', 'Ruhe-Welt', 'Je leiser die Klasse, desto lebendiger die Unterwasser- oder Weltraumwelt')}
+    </div>
     ${sport ? `<h2 class="mo-h2">Sport</h2><div class="mo-grid">
       ${tile('#/turniere', 'trophy', 'Turniere & Ranglisten', 'Jeder gegen jeden, K.-o., King of the Court')}
       ${tile('#/hallenplaene', 'hall', 'Hallenpläne', 'Hallen zeichnen, Aufbauten planen, drucken')}

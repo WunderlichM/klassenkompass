@@ -587,14 +587,14 @@ function start(quick) {
   scrollTo(0, 0);
 }
 
-async function endRun() {
+async function endRun({ keepView = false } = {}) {
   const s = running(); if (!s) return;
   const st = stats(s);
   if (!(await new Promise(res => { let ok = false; const d = dialog({ title: 'Quiz beenden', submit: 'Beenden', body: `<p>${st.answered ? `Die Ergebnisse (${st.answered} Antworten) werden unter „Ergebnisse“ gespeichert.` : 'Es wurden noch keine Antworten erfasst. Das Quiz wird ohne Ergebnis beendet.'}</p>`, onSubmit: () => { ok = true; res(true); } }); d.el.addEventListener('close', () => { if (!ok) res(false); }); }))) return;
   scanner?.close();
   const showPodium = st.answered && (sdiff(s).podium ? ranking(s).places.length : st.pct !== null);
-  if (showPodium) podiumId = s.id;
-  else if (document.body.classList.contains('presenting')) toggleFullscreen();
+  if (showPodium && !keepView) podiumId = s.id;
+  else if (!keepView && document.body.classList.contains('presenting')) toggleFullscreen();
   store.update(x => {
     const ses = x.quiz.sessions.find(y => y.id === s.id); if (!ses) return;
     if (!st.answered) x.quiz.sessions.splice(x.quiz.sessions.indexOf(ses), 1); else { ses.done = true; ses.reveal = false; }
@@ -603,7 +603,7 @@ async function endRun() {
   account.liveClear().catch(() => {});
   live.lastControl = '';
   toast(st.answered ? 'Quiz beendet – Ergebnis gespeichert.' : 'Quiz beendet.');
-  scrollTo(0, 0);
+  if (!keepView) scrollTo(0, 0);
 }
 
 function setAbsent(studentId, on) {
@@ -1202,6 +1202,9 @@ function diffDialog() {
 // Bereich zu wechseln. Die Antworten kommen wie gewohnt vom Handy („Karten scannen“) oder werden im Bereich Quiz
 // erfasst. Das Objekt zeigt nur den laufenden Durchgang dieses Geräts.
 // ======================================================================
+// Quiz-Objekt auf dem Bildschirm (seit 2.48.0, seit 2.50.0 im Aussehen der großen Quiz-Ansicht): Startbildschirm mit den
+// Tieren, Fragekarte mit Zähler, Antworten mit Form und Farbe, nach dem Auflösen die Verteilung, unten die Tiere.
+// Keine Fragenliste und keine Lösungen vorab – die stehen nur im Bereich Quiz.
 export function widgetHtml() {
   const s = running();
   if (!s) {
@@ -1209,21 +1212,65 @@ export function widgetHtml() {
     return `<div class="qw qw-pick"><p class="qw-kick">${icon('cards', 18)} Kartenquiz</p>
       ${sets.length ? `<select class="select qw-sel" data-qw-set aria-label="Fragensatz">${sets.map(t => `<option value="${esc(t.id)}" ${t.id === cur ? 'selected' : ''}>${esc(t.title)} (${t.questions.length})</option>`).join('')}</select>
       <button type="button" class="btn primary qw-go" data-act="qw-start">${icon('play', 18)} Quiz starten</button>` : '<p class="muted">Noch kein Fragensatz – im Bereich Quiz anlegen.</p>'}
-      <a class="link small-text" href="#/quiz">Zum Bereich Quiz</a></div>`;
+      <a class="link small-text no-present" href="#/quiz">Zum Bereich Quiz</a></div>`;
   }
-  const q = s.questions[s.index], pres = present(s), answered = pres.filter(x => q.answers[x.id] !== undefined).length;
-  const shown = s.reveal ? q.answers : null, counts = shown ? countsOf(shown, q.options.length) : [], votes = counts.reduce((a, b) => a + b, 0);
-  const pct = i => (votes ? Math.round(counts[i] / votes * 100) : 0);
-  return `<div class="qw">
-    <div class="qw-top"><span class="qw-pos">Frage ${s.index + 1}/${s.questions.length}</span><span class="qw-title">${esc(s.title)}</span><span class="qw-cnt ${answered === pres.length && pres.length ? 'full' : ''}">${answered}/${pres.length}</span></div>
-    <p class="qw-q">${esc(q.text || 'Frage ' + (s.index + 1))}</p>
-    <div class="qw-opts n${q.options.length}">${q.options.map((t, i) => `<div class="qw-opt l${i} ${s.reveal && q.correct === i ? 'correct' : ''} ${s.reveal && q.correct !== null && q.correct !== i ? 'wrong' : ''}">
-      <b>${LETTERS[i]}</b><span>${esc(t)}</span>${shown ? `<small>${counts[i]} · ${pct(i)} %</small>` : ''}</div>`).join('')}</div>
-    <div class="qw-ctl"><button type="button" class="btn ghost sm" data-act="qw-prev" ${s.index ? '' : 'disabled'}>${icon('back', 15)} Zurück</button>
-      <button type="button" class="btn ${s.reveal ? 'ghost' : 'primary'} sm" data-act="qw-reveal">${s.reveal ? 'Ausblenden' : 'Auflösen'}</button>
-      <button type="button" class="btn ghost sm" data-act="qw-next" ${s.index < s.questions.length - 1 ? '' : 'disabled'}>Weiter ${icon('forward', 15)}</button>
-      <button type="button" class="btn ghost sm qw-end" data-act="qw-end">${icon('x', 14)} Beenden</button></div>
-  </div>`;
+  const pres = present(s);
+  if (!begun.has(s.id) && (s.index > 0 || s.reveal || s.questions.some(x => Object.keys(x.answers).length))) begun.add(s.id);
+  if (!begun.has(s.id)) {
+    const a = animT('lobby|' + s.id);
+    return `<div class="qw qw-big"><div class="qs qs-lobby" style="--ti:${a.t}">
+      <p class="ql-kicker">Kartenquiz</p><h2 class="ql-title">${esc(s.title)}</h2>
+      <p class="ql-sub">${s.questions.length === 1 ? '1 Frage' : s.questions.length + ' Fragen'} · ${pres.length === 1 ? '1 Tier' : pres.length + ' Tiere'} am Start</p>
+      <div class="ql-animals">${pres.slice().sort((x, y) => x.card - y.card).map((x, k) => `<span class="ql-a" style="--d:${(k * 0.06).toFixed(2)}s" title="${esc(x.name)}">${sym(x.card, '1em')}</span>`).join('')}</div>
+      <p class="ql-ready">Karten bereithalten!</p>
+      <div class="qw-ctl"><button class="btn primary ql-go" data-act="qw-begin">${icon('play', 18)} Los geht's</button><button type="button" class="btn ghost sm qw-end no-present" data-act="qw-end">${icon('x', 14)} Beenden</button></div></div></div>`;
+  }
+  const q = s.questions[s.index], byStudent = q.answers, answered = pres.filter(x => byStudent[x.id] !== undefined).length, full = pres.length > 0 && answered === pres.length;
+  const shown = s.reveal ? byStudent : null, counts = shown ? countsOf(shown, q.options.length) : [], votes = counts.reduce((x, y) => x + y, 0), pct = i => (votes ? Math.round(counts[i] / votes * 100) : 0);
+  const intro = animT('intro|' + q.id); if (intro.first) sound.quizFx('question');
+  let rev = null; if (s.reveal) { rev = animT('reveal|' + q.id); if (rev.first) sound.quizFx(q.correct === null ? 'show' : 'reveal'); } else animAt.delete('reveal|' + q.id);
+  const ring = pres.length ? answered / pres.length * 100 : 0;
+  const right = s.reveal && q.correct !== null && answered ? Math.round(pres.filter(x => byStudent[x.id] !== undefined && byStudent[x.id] === keyFor(s, q, x.id)).length / answered * 100) : null;
+  const last = s.index >= s.questions.length - 1;
+  return `<div class="qw qw-big"><div class="qs ${s.reveal ? 'revealed' : ''}" style="--ti:${intro.t};--tr:${rev ? rev.t : '0ms'}">
+    <div class="qw-top"><span class="qw-pos">Frage ${s.index + 1}/${s.questions.length}</span>${s.questions.length > 1 ? `<span class="run-dots" aria-hidden="true">${s.questions.map((_, k) => `<i class="${k < s.index ? 'past' : k === s.index ? 'now' : ''}"></i>`).join('')}</span>` : ''}<span class="qw-title">${esc(s.title)}</span></div>
+    <div class="qs-head"><div class="qs-q">${q.text || !q.img ? `<p>${esc(q.text) || '<span class="qs-oral">Frage mündlich oder an der Tafel</span>'}</p>` : ''}${q.img ? `<div class="qs-img">${images.imgTag(q.img)}</div>` : ''}</div>
+      <div class="qs-count ${full ? 'full' : ''}" title="${answered} von ${pres.length} haben geantwortet"><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="r-bg" cx="20" cy="20" r="17"/><circle class="r-fg" cx="20" cy="20" r="17" pathLength="100" stroke-dasharray="${ring.toFixed(1)} 100"/></svg><span><b>${answered}</b><small>von ${pres.length}</small></span></div></div>
+    <div class="qs-opts n${q.options.length} ${q.optImgs?.some(Boolean) ? 'with-img' : ''}">${q.options.map((t, i) => `<div class="qs-opt l${i} ${s.reveal && q.correct === i ? 'correct' : ''} ${s.reveal && q.correct !== null && q.correct !== i ? 'wrong' : ''}" style="--d:${(0.35 + i * 0.12).toFixed(2)}s">
+      ${shape(i)}${q.optImgs?.[i] ? `<span class="qs-opt-img">${images.imgTag(q.optImgs[i])}</span>` : ''}<span class="qs-text">${esc(t)}</span>
+      ${shown ? `<span class="qs-stat"><b>${counts[i]}</b><small>${pct(i)} %</small></span><span class="qs-fill" style="--w:${pct(i)}%"></span>` : ''}${s.reveal && q.correct === i ? `<span class="qs-ok">${icon('check', 20)}</span>` : ''}</div>`).join('')}</div>
+    <div class="qs-foot"><div class="qs-info">${right !== null ? `<span class="qs-right"><b>${right} %</b> richtig</span>` : s.reveal ? '' : full ? '<span class="qs-wait done">Alle haben geantwortet!</span>' : '<span class="qs-wait">Karten hochhalten …</span>'}</div>
+      <div class="qw-ctl"><button type="button" class="btn ghost sm" data-act="qw-prev" ${s.index ? '' : 'disabled'}>${icon('back', 15)}</button>
+        <button type="button" class="btn ${s.reveal ? 'ghost' : 'primary'} sm" data-act="qw-reveal">${s.reveal ? 'Verbergen' : 'Auflösen'}</button>
+        ${last ? `<button type="button" class="btn ${s.reveal ? 'primary' : 'ghost'} sm" data-act="qw-end">${icon('check', 15)} Fertig</button>` : `<button type="button" class="btn ${s.reveal ? 'primary' : 'ghost'} sm" data-act="qw-next">Weiter ${icon('forward', 15)}</button>`}
+        ${last ? '' : `<button type="button" class="btn ghost sm qw-end no-present" data-act="qw-end" title="Quiz beenden">${icon('x', 14)}</button>`}</div></div>
+    <div class="qw-kids">${pres.slice().sort((x, y) => x.card - y.card).map(x => { const has = byStudent[x.id] !== undefined; return `<span class="qw-kid ${has ? 'done' : ''}" title="${esc(x.name)}">${sym(x.card, '1em')}${has ? `<i>${icon('check', 10)}</i>` : ''}</span>`; }).join('')}</div>
+  </div></div>`;
+}
+// Fragensatz aus einer Stunde im Quiz-Objekt starten (seit 2.50.0) – ohne Wechsel in den Bereich Quiz und ohne Vollbild.
+// Läuft derselbe Fragensatz schon, geht es dort weiter. true = gefunden
+export function startSet(title) {
+  const t = links.byName(Q().sets, title, 'title'); if (!t) return false;
+  store.update(s => {
+    if (t.classId && t.classId !== ALL && s.quiz.classes.some(c => c.id === t.classId)) {
+      s.quiz.activeClassId = t.classId;
+      const g = groups.groupOfQuiz(s.quiz.classes.find(c => c.id === t.classId), s); if (g) s.active = g.id;
+    }
+    s.quiz.activeSetId = t.id;
+  });
+  const r = running(); if (!(r && r.setId === t.id)) start(false);
+  return true;
+}
+export const widgetRunning = () => !!running();
+// Tastatur im Bildschirm (seit 2.50.0): → nächste Frage (im Startbildschirm: Los geht's), ← vorige, Enter/L auflösen.
+// false = nicht zuständig (keine laufende Runde) oder letzte Frage → der Bildschirm blättert zur nächsten Phase
+export function widgetKey(dir, sol = false) {
+  const s = running(); if (!s) return false;
+  if (!begun.has(s.id)) { if (dir > 0 || sol) { begun.add(s.id); sound.quizFx('go'); store.update(() => {}); return true; } return false; }
+  if (sol) { updateRun(x => setReveal(x, !x.reveal)); return true; }
+  if (dir > 0 && s.index >= s.questions.length - 1) return false;
+  if (dir < 0 && s.index === 0) return false;
+  go(dir); return true;
 }
 export function widgetAct(act, b) {
   if (act === 'qw-start') {
@@ -1234,12 +1281,12 @@ export function widgetAct(act, b) {
     });
     if (!t.classId) store.update(s => { const c = s.quiz.classes.find(x => x.id === s.quiz.activeClassId); const x = s.quiz.sets.find(y => y.id === t.id); if (c && x) x.classId = c.id; });
     start(false);
-    const r = running(); if (r) begun.add(r.id);
     return;
   }
+  if (act === 'qw-begin') { const s = running(); if (s) begun.add(s.id); sound.quizFx('go'); return store.update(() => {}); }
   if (act === 'qw-prev' || act === 'qw-next') return go(act === 'qw-next' ? 1 : -1);
   if (act === 'qw-reveal') return updateRun(x => setReveal(x, !x.reveal));
-  if (act === 'qw-end') return endRun();
+  if (act === 'qw-end') return endRun({ keepView: true });
 }
 // Handy-Abgleich und automatisches Auflösen, solange ein Quiz-Objekt auf dem Bildschirm steht und der Bereich Quiz zu ist
 let bgOff = null;
