@@ -42,7 +42,8 @@ export function html(w) {
     // Frage mit Lösung (POTM 17 Wiederholung, 19 Abschluss – Methode, 22 Check-in – Frage): Zeilen mit „→“ davor sind
     // Lösungen und erscheinen erst per Klick (wie in PowerPoint); unten die Antwortform als Hinweis
     const imgs = arr(w.imgs).filter(Boolean), shown = !!w.shown, rows = items.filter(i => i.t), hasSol = rows.some(i => i.sol);
-    body = `<div class="sl-qa ${imgs.length ? 'with-img' : ''}"><div class="sl-qrows">${rows.map(it => it.sol ? `<p class="sl-sol ${shown ? 'on' : ''}">${esc(it.t)}</p>` : `<p class="sl-qrow ${/^\d+[.)]/.test(it.t) ? 'num' : ''}">${esc(it.t)}</p>`).join('')}</div>${imgs.length ? `<div class="sl-side imgs${imgs.length}">${imgs.map(id => pic(id)).join('')}</div>` : ''}</div>
+    const bul = !hasSol && rows.length > 1 && !rows.some(it => /^\d+[.)]/.test(it.t));   // seit 2.51.0 Stichpunkte mit Punkt davor
+    body = `<div class="sl-qa ${imgs.length ? 'with-img' : ''}"><div class="sl-qrows ${bul ? 'bul' : ''}">${rows.map(it => it.sol ? `<p class="sl-sol ${shown ? 'on' : ''}">${esc(it.t)}</p>` : `<p class="sl-qrow ${/^\d+[.)]/.test(it.t) ? 'num' : ''}">${esc(it.t)}</p>`).join('')}</div>${imgs.length ? `<div class="sl-side imgs${imgs.length}">${imgs.map(id => pic(id)).join('')}</div>` : ''}</div>
       ${w.hint ? `<p class="sl-hint">${esc(w.hint)}</p>` : ''}${hasSol ? `<button type="button" class="btn ${shown ? 'ghost' : 'primary'} sm sl-solbtn" data-act="sl-sol">${shown ? 'Lösung ausblenden' : 'Lösung zeigen'}</button>` : ''}`;
   } else if (w.layout === 'ci') {
     const imgs = arr(w.imgs).filter(Boolean), rows = items.filter(i => i.t), ab = imgs.length === 2 && rows.length >= 3 && /^A\b/.test(rows[1].t) && /^B\b/.test(rows[2].t);
@@ -50,8 +51,16 @@ export function html(w) {
     else body = `<div class="sl-ciq">${rows.map((r, i) => `<p class="${i ? 'sl-qrow' : ''}">${esc(r.t)}</p>`).join('')}</div>${imgs.length ? `<div class="sl-cipics imgs${imgs.length}">${imgs.map(id => pic(id)).join('')}</div>` : ''}`;
     body += w.hint ? `<p class="sl-hint">${esc(w.hint)}</p>` : '';
   } else if (w.layout === 'agenda') {
-    const rows = items.filter(i => i.t);
-    body = `${w.sub ? `<p class="sl-agsub">${esc(w.sub)}</p>` : ''}<ol class="sl-agenda ${rows.length > 6 ? 'cols2' : ''}">${rows.map(it => `<li>${it.img ? pic(it.img, 'sl-agic') : '<span class="sl-agic"></span>'}<span class="sl-agt">${esc(it.t)}</span>${it.at || it.min ? `<span class="sl-agtime">${it.at ? `<b>${esc(it.at)}</b>` : ''}${it.min ? `<small>${it.min} Min.</small>` : ''}</span>` : ''}</li>`).join('')}</ol>`;
+    // seit 2.51.0 wie die POTM-Folie: eine Spalte, nummeriert, kurzer Name, rechts ein Stichwort und die Uhrzeit
+    const rows = items.filter(i => i.t).slice(0, 6);
+    body = `${w.sub ? `<p class="sl-agsub">${esc(w.sub)}</p>` : ''}<ol class="sl-agenda n${rows.length}">${rows.map((it, i) => `<li>${it.img ? pic(it.img, 'sl-agic') : '<span class="sl-agic"></span>'}<span class="sl-agt"><span class="sl-agno">${i + 1}.</span> ${esc(it.t)}</span>${it.key ? `<span class="sl-agkey">${esc(it.key)}</span>` : '<span></span>'}${it.at ? `<span class="sl-agtime"><b>${esc(it.at)}</b></span>` : '<span></span>'}</li>`).join('')}</ol>`;
+  } else if (w.layout === 'build') {
+    // Stiller Impuls (seit 2.51.0): Ebenen übereinander, w.step = sichtbare Bilder; danach erscheint der Text
+    const imgs = arr(w.imgs).filter(Boolean), step = Math.max(1, Math.min(imgs.length + 1, Number(w.step) || 1)), rows = items.filter(i => i.t);
+    body = `<div class="sl-build ${rows.length ? 'with-text' : ''}"><div class="sl-layers">${imgs.map((id, i) => `<span class="sl-layer ${i < step ? 'on' : ''}">${imgTag(id, 'sl-img')}</span>`).join('')}</div>${rows.length ? `<ul class="sl-btext ${step > imgs.length ? 'on' : ''}">${rows.map(r => `<li>${esc(r.t)}</li>`).join('')}</ul>` : ''}</div>`;
+  } else if (w.layout === 'pause') {
+    const imgs = arr(w.imgs).filter(Boolean), rows = items.filter(i => i.t);
+    body = `<div class="sl-pause">${imgs.length ? `<div class="sl-ppic">${pic(imgs[0])}</div>` : ''}<div class="sl-ptext">${rows.map((r, i) => `<p class="${i === rows.length - 1 && /^Weiter um/.test(r.t) ? 'sl-pback' : ''}">${esc(r.t)}</p>`).join('')}</div></div>`;
   } else if (w.layout === 'two') {
     // seit 2.50.0 besser lesbar: Frage groß und dunkel oben, Bild darunter, Antwortform als Leiste
     body = `<div class="sl-two">${items.slice(0, 2).map((it, i) => `<figure class="sl-card"><span class="sl-no">${i + 1}</span>${it.t ? `<figcaption>${esc(it.t)}</figcaption>` : ''}${pic(it.img)}</figure>`).join('')}</div>${w.hint ? `<p class="sl-hint">${esc(w.hint)}</p>` : ''}`;
@@ -76,6 +85,8 @@ export function click(act, w, patch) {
 }
 // Weiterklicken wie in PowerPoint: zuerst die Lösung aufdecken, dann die nächste Phase. true = aufgedeckt
 export function reveal(widgets, patch) {
+  const b = arr(widgets).find(x => x.type === 'slide' && x.layout === 'build' && (Number(x.step) || 1) < arr(x.imgs).filter(Boolean).length + (arr(x.items).some(i => i.t) ? 1 : 0));
+  if (b) { patch(b.id, x => { x.step = (Number(x.step) || 1) + 1; }); return true; }
   const w = arr(widgets).find(x => x.type === 'slide' && !x.shown && ((x.layout === 'abcd' && Number.isInteger(x.sol) && x.sol >= 0) || (x.layout === 'qa' && arr(x.items).some(i => i.sol))));
   if (!w) return false;
   patch(w.id, x => { x.shown = true; });

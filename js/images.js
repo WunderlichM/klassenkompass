@@ -138,6 +138,8 @@ export const DATA_RE = /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=\s
 export async function fromDataUrl(data) {
   if (typeof data !== 'string' || !DATA_RE.test(data)) throw new Error('Das Bild in der Datei ist keine gültige data:-URL.');
   const blob = await (await fetch(data.replace(/\s+/g, ''))).blob();
+  // seit 2.51.0 bleiben PNG und WebP beim Import transparent (Ebenen für den stillen Impuls, freigestellte Zeichnungen)
+  if (/^image\/(png|webp)$/.test(blob.type)) return (await addKeep(blob, 1280)).id;
   return add(blob);
 }
 export async function toDataUrl(id) {
@@ -183,4 +185,7 @@ export function hydrate(root) {
 // dem Gerät und nicht im Konto gespeichert, offline mit der App da
 export const POTM_RE = /^potm:[a-z0-9_]{1,40}$/;
 export const potmSrc = id => `./img/potm/${id.slice(5)}.webp`;
+// Alle Bilder in img/potm (bei neuen Dateien hier ergänzen) – ein unbekannter Name zeigt sonst einen leeren Platz (seit 2.51.0)
+export const POTM_NAMES = new Set('abschluss_halbkreis agenda_abschluss agenda_arbeitsphasewerkstatt agenda_aufraeumen agenda_einstieg agenda_fragen agenda_vortrag agenda_wiederholung akku akku_gesicht anschlagwinkel_holz anschlagwinkel_metall box bug_feilen_zeichnung checkin_ballon checkin_eis checkin_lampe checkin_pizza checkin_rakete checkin_segelboot duebel_offen_verdeckt feinsaege fragen_berge fragen_erfinden fragen_meer fragen_strand fragen_superkraft fragen_weltall gesicht_werkzeug hand katamaran katamaran_zeichnung laubsaege_1 laubsaege_2 laubsaege_3 laubsaege_4 lineal maeppchen monster namensschild ordner pause quizkarte schleifen_foto schleifen_maserung schleifklotz schleifpapier_foto schraubendreher scratch_fehlerdetektiv smiley tiere tuer werk_flaschenoeffner werk_katamaran werk_namensschild werk_padel werk_spardose wetter windeisen ziel_berg'.split(' '));
+export const knownImg = id => !!id && (!POTM_RE.test(id) || POTM_NAMES.has(id.slice(5)));
 export const imgTag = (id, cls = '') => id && POTM_RE.test(id) ? `<img src="${potmSrc(id)}" data-img="${id}" class="${cls}" alt="">` : id && ID_RE.test(id) ? `<img data-img="${id}" class="${cls}" alt="">` : '';

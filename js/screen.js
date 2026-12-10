@@ -802,7 +802,9 @@ function onDocKey(e) {
   const onBtn = e.target.closest?.('button,a,summary');
   if ((k === ' ' || k === 'Enter') && (onBtn || (!presenting && !qz))) return;   // Leertaste/Eingabe bedienen sonst den Knopf mit Fokus
   if ((k === 'ArrowUp' || k === 'ArrowDown' || k === 'Backspace' || k === 'n' || k === 'N' || k === 'p' || k === 'P') && !presenting && !qz) return;
-  if (!presenting && selected && !qz && k.startsWith('Arrow')) return;   // in der normalen Ansicht verschieben Pfeiltasten das gewählte Objekt
+  // seit 2.51.0 blättern ← → auch in der normalen Ansicht (nicht nur im Vollbild) – auch wenn ein Objekt gewählt ist;
+  // verschieben mit Alt + Pfeil, Größe mit Umschalt + Pfeil
+  if (!presenting && e.shiftKey && k.startsWith('Arrow')) return;
   // seit 2.50.0: Läuft im Quiz-Objekt eine Runde, blättern die Tasten zuerst durch die Fragen (Enter/L löst auf);
   // nach der letzten Frage geht es mit → zur nächsten Phase
   if (qz) {
@@ -930,6 +932,7 @@ function onPointerDown(e) {
 function onKey(e) {
   // Phasen einer Stunde blättern: onDocKey (seit 2.43.0 im ganzen Fenster); in der großen Ansicht verschieben die Pfeiltasten keine Objekte
   if (navActive() && document.body.classList.contains('presenting')) return;
+  if (navActive() && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.altKey && !e.shiftKey) return;   // blättert (onDocKey)
   if (scr().widgets.some(x => x.type === 'quizw') && quiz.widgetRunning()) return;   // Pfeile blättern im Quiz
   if (!selected || !e.key.startsWith('Arrow') || e.target.closest('input,textarea,select')) return;
   const w = wid(selected); if (!w) return;

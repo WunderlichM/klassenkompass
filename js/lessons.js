@@ -37,7 +37,7 @@ export const KINDS = {
   gruppen: { label: 'Gruppen einteilen', fam: 'allg', fields: {}, min: 3, timer: 'none' },   // seit 2.52.0: Objekt Lerngruppe (Tische bzw. Teams, fehlt heute)
   quiz: { label: 'Kartenquiz / Jeopardy', fam: 'allg', fields: {}, min: 8, timer: 'none', slide: true },
   abschluss: { label: 'Abschluss', fam: 'allg', fields: { must: 'Zwei Fragen zur Reflexion (eine Zeile je Karte)', extra: 'Antwortform, z. B. „Erst still denken – dann Finger zeigen.“' }, min: 5, timer: 'none', imgs: 2, slide: true },
-  pause: { label: 'Pause', fam: 'info', fields: {}, min: 15, timer: 'circle' },
+  pause: { label: 'Pause', fam: 'info', fields: { must: 'Hinweis (optional, kurz)' }, min: 15, timer: 'circle', imgs: 1 },
   // Bildfolien der POTM (seit 2.43.0) – ganze Bühne wie die Folie, ohne Timer und Ablauf
   wiederholung: { label: 'Wiederholung A–D', fam: 'allg', fields: { must: 'Frage', extra: 'Antworten A–D (eine Zeile je Karte)' }, min: 5, timer: 'none', imgs: 4, slide: true },
   werkstueck: { label: 'Werkstück heute', fam: 'info', fields: { must: 'Arbeitsfolge (eine Zeile je Schritt)', extra: 'Maße und Hinweise (unter dem Bild)' }, min: 3, timer: 'none', imgs: 1, slide: true },
@@ -58,14 +58,17 @@ function quizLabel(p) {
 const ADD_ORDER = ['ankommen', 'angebot', 'checkin', 'wiederholung', 'frage', 'werkstueck', 'text', 'bild', 'vorarbeit', 'arbeit', 'kurztest', 'vortrag', 'aufraeumen', 'gruppen', 'quiz', 'abschluss', 'pause'];
 // Bausteine: Vorgabe aus den KWS-Vorlagen (Stand 12.11.2026), in „Bausteine“ änderbar
 export const BLOCKS = {
-  ankommen: { label: 'Ankommen', def: 'Vor der Tür warten.\nNur das Mäppchen mitnehmen.\nDen Raum nur mit der Lehrkraft betreten.\nLeise hinein, alle Stühle herunter.\nDer Lagerraumdienst verteilt die Kisten.' },
-  vorarbeit: { label: 'Vor der praktischen Arbeit', def: 'Bleistift, Radiergummi und Lineal bereitlegen\nBlätter in den Ordner einsortieren\nBox unter den Werkzeugtisch stellen\nSchreibsachen in den Rucksack bringen' },
-  aufraeumen: { label: 'Aufräumen', def: 'Werkzeuge zurückbringen\nWerkstück und Ordner in die Box\nSchreibsachen in den Rucksack\nTisch mit dem Handfeger abkehren\nStuhl hochstellen' },
+  // seit 2.51.0 als kurze Stichpunkte (Rückmeldung 10.12.2026: wenige Wörter je Punkt)
+  ankommen: { label: 'Ankommen', def: 'Vor der Tür warten\nNur Mäppchen mit\nErst mit mir rein\nLeise rein, Stühle runter\nLagerraumdienst: Kisten' },
+  vorarbeit: { label: 'Vor der praktischen Arbeit', def: 'Stifte und Lineal bereit\nBlätter in den Ordner\nBox unter den Werkzeugtisch\nSchreibsachen in den Rucksack' },
+  aufraeumen: { label: 'Aufräumen', def: 'Werkzeug zurück\nWerkstück und Ordner in die Box\nSchreibsachen in den Rucksack\nTisch abkehren\nStuhl hoch' },
   dienste: { label: 'Dienste (nur die Namen)', def: 'Saugdienst\nWerkzeugdienst\nMaschinendienst\nLagerraumdienst' },   // seit 2.50.0 vier Dienste (Einteilung 6ab, 7ab, 8b)
 };
+// frühere Vorgaben der Bausteine (lange Sätze bis 2.50.0) – gespeichert unverändert, gelten wie leer und nehmen die neue Vorgabe
+const OLD_BLOCKS = { ankommen: 'Vor der Tür warten.\nNur das Mäppchen mitnehmen.\nDen Raum nur mit der Lehrkraft betreten.\nLeise hinein, alle Stühle herunter.\nDer Lagerraumdienst verteilt die Kisten.', vorarbeit: 'Bleistift, Radiergummi und Lineal bereitlegen\nBlätter in den Ordner einsortieren\nBox unter den Werkzeugtisch stellen\nSchreibsachen in den Rucksack bringen', aufraeumen: 'Werkzeuge zurückbringen\nWerkstück und Ordner in die Box\nSchreibsachen in den Rucksack\nTisch mit dem Handfeger abkehren\nStuhl hochstellen' };
 const data = () => store.get().lessons || { list: [], blocks: {} };
 const OLD_DUTIES = 'Saugdienst\nMaschinendienst\nWerkzeugdienst\nLagerraumdienst\nMediendienst';   // frühere Vorgabe (fünf Dienste)
-const block = k => { const v = (data().blocks?.[k] || '').trim(); return !v || (k === 'dienste' && v.replace(/\r/g, '') === OLD_DUTIES) ? BLOCKS[k].def : v; };
+const block = k => { const v = (data().blocks?.[k] || '').trim(), n = v.replace(/\r/g, ''); return !v || (k === 'dienste' && n === OLD_DUTIES) || n === OLD_BLOCKS[k] ? BLOCKS[k].def : v; };
 export const byId = id => data().list.find(l => l.id === id) || null;
 const groupName = l => groups.list().find(g => g.id === l.gid)?.name || '';
 const titleOf = p => p.title || KINDS[p.kind]?.label || 'Phase';
@@ -88,31 +91,51 @@ function startFromTimetable(iso, gid) {
 // Links die Hauptkarte (Auftragskarte bzw. Check-in), rechts Timer und Stundenablauf mit fester Anfangszeit.
 // „Heute im Angebot“ als Folie (seit 2.49.0): Phasen mit Symbol der POTM, Uhrzeit (mit Anfangszeit) und Minuten
 const AG_IC = k => ({ wiederholung: 'wiederholung', frage: 'wiederholung', quiz: 'wiederholung', checkin: 'abschluss', abschluss: 'abschluss', aufraeumen: 'aufraeumen', pause: 'aufraeumen', werkstueck: 'arbeitsphasewerkstatt', vorarbeit: 'arbeitsphasewerkstatt', arbeit: 'arbeitsphasewerkstatt', kurztest: 'arbeitsphasewerkstatt' }[k] || 'einstieg');
-// seit 2.50.0 nur das Wesentliche wie in der POTM (Folie „Heute im Angebot“): Einstieg, Wiederholung, Arbeitsphase,
-// Aufräumen, Abschluss (und Pause) – aufeinanderfolgende Phasen eines Abschnitts zusammengefasst, mit Anfangszeit und Minuten
-const SECTIONS = { einstieg: ['Einstieg', 'einstieg'], wiederholung: ['Wiederholung', 'wiederholung'], arbeit: ['Arbeitsphase', 'arbeitsphasewerkstatt'], aufraeumen: ['Aufräumen', 'aufraeumen'], abschluss: ['Abschluss', 'abschluss'], pause: ['Pause', 'aufraeumen'] };
-function sectionOf(p, afterWork, afterTidy) {
-  const k = p.kind;
-  if (k === 'pause') return 'pause';
-  if (k === 'aufraeumen') return 'aufraeumen';
-  if (k === 'abschluss' || afterTidy || (k === 'frage' && /^abschluss/i.test(titleOf(p)))) return 'abschluss';
-  if (['werkstueck', 'vorarbeit', 'arbeit', 'kurztest', 'vortrag'].includes(k) || (afterWork && ['text', 'bild'].includes(k))) return 'arbeit';
-  if (['wiederholung', 'frage', 'quiz'].includes(k)) return 'wiederholung';
-  return 'einstieg';
+// seit 2.51.0 wie die Folie „Heute im Angebot“ der POTM (Rückmeldung zum Unterrichtsbesuch 10.12.2026: „viel zu überladen,
+// Wiederholungen, die nichts aussagen“): nur die Stunde, in der die Folie steht (eine Pause trennt die Stunden einer
+// Doppelstunde), nur was nach der Folie kommt, höchstens fünf Zeilen mit kurzem Namen – kein zweimal „Arbeitsphase“.
+// Kurze Zwischenschritte (Organisation, Puffer, höchstens 3 Min.) gehen in der Zeile davor auf; nach dem Aufräumen
+// kommt alles Kurze in dieselbe Zeile („Aufräumen, Quiz, Abschluss“). Rechts nur die Uhrzeit.
+const AG_SHORT = { checkin: 'Check-in', quiz: 'Quiz', wiederholung: 'Wiederholung', werkstueck: 'Arbeit', arbeit: 'Arbeit', kurztest: 'Kurztest', vortrag: 'Vorträge', aufraeumen: 'Aufräumen', abschluss: 'Abschluss', pause: 'Pause', vorarbeit: 'Arbeit' };
+const AG_DEF = new Set(Object.values(KINDS).map(k => k.label));
+function agLabel(p) {
+  if (AG_SHORT[p.kind]) return AG_SHORT[p.kind];
+  const t = String(p.title || '').trim();
+  if (!t || AG_DEF.has(t)) return KINDS[p.kind]?.label || 'Phase';
+  const head = t.split(/\s*[:–—]\s*/)[0].replace(/[?!.]+$/, '').trim();
+  return (head.length >= 4 ? head : t).slice(0, 34);
 }
-function agendaRows(l) {
-  let t = hm(l.start), work = false, tidy = false;
-  const rows = [];
-  for (const p of l.phases) {
-    const at = t === null ? '' : fmtHM(t); if (t !== null) t += p.min || 0;
+function agKey(p, l) {   // Stichwort rechts (wie „Bug formen und prüfen“ in der POTM): bei der Arbeit das Werkstück oder der Teil nach dem Doppelpunkt
+  if (p.kind !== 'arbeit') return '';
+  const m = /[:–—]\s*(.{3,34})$/.exec(String(p.title || '')); if (m && !/arbeitsfolge/i.test(m[1])) return m[1].trim();
+  return werkOf(p.title, l.title)?.name || '';
+}
+function agendaRows(l, from = -1) {
+  // Stunde der Folie: von der Pause davor bis zur nächsten Pause
+  const ph = l.phases, at = []; let t = hm(l.start);
+  ph.forEach(p => { at.push(t === null ? '' : fmtHM(t)); if (t !== null) t += p.min || 0; });
+  let a = 0, b = ph.length;
+  if (from >= 0) { for (let i = from; i >= 0; i--) if (ph[i].kind === 'pause' && i < from) { a = i + 1; break; } for (let i = from + 1; i < ph.length; i++) if (ph[i].kind === 'pause') { b = i + 1; break; } }
+  const rows = []; let tidy = false;
+  for (let i = Math.max(a, from + 1); i < b; i++) {
+    const p = ph[i];
     if (p.kind === 'ankommen' || p.kind === 'angebot' || !(p.min > 0)) continue;
-    const sec = sectionOf(p, work, tidy);
-    if (sec === 'arbeit') work = true; if (sec === 'aufraeumen') tidy = true;
-    const last = rows[rows.length - 1];
-    if (last && last.sec === sec) { last.min += p.min; continue; }
-    rows.push({ sec, t: SECTIONS[sec][0], at, min: p.min, img: 'potm:agenda_' + SECTIONS[sec][1] });
+    const last = rows[rows.length - 1], lab = agLabel(p);
+    const small = p.min <= 3 && ['text', 'bild', 'frage', 'vorarbeit'].includes(p.kind) || /puffer/i.test(p.title || '');
+    if (small && last && !last.tidy) { last.min += p.min; continue; }
+    if (tidy && last && (p.min <= 5 || ['abschluss', 'quiz'].includes(p.kind))) { if (!last.labs.includes(lab)) last.labs.push(lab); last.min += p.min; continue; }
+    if (last && last.labs[last.labs.length - 1] === lab) { last.min += p.min; continue; }
+    if (p.kind === 'aufraeumen') tidy = true;
+    rows.push({ labs: [lab], key: agKey(p, l), at: at[i], min: p.min, img: 'potm:agenda_' + AG_IC(p.kind), work: ['arbeit', 'werkstueck', 'kurztest'].includes(p.kind), tidy: p.kind === 'aufraeumen' });
   }
-  return rows.map(({ sec, ...r }) => r);
+  // höchstens fünf Zeilen: die zwei kürzesten benachbarten Zeilen (ohne Arbeit) zusammenlegen
+  while (rows.length > 5) {
+    let best = -1, bm = Infinity;
+    for (let i = 0; i < rows.length - 1; i++) if (!rows[i].work && !rows[i + 1].work && rows[i].min + rows[i + 1].min < bm) { bm = rows[i].min + rows[i + 1].min; best = i; }
+    if (best < 0) break;
+    const x = rows[best], y = rows.splice(best + 1, 1)[0]; y.labs.forEach(v => { if (!x.labs.includes(v)) x.labs.push(v); }); x.min += y.min; x.tidy ||= y.tidy;
+  }
+  return rows.map(r => ({ t: r.labs.join(', '), key: r.key, at: r.at, img: r.img }));
 }
 function agendaWidget(l, y, h, wide = false) {
   const items = l.phases.filter(p => p.min > 0).map(p => ({ min: p.min, text: titleOf(p).slice(0, 70) }));
@@ -131,15 +154,20 @@ export function buildPhase(l, idx, now = clockNow()) {
   switch (p.kind) {
     // seit 2.50.0 immer das Objekt Check-in (mit Bild, Zufall und Auswahl nach Kategorie); Text und Bilder der Phase stehen darin, bis „Zufall“ wechselt
     case 'checkin': {
-      const fixed = String(p.must || '').trim() || (p.imgs || []).some(Boolean) ? { rows: textLines(p.must).slice(0, 8), imgs: (p.imgs || []).filter(Boolean).slice(0, 2), hint: textLines(p.extra).join(' ').slice(0, 200) } : null;
+      const ci = (p.imgs || []).filter(images.knownImg);
+      const fixed = String(p.must || '').trim() || ci.length ? { rows: textLines(p.must).slice(0, 8), imgs: ci.slice(0, 2), hint: textLines(p.extra).join(' ').slice(0, 200) } : null;
       const c = createWidget('checkin'); if (fixed) { c.fixed = fixed; c.cur = ''; c.used = []; }
       ws.push({ id: uid(), label: 'Check-in', ...c, x: 20, y: 20, width: 860, height: 680 }); break;
     }
     case 'arbeit': ws.push(task({ must: p.must, extra: p.extra, material: p.material, help: p.help })); break;
-    case 'aufraeumen': ws.push(task({ must: lines(p.must, 'aufraeumen'), extra: lines(p.extra, 'dienste'), material: '', help: '' }, { must: 'Aufräumen', extra: 'Dienste', material: '', help: '' })); break;
+    // seit 2.51.0 ohne Dienstnamen auf der Karte, wenn rechts die Einteilung steht (Rückmeldung 10.12.2026)
+    case 'aufraeumen': { const duty = hasTimer && l.gid && groups.byId(l.gid), ex = duty ? '' : lines(p.extra, 'dienste'); ws.push(task({ must: lines(p.must, 'aufraeumen'), extra: ex.trim() ? ex : '', material: '', help: '' }, { must: 'Aufräumen', extra: 'Dienste', material: '', help: '' })); break; }
     case 'ankommen': case 'vorarbeit': ws.push(task({ must: lines(p.must, K.block), extra: '', material: '', help: '' }, { must: titleOf(p), extra: '', material: '', help: '' })); break;
     case 'quiz': ws.push(task({ must: p.set ? quizLabel(p).replace(/^Kartenquiz: /, 'Quiz: ') : 'Kartenquiz', extra: '', material: '', help: '' }, { must: titleOf(p), extra: '', material: '', help: '' })); break;
-    case 'pause': ws.push(task({ must: p.must || 'Pause', extra: '', material: '', help: '' }, { must: titleOf(p), extra: '', material: '', help: '' })); break;
+    // seit 2.51.0 als Folie: groß „Pause“, wann es weitergeht, und ein Bild – keine nummerierte „1 Pause“ mehr
+    case 'pause': { const win = phaseWindow(l, idx, now), endAt = win ? new Date(win[1]) : null, s0 = hm(l.start);
+      const back = endAt ? `${endAt.getHours()}:${pad(endAt.getMinutes())}` : s0 !== null ? fmtHM(s0 + l.phases.slice(0, idx + 1).reduce((a, x) => a + (x.min || 0), 0)) : '';
+      ws.push({ id: uid(), label: titleOf(p), type: 'slide', fam: 'info', head: titleOf(p), layout: 'pause', imgs: (p.imgs || []).filter(Boolean).length ? p.imgs.filter(Boolean) : ['potm:pause'], items: [...textLines(p.must), ...(back ? [`Weiter um ${back} Uhr`] : [])].slice(0, 4).map(t => ({ t })), x: 20, y: 20, width: 860, height: 680 }); break; }
     default: ws.push(task({ must: p.must, extra: '', material: '', help: '' }, { must: titleOf(p), extra: '', material: '', help: '' }));
   }
   if (hasTimer) {
@@ -163,7 +191,8 @@ const WERK = [[/katamaran/i, 'katamaran', 'Katamaran'], [/spardose/i, 'spardose'
 export const werkOf = (...t) => { const s = t.filter(Boolean).join(' '); const m = WERK.find(([re]) => re.test(s)); return m ? { img: 'potm:werk_' + m[1], name: m[2] } : null; };
 const DEF_IMGS = { ankommen: ['potm:tuer', 'potm:hand'], vorarbeit: ['potm:maeppchen', 'potm:ordner', 'potm:box'], abschluss: ['potm:abschluss_halbkreis', 'potm:agenda_abschluss'], text: ['potm:agenda_einstieg'], quiz: ['potm:quizkarte'] };
 export function phaseImgs(l, p) {
-  const K = KINDS[p.kind] || {}, own = (p.imgs || []).slice(0, K.imgs || 0);
+  // Bilder der Vorlage, die es in der App nicht gibt (z. B. vertippter Name), fallen weg – sonst bleibt ein leerer Platz (seit 2.51.0)
+  const K = KINDS[p.kind] || {}, own = (p.imgs || []).slice(0, K.imgs || 0).map(v => (images.knownImg(v) ? v : ''));
   if (own.some(Boolean)) return own;
   if (p.kind === 'werkstueck') { const w = werkOf(p.title, l.title, groupName(l)); return w ? [w.img] : []; }
   if (p.kind === 'text' && /ziel/i.test(p.title || '')) return ['potm:ziel_berg'];
@@ -178,12 +207,15 @@ function slideWidget(l, p) {
   if (p.kind === 'werkstueck') { const t = textLines(p.must), wk = werkOf(p.title, l.title, groupName(l)); return { ...base, head: titleOf(p) === 'Werkstück heute' && wk ? `Werkstück heute: ${wk.name}` : titleOf(p), layout: 'progress', cur: p.cur ?? -1, notes: textLines(p.extra).slice(0, 10), items: (t.length ? t : ['']).map((x, i) => ({ t: x, img: i ? '' : imgs[0] || '' })) }; }
   if (p.kind === 'ankommen' || p.kind === 'vorarbeit') return { ...base, layout: 'steps', imgs: imgs.filter(Boolean), items: textLines(p.must || block(K.block)).slice(0, 10).map(t => ({ t: t.replace(/^\d+[.)]\s*/, ''), img: '' })) };
   if (p.kind === 'checkin') return { ...base, layout: 'ci', hint: textLines(p.extra).join(' '), imgs: imgs.filter(Boolean), items: textLines(p.must).slice(0, 8).map(t => ({ t })) };
-  if (p.kind === 'angebot') return { ...base, layout: 'agenda', sub: l.title || '', items: agendaRows(l) };
+  if (p.kind === 'angebot') return { ...base, layout: 'agenda', sub: l.title || '', items: agendaRows(l, l.phases.indexOf(p)) };
   if (p.kind === 'quiz' && boardOf(p)) return { ...base, layout: 'qa', hint: 'Das Team am Zug wählt ein Feld und antwortet gemeinsam.', imgs: [], shown: false, items: [{ t: quizLabel(p) }, { t: 'Bei falscher Antwort dürfen die anderen Teams klauen.' }] };
   if (p.kind === 'quiz') return { ...base, layout: 'qa', hint: 'Karte hochhalten, bis dein Tier bestätigt ist.', imgs: ['potm:quizkarte'], shown: false, items: [{ t: quizLabel(p) }, { t: 'Du antwortest mit deiner Karte – die Buchstabenseite oben zeigt deine Antwort.' }] };
   if (p.kind === 'text') return { ...base, layout: 'qa', hint: '', imgs: imgs.filter(Boolean), shown: false, items: textLines(p.must).slice(0, 14).map(t => ({ t })) };
   if (p.kind === 'frage') return { ...base, layout: 'qa', hint: textLines(p.extra).join(' '), imgs: imgs.filter(Boolean), shown: false, items: textLines(p.must).slice(0, 14).map(t => (/^(→|->)/.test(t) ? { t: t.replace(/^(→|->)\s*/, ''), sol: true } : { t })) };
   if (p.kind === 'abschluss') { const t = textLines(p.must); return { ...base, layout: 'two', hint: textLines(p.extra).join(' ') || 'Erst still denken – dann antworten alle gleichzeitig.', items: [0, 1].map(i => ({ t: t[i] || (i ? 'Frage zum zweiten Lernziel' : 'Frage zum ersten Lernziel'), img: imgs[i] || '' })) }; }
+  // Stiller Impuls (seit 2.51.0, wie in PowerPoint): Bilder als Ebenen übereinander, jeder Klick blendet das nächste ein;
+  // die Frage erscheint erst, wenn das ganze Bild steht („Was ist das? Was weißt du darüber?“)
+  if (p.kind === 'bild' && p.cur >= 0 && imgs.some(Boolean)) return { ...base, layout: 'build', imgs: imgs.filter(Boolean), step: 1, items: textLines(p.must).slice(0, 6).map(t => ({ t })) };
   return { ...base, layout: 'media', grid: !!p.grid, items: [...imgs.filter(Boolean).map(img => ({ t: '', img })), ...textLines(p.must).slice(0, 12).map(t => ({ t, img: '' }))] };
 }
 // Phase auf den Bildschirm (ersetzt den jetzigen Bildschirm; „Rückgängig“ nur beim ersten Zeigen)
@@ -383,6 +415,14 @@ function refreshPreview(i) {
   clearTimeout(pvT);
   pvT = setTimeout(() => { const el = root?.querySelector(`.ph-card[data-i="${i}"] .ph-pv`); if (el && editing) { el.innerHTML = phasePreview(editing, i); images.hydrate(el); } }, 200);
 }
+// Stichpunkte statt Sätze (Rückmeldung 10.12.2026): Hinweis bei langen Zeilen auf Folien und Karten
+const WORDS_MAX = 6;
+function longLines(p) {
+  const fields = ['must', 'extra'].filter(k => KINDS[p.kind]?.fields?.[k]);
+  const words = t => t.replace(/^\d+[.)]\s*/, '').split(/\s+/).filter(w => /\p{L}/u.test(w)).length;   // nur Wörter mit Buchstaben
+  const long = fields.flatMap(k => textLines(p[k] || '')).filter(t => !/^(→|->)/.test(t) && words(t) > (/\?$/.test(t) ? WORDS_MAX + 4 : WORDS_MAX));
+  return long.length ? `<p class="ph-long small-text">${icon('help', 13)} ${long.length === 1 ? 'Eine Zeile hat' : `${long.length} Zeilen haben`} mehr als ${WORDS_MAX} Wörter – als Stichpunkt kürzen: „${esc(long[0].slice(0, 60))}${long[0].length > 60 ? '…' : ''}“</p>` : '';
+}
 function drawEditor() {
   const l = editing, list = groups.list(), sum = l.phases.reduce((a, p) => a + (p.min || 0), 0);
   const slot = l.date && l.gid ? timetable.lessonsOn(new Date(l.date + 'T12:00:00').getTime()).find(r => r.gid === l.gid) : null;
@@ -404,12 +444,13 @@ function drawEditor() {
         <label class="field">Abschnitt <small class="muted">(Fragen mit diesem Abschnitt)</small><select class="select" data-f="part"><option value="0">ganzer Fragensatz</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<option value="${n}" ${p.part === n ? 'selected' : ''}>Abschnitt ${n}</option>`).join('')}</select></label>
         <small class="muted">${esc(quizLabel(p))}</small></div>` : ''}
       ${K.imgs ? `<div class="ph-imgs">${Array.from({ length: K.imgs }, (_, k) => { const id = p.imgs?.[k]; const lab = p.kind === 'wiederholung' ? 'ABCD'[k] : p.kind === 'abschluss' ? 'Karte ' + (k + 1) : p.kind === 'werkstueck' ? 'Werkstück' : 'Bild ' + (k + 1);
-        return id ? `<span class="ph-img"><img data-img="${esc(id)}" alt=""><small>${lab}</small><button type="button" class="icon-btn xs" data-p="img-del" data-k="${k}" aria-label="Bild entfernen">${icon('x', 12)}</button></span>` : `<button type="button" class="ph-img add" data-p="img" data-k="${k}">${icon('plus', 14)}<small>${lab}</small></button>`; }).join('')}<span class="muted small-text">Bild aus Datei – transparente PNG bleiben transparent</span></div>` : ''}
+        return id && !images.knownImg(id) ? `<span class="ph-img missing" title="Dieses Bild gibt es in der App nicht: ${esc(id)}"><small>fehlt</small><button type="button" class="icon-btn xs" data-p="img-del" data-k="${k}" aria-label="Bild entfernen">${icon('x', 12)}</button></span>` : id ? `<span class="ph-img"><img data-img="${esc(id)}" alt=""><small>${lab}</small><button type="button" class="icon-btn xs" data-p="img-del" data-k="${k}" aria-label="Bild entfernen">${icon('x', 12)}</button></span>` : `<button type="button" class="ph-img add" data-p="img" data-k="${k}">${icon('plus', 14)}<small>${lab}</small></button>`; }).join('')}<span class="muted small-text">Bild aus Datei – transparente PNG bleiben transparent</span></div>` : ''}
       ${p.kind === 'wiederholung' ? `<label class="field ph-inline">Richtige Antwort<select class="select sm" data-f="sol"><option value="-1">– keine (ohne Aufdecken) –</option>${[0, 1, 2, 3].map(i => `<option value="${i}" ${p.sol === i ? 'selected' : ''}>${'ABCD'[i]}</option>`).join('')}</select><small class="muted">Der erste Klick deckt sie auf, der nächste blättert weiter.</small></label>` : ''}
       ${p.kind === 'werkstueck' ? `<label class="field ph-inline">Heute bei Schritt<select class="select sm" data-f="cur"><option value="-1">– noch keiner –</option>${String(p.must || '').split('\n').filter(x => x.trim()).map((x, i) => `<option value="${i}" ${p.cur === i ? 'selected' : ''}>${i + 1}. ${esc(x.trim().slice(0, 40))}</option>`).join('')}</select><small class="muted">Davor: erledigt, dieser: heute, danach: offen.</small></label>` : ''}
       ${p.kind === 'gruppen' ? `<label class="field ph-inline">Ansicht<select class="select sm" data-f="view"><option value="tische" ${p.view !== 'teams' ? 'selected' : ''}>Gruppentische</option><option value="teams" ${p.view === 'teams' ? 'selected' : ''}>Teams (z. B. vor Jeopardy)</option></select></label><p class="muted small-text">Zeigt die Lerngruppe der Stunde. Namen antippen = fehlt heute; Tische und Teams passen sich an.</p>` : ''}
       ${KINDS[p.kind]?.slide ? `<label class="field ph-inline">Link <small class="muted">(z. B. Video in Google Drive – auf der Folie als Knopf „Öffnen“)</small><input class="input sm" type="url" data-f="url" value="${esc(p.url || '')}" placeholder="https://drive.google.com/file/d/…"></label>` : ''}
-      ${p.kind === 'bild' ? `<label class="check"><input type="checkbox" data-f="grid" ${p.grid ? 'checked' : ''}> Kariert wie ein Tafelbild</label>` : ''}
+      ${p.kind === 'bild' ? `<label class="check"><input type="checkbox" data-f="grid" ${p.grid ? 'checked' : ''}> Kariert wie ein Tafelbild</label> <label class="check"><input type="checkbox" data-f="build" ${p.cur >= 0 ? 'checked' : ''}> Stück für Stück einblenden (stiller Impuls)</label><small class="muted">Bilder als Ebenen gleicher Größe (transparente PNG): jeder Klick legt das nächste darüber, danach erscheint der Text.</small>` : ''}
+      ${longLines(p)}
       ${p.kind === 'checkin' ? '<p class="muted small-text">Ohne Text zieht das Objekt beim Zeigen einen Check-in mit Bild (Stimmungsbild und Frage im Wechsel). Auf dem Bildschirm wechselt „Zufall“ ihn; am Zahnrad wählst du nach Kategorie.</p>' : ''}
       ${p.kind === 'angebot' ? '<p class="muted small-text">Zeigt den Stundenablauf groß – aus den Phasen und Minuten dieser Stunde.</p>' : ''}
     </li>`;
@@ -451,6 +492,7 @@ function onInput(e) {
     if (k === 'min') { p.min = Math.max(0, Math.min(240, Math.round(Number(t.value) || 0))); if (e.type === 'change') drawEditor(); return; }
     if (k === 'sol' || k === 'cur' || k === 'part') { p[k] = Number(t.value); if (k === 'part' && e.type === 'change') drawEditor(); return; }
     if (k === 'grid') { p.grid = t.checked; return; }
+    if (k === 'build') { p.cur = t.checked ? 0 : -1; return; }
     if (k === 'must' && p.kind === 'werkstueck' && e.type === 'change') { p.must = t.value; return drawEditor(); }
     if (k === 'kind') { p.kind = t.value; if (!p.min) p.min = KINDS[p.kind].min; p.timer = ''; drawEditor(); return; }
     p[k] = t.value;

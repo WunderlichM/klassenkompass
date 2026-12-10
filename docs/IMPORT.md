@@ -179,6 +179,8 @@ Import im Bereich **Stunden → Importieren** (JSON einfügen oder seit 2.44.0 *
   - `wiederholung` (Wiederholung A–D): `must` Frage, `extra` Antworten A–D (eine Zeile je Karte), `imgs` bis zu vier Bilder (A–D), `sol` richtige Antwort als Buchstabe (`"B"`) – der erste Klick deckt sie auf.
   - `werkstueck` (Werkstück heute): `must` Arbeitsfolge (eine Zeile je Schritt), `imgs` ein Bild des Werkstücks, `cur` heutiger Schritt ab 1 (davor erledigt, danach offen).
   - `bild` (Erklärbild / Tafelbild): `title`, `must` Text (optional), `imgs` ein oder zwei Bilder, `grid: true` = kariert wie ein Tafelbild.
+    Seit 2.51.0 **stiller Impuls Stück für Stück**: `cur: 0` – die Bilder liegen als Ebenen gleicher Größe übereinander (transparente PNG), jeder Klick legt das nächste darüber, danach erscheint `must` (z. B. „Was ist das?\nWas weißt du darüber?“). PNG und WebP bleiben beim Import transparent.
+  - `pause` (seit 2.51.0 als Folie): großes Bild, „Weiter um … Uhr“ aus Beginn und Minuten; `must` optional ein kurzer Hinweis, `imgs` ein eigenes Bild.
   - `abschluss`: `must` zwei Fragen (je Karte eine Zeile), `imgs` optional ein Bild je Karte.
   - Seit 2.52.2 darf jede Folien-Phase `url` haben (nur `https://…`, z. B. ein Video in Google Drive): Auf der Folie erscheint ein Knopf „▶ Video öffnen“ bzw. „Öffnen“, der den Link in einem neuen Tab öffnet.
   - Seit 2.49.0 dürfen in `imgs` auch Bilder der PowerPoint-Vorlage stehen: `"potm:name"` (Dateien in `img/potm/`, z. B. `potm:tuer`, `potm:checkin_rakete`, `potm:quizkarte`). `checkin` und `text` nehmen bis zu zwei Bilder; `checkin` mit Zeilen „A …“ und „B …“ und zwei Bildern = Entweder – oder.

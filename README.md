@@ -4,6 +4,17 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.53.0
+
+Rückmeldung zum Unterrichtsbesuch vom 10.12.2026:
+
+- **Pfeiltasten auch ohne Vollbild:** ← → blättern durch die Phasen einer Stunde auch in der normalen Ansicht, selbst wenn ein Objekt gewählt ist (verschieben mit Alt + Pfeil, Größe mit Umschalt + Pfeil).
+- **Heute im Angebot entschlackt:** wie die POTM-Folie eine Spalte, nummeriert, höchstens fünf kurze Zeilen, nur die Stunde, in der die Folie steht (die Pause trennt die Stunden einer Doppelstunde), rechts Stichwort und Uhrzeit. Kurze Zwischenschritte gehen in der Zeile davor auf, nach dem Aufräumen wird zusammengefasst („Aufräumen, Quiz, Abschluss“).
+- **Stiller Impuls Stück für Stück:** Bildphase mit „Stück für Stück einblenden“ – Bilder als Ebenen, jeder Klick blendet das nächste ein, danach die offene Frage.
+- **Pause als Folie** mit Bild und „Weiter um … Uhr“ statt „1 Pause“.
+- **Aufräumen:** keine Dienstnamen auf der Karte, wenn rechts die Einteilung steht.
+- **Bilder:** Check-in-Bild größer, Bilder bei Ankommen/Vor der praktischen Arbeit nicht mehr abgeschnitten, unbekannte Vorlagenbilder fallen weg (im Editor „fehlt“), PNG bleiben beim Import transparent.
+- **Stichpunkte:** Bausteine und alle Musterfolien gekürzt, Texte auf Folien als Stichpunkte mit Punkt; der Editor meldet Zeilen mit mehr als sechs Wörtern. Neue Musterfolien: Stiller Impuls, Heute kommt Besuch, Video mit Pausen, Ab an den Vorführtisch, Zwischenstopp.
 ## Neu in 2.52.2
 
 - **Link in der Phase:** Jede Folien-Phase kann einen Link haben (z. B. ein Video in Google Drive). Auf der Folie erscheint unten rechts „▶ Video öffnen“ bzw. „Öffnen“; der Link öffnet sich in einem neuen Tab, das Video selbst wird nicht in die App geladen. Im Import: `"url": "https://…"`.
