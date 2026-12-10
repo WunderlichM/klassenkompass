@@ -20,17 +20,20 @@ import * as links from './links.js';
 import * as timetable from './timetable.js';
 import * as lessons from './lessons.js';
 import * as today from './today.js';
+import * as more from './more.js';
 import * as offline from './offline.js';
 import { hooks } from './ui.js';
 import { MUSIC_MODES, musicMode, musicSupported, setMusicMode, testMusic } from './sound.js';
 
-export const VERSION = '2.45.0';
+export const VERSION = '2.46.0';
 // Bereiche (seit 2.0.0 nach Werkzeugen statt nach Fächern)
-const ROUTES = { '': { mod: gruppen, title: 'Gruppen', theme: '#c4501e', cls: 't-technik' },
-  turniere: { mod: turniere, title: 'Turniere & Ranglisten', theme: '#2f6b55', cls: 't-sport' },
-  hallenplaene: { mod: hallen, title: 'Hallenpläne', theme: '#2d6f7d', cls: 't-hall' },
-  quiz: { mod: quiz, title: 'Kartenquiz', theme: '#a65a2a', cls: 't-quiz' },
-  jeopardy: { mod: jeopardy, title: 'Jeopardy', theme: '#a65a2a', cls: 't-quiz', nav: 'quiz' },
+// Seit 2.46.0 unten nur Heute, Bildschirm, Stunden und Mehr – alles zum Vorbereiten (Gruppen, Quiz, Sport) liegt unter „Mehr“
+const ROUTES = { '': { mod: gruppen, title: 'Gruppen', theme: '#c4501e', cls: 't-technik', nav: 'mehr' },
+  turniere: { mod: turniere, title: 'Turniere & Ranglisten', theme: '#2f6b55', cls: 't-sport', nav: 'mehr' },
+  hallenplaene: { mod: hallen, title: 'Hallenpläne', theme: '#2d6f7d', cls: 't-hall', nav: 'mehr' },
+  quiz: { mod: quiz, title: 'Kartenquiz', theme: '#a65a2a', cls: 't-quiz', nav: 'mehr' },
+  jeopardy: { mod: jeopardy, title: 'Jeopardy', theme: '#a65a2a', cls: 't-quiz', nav: 'mehr' },
+  mehr: { mod: more, title: 'Mehr', theme: '#557a3e', cls: 't-today' },
   heute: { mod: today, title: 'Heute', theme: '#557a3e', cls: 't-today' },   // seit 2.44.0 Startseite (mit Stundenplan)
   stunden: { mod: lessons, title: 'Stunden', theme: '#557a3e', cls: 't-lessons' },   // seit 2.42.0
   bildschirm: { mod: screen, title: 'Unterrichtsbildschirm', theme: '#3d5a99', cls: 't-screen' },
@@ -53,17 +56,14 @@ function resolveAlias() {
 // Bereichsleiste: oben in der Kopfzeile, auf dem Handy (seit 2.17.0) als eigene Leiste am unteren Rand
 const NAV = cls => `<nav class="${cls}" aria-label="Bereiche">
       <a href="#/heute" data-route="heute">${icon('clock', 16)}<span>Heute</span></a>
-      <a href="#/" data-route="">${icon('users', 16)}<span>Gruppen</span></a>
-      <a href="#/turniere" data-route="turniere">${icon('trophy', 16)}<span>Turniere</span></a>
-      <a href="#/hallenplaene" data-route="hallenplaene">${icon('hall', 16)}<span>Hallenpläne</span></a>
-      <a href="#/quiz" data-route="quiz">${icon('cards', 16)}<span>Quiz</span></a>
-      <a href="#/stunden" data-route="stunden">${icon('clipboard', 16)}<span>Stunden</span></a>
       <a href="#/bildschirm" data-route="bildschirm">${icon('screen', 16)}<span>Bildschirm</span></a>
+      <a href="#/stunden" data-route="stunden">${icon('clipboard', 16)}<span>Stunden</span></a>
+      <a href="#/mehr" data-route="mehr">${icon('grid', 16)}<span>Mehr</span></a>
     </nav>`;
 function shell() {
   document.getElementById('app').innerHTML = `
   <header class="topbar no-present">
-    <a class="brand" href="#/"><span class="logo">${logo(38)}</span><span><b>KlassenKompass</b><small>Dein Unterricht. Gut organisiert.</small></span></a>
+    <a class="brand" href="#/heute"><span class="logo">${logo(38)}</span><span><b>KlassenKompass</b><small>Dein Unterricht. Gut organisiert.</small></span></a>
     ${NAV('nav')}
     <div class="top-tools">
       <button type="button" class="status" id="status" title="Alle Daten bleiben auf diesem Gerät">${icon('check', 14)} Auf diesem Gerät gespeichert</button>
@@ -387,12 +387,10 @@ function tour({ force = false } = {}) {
   if (!force && store.get().welcomed) return;
   const steps = [
     { ic: logo(34), title: 'Willkommen bei KlassenKompass', html: `<p>Deine Helfer für den Unterricht an einem Ort:</p>
-      <ul class="tour-list"><li>${icon('users')}<span><b>Gruppen</b> – Lerngruppen anlegen, Sitzordnung oder Teams per Zufall verteilen.</span></li>
-      <li>${icon('trophy')}<span><b>Turniere</b> – jeder gegen jeden, K.-o. und King of the Court ohne Ausscheiden, dazu Einzelranglisten.</span></li>
-      <li>${icon('hall')}<span><b>Hallenpläne</b> – Hallen schräg von oben zeichnen, nach Themen ordnen und als Schüleransicht drucken.</span></li>
-      <li>${icon('cards')}<span><b>Quiz</b> – Kartenquiz: Kinder heben Antwortkarten, das Handy scannt die ganze Klasse.</span></li>
-      <li>${icon('screen')}<span><b>Bildschirm</b> – Timer, Stoppuhren, Zufallsauswahl, Glücksrad, Auftragskarte, Anzeigetafel, Tafel und mehr groß zeigen.</span></li>
-      <li>${icon('camera')}<span><b>Delay-Cam</b> – als Objekt im Bildschirm: Kamerabild mit Verzögerung, Übung machen, umdrehen, sich selbst sehen – mit Zeitlupe.</span></li></ul>
+      <ul class="tour-list"><li>${icon('clock')}<span><b>Heute</b> – deine Stunden des Tages mit „Stunde starten“ und die Werkzeuge, die du täglich brauchst.</span></li>
+      <li>${icon('screen')}<span><b>Bildschirm</b> – Timer, Zufallsauswahl, Auftragskarte, Tafel, Delay-Cam und mehr groß für die Klasse.</span></li>
+      <li>${icon('clipboard')}<span><b>Stunden</b> – Stunden aus Musterfolien planen und wie eine PowerPoint durchklicken.</span></li>
+      <li>${icon('grid')}<span><b>Mehr</b> – Lerngruppen und Sitzpläne, Quiz und Jeopardy, für Sport Turniere und Hallenpläne.</span></li></ul>
       <p class="muted small-text">Zum Ausprobieren sind zwei Demo-Lerngruppen mit erfundenen Namen angelegt. Du kannst sie jederzeit löschen.</p>` },
     { ic: icon('check', 30), title: 'Deine Daten', html: `<ul class="help-list">
       <li>Bitte <b>nur Vornamen</b> eintragen (optional die Klasse).</li>
@@ -436,8 +434,8 @@ theme.init(() => { if (document.querySelector('meta[name=theme-color]')) setThem
 addEventListener('hashchange', navigate);
 links.listenLaunches();
 const startedWithLink = location.hash.includes('?');   // Direktlink (z. B. aus PowerPoint): nicht wegspringen
-// Startseite (seit 2.44.0): ohne Adresse und mit Stundenplan „Heute“
-if (!/^#\/?./.test(location.hash) && store.get().timetable?.rows?.length) history.replaceState(null, '', location.pathname + location.search + '#/heute');
+// Startseite (seit 2.44.0, seit 2.46.0 immer): ohne Adresse „Heute“
+if (!/^#\/?./.test(location.hash)) history.replaceState(null, '', location.pathname + location.search + '#/heute');
 navigate();
 tour();
 // Stundenplan (seit 2.41.0): Leiste „Jetzt“ und auf Wunsch automatischer Wechsel zur laufenden Stunde

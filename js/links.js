@@ -4,6 +4,7 @@
 //   #/bildschirm?vorlage=Arbeitsphase            Bildschirm mit dieser Vorlage (Auftragskarte, Timer …) geladen
 //     &ansicht=gross                             … gleich in der Großen Ansicht
 //     &start=1                                   … Timer der Vorlage laufen sofort los
+//   #/bildschirm?neu=egg                         (seit 2.46.0) ein Objekt dazulegen (Art wie in der Leiste: egg, circle, pick, dcam …)
 //   #/bildschirm?a=<Auftrag>&ansicht=gross&start=1   (seit 2.37.0) Auftragskarte und Timer direkt aus dem Link, ohne Vorlage:
 //     a = JSON { t: Titel, p: Pflicht, z: Zusatz, m: Material, h: Hilfe (je Zeilen mit \n), s: Sekunden }, mit
 //     deflate-raw gepackt und base64url-kodiert (kurz genug für PowerPoint). Lesbar geht auch: pflicht=, zusatz=,

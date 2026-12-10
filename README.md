@@ -4,6 +4,12 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.46.0
+
+- **Aufgeräumt:** Unten bzw. oben nur noch **Heute, Bildschirm, Stunden und Mehr**. Lerngruppen, Quiz, Jeopardy, Stundenplan und Einstellungen liegen unter „Mehr“; Turniere und Hallenpläne erscheinen dort nur, wenn eine Lerngruppe das Fach Sport hat (oder per „Jetzt einblenden“).
+- **Heute ist die Startseite:** oben groß die laufende oder nächste Stunde mit „Stunde starten“, darunter **Schnellstart** (Ei-Timer, Kreis-Timer, Zufallsname, Gruppen bilden, Quiz, Check-in, Delay-Cam), dann die übrigen Stunden.
+- **Bildschirm:** In der Leiste stehen vorn die acht meistgenutzten Objekte (auf diesem Gerät gezählt), alle anderen unter „Weitere“. Neuer Direktlink `#/bildschirm?neu=egg` legt ein Objekt dazu.
+
 ## Neu in 2.45.0
 
 - **Phasen-Vorlagen wie Musterfolien:** Im Ablauf einer Stunde „Aus Vorlage …“ – über 50 Muster aus der PowerPoint-Vorlage (Ankommen, Check-in, Wiederholung, Werkstück heute, Bildfolge, Aufräumen, Abschluss …), mit Suche. Einfügen, Text und Bilder anpassen, fertig. Jede Phase lässt sich mit dem Stern als eigene Vorlage speichern und so wieder einbauen.

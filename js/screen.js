@@ -48,6 +48,22 @@ const ADD_GROUPS = (() => {
   return rest.length ? [...g, ['Weitere', rest]] : g;
 })();
 
+// Leiste (seit 2.46.0): vorn nur die meistgenutzten Objekte (auf diesem Gerät gezählt), der Rest unter „Weitere“
+const USE_KEY = 'klassenkompass.addUse', ALL_KEY = 'klassenkompass.addAll', TOP_N = 8;
+const TOP_DEFAULT = ['egg', 'circle', 'pick', 'checkin', 'task', 'noise', 'signal', 'board'];
+const readUse = () => { try { return JSON.parse(localStorage.getItem(USE_KEY) || '{}') || {}; } catch { return {}; } };
+function countUse(kind) { const u = readUse(); u[kind] = (u[kind] || 0) + 1; try { localStorage.setItem(USE_KEY, JSON.stringify(u)); } catch {} }
+let topCache = null;   // je Aufruf des Bereichs fest, damit die Knöpfe beim Klicken nicht springen
+function topKinds() {
+  if (topCache) return topCache;
+  const u = readUse(), ok = k => allAdd.some(a => a.kind === k);
+  const used = Object.keys(u).filter(ok).sort((a, b) => u[b] - u[a]).slice(0, TOP_N);
+  return (topCache = [...used, ...TOP_DEFAULT.filter(k => !used.includes(k))].slice(0, TOP_N));
+}
+let showAll = (() => { try { return localStorage.getItem(ALL_KEY) === '1'; } catch { return false; } })();
+const sportOn = () => { try { if (localStorage.getItem('klassenkompass.showSport') === '1') return true; } catch {} return groups.list().some(groups.isSport); };
+const addBtn = a => `<button class="add-btn" data-act="add" data-kind="${a.kind}">${icon(a.ic, 18)}<span>${a.label}</span></button>`;
+
 let root = null, raf = 0, selected = null, scale = 1, muted = false;
 const alarms = new Map(); // eingeplante Endtöne je Timer: Schlüssel id:endsAt → Wiedergabe
 const lastPhase = new Map(), lastCount = new Map();
@@ -69,7 +85,7 @@ const wid = id => scr().widgets.find(w => w.id === id);
 const patch = (id, fn, opts) => store.update(s => { const w = s.screen.widgets.find(x => x.id === id); if (w) fn(w); }, opts);
 
 export function mount(el) {
-  root = el; shellKey = '';
+  root = el; shellKey = ''; topCache = null;
   const off = store.subscribe(() => draw());
   el.onclick = onClick;
   el.onchange = onChange;
@@ -112,6 +128,12 @@ export function openLink(p) {
     show();
     toast('Check-in geöffnet.', { action: 'Rückgängig', onAction: () => store.update(s => { s.screen.background = before.background; s.screen.widgets = before.widgets; }) });
     return;
+  }
+  if (!name && p.has('neu')) {   // seit 2.46.0: ein Objekt dazulegen, z. B. #/bildschirm?neu=egg (Schnellstart auf „Heute“)
+    links.clear();
+    const kind = String(p.get('neu') || '');
+    if (allAdd.some(a => a.kind === kind)) { addWidget(kind); toast(`${allAdd.find(a => a.kind === kind).label} hinzugefügt.`); }
+    show(); return;
   }
   if (!name) { links.clear(); show(); return; }
   links.resolve(() => links.byName(scr().layouts || [], name, 'name'), l => {
@@ -181,7 +203,8 @@ function shellHtml(s, presenting) {
     </div>
     ${lessons.navHtml() || tplNavHtml()}
     <div class="dock no-present">
-      ${favRow(s)}${ADD_GROUPS.map(([cat, kinds]) => `<div class="add-row" role="group" aria-label="${cat}"><span class="add-cat">${cat}</span>${kinds.map(k => allAdd.find(a => a.kind === k)).filter(Boolean).map(a => `<button class="add-btn" data-act="add" data-kind="${a.kind}">${icon(a.ic, 18)}<span>${a.label}</span></button>`).join('')}</div>`).join('')}
+      ${favRow(s)}<div class="add-row top-row" role="group" aria-label="Häufig"><span class="add-cat">Häufig</span>${topKinds().map(k => addBtn(allAdd.find(a => a.kind === k))).join('')}<button class="add-btn more-btn" data-act="add-all" aria-expanded="${showAll}">${icon(showAll ? 'up' : 'down', 18)}<span>${showAll ? 'Weniger' : 'Weitere'}</span></button></div>
+      ${showAll ? ADD_GROUPS.map(([cat, kinds]) => `<div class="add-row" role="group" aria-label="${cat}"><span class="add-cat">${cat}</span>${kinds.map(k => allAdd.find(a => a.kind === k)).filter(Boolean).filter(a => a.kind !== 'hall' || sportOn()).map(addBtn).join('')}</div>`).join('') : ''}
       <div class="dock-row">
         <span class="muted small-text dock-hint">Objekte an freien Stellen ziehen · Ecke für die Größe · Pfeiltasten zum Verschieben</span><span class="muted small-text stack-hint">Auf dem Handy stehen alle Objekte groß untereinander; „Große Ansicht“ füllt den ganzen Bildschirm. Die freie Anordnung zeigen PC und Tablet.</span>
         <button class="btn ghost sm" data-act="layouts" title="Anordnungen speichern und wieder laden, z. B. Ankommen, Arbeitsphase, Aufräumen">${icon('layers', 15)} Vorlagen${s.layouts?.length ? ` <span class="badge">${s.layouts.length}</span>` : ''}</button>
@@ -631,6 +654,7 @@ function freeSpot(wd, ht) {
 }
 function addWidget(kind) {
   if (scr().widgets.length >= MAX_WIDGETS) return toast(`Höchstens ${MAX_WIDGETS} Objekte pro Bildschirm.`);
+  countUse(kind);
   const base = { id: uid(), label: allAdd.find(a => a.kind === kind).label };
   let w;
   if (['digital', 'circle', 'egg', 'mochi', 'mouse'].includes(kind)) w = { ...base, type: 'timer', style: kind, durationMs: kind === 'egg' ? 180000 : 300000, remainingMs: kind === 'egg' ? 180000 : 300000, endsAt: null, sound: true, width: kind === 'digital' ? 340 : kind === 'mouse' ? 340 : 280, height: kind === 'digital' ? 230 : 360 };
@@ -737,6 +761,7 @@ async function onClick(e) {
       break;
     }
     case 'add': addWidget(b.dataset.kind); break;
+    case 'add-all': showAll = !showAll; try { localStorage.setItem(ALL_KEY, showAll ? '1' : '0'); } catch {} draw(); break;
     case 'add-fav': addFav(b.dataset.fav); break;
     case 'fav': if (w) saveFav(w); break;
     case 'fav-del': { const f = (scr().favs || []).find(x => x.id === b.dataset.fav); if (f && await confirmDialog('Favorit entfernen', `„${f.name}“ aus den Favoriten entfernen? Objekte auf dem Bildschirm bleiben.`)) store.update(s => { s.screen.favs = (s.screen.favs || []).filter(x => x.id !== f.id); }); break; }

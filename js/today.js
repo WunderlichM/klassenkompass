@@ -41,13 +41,18 @@ function slotHtml(r, iso, now, big) {
     <div class="td-act">${act}</div></li>`;
 }
 
+// Schnellstart (seit 2.46.0): die Werkzeuge, die man jeden Tag braucht – ein Tipp öffnet sie im Bildschirm
+const TOOLS = [['#/bildschirm?neu=egg', 'egg', 'Ei-Timer'], ['#/bildschirm?neu=circle', 'clock', 'Kreis-Timer'], ['#/bildschirm?neu=pick', 'dice', 'Zufallsname'],
+  ['#/sport', 'shuffle', 'Gruppen bilden'], ['#/quiz', 'cards', 'Quiz starten'], ['#/bildschirm?checkin=wechsel&ansicht=gross', 'chat', 'Check-in'], ['#/bildschirm?neu=dcam', 'camera', 'Delay-Cam']];
+const toolsHtml = () => `<section class="td-tools" aria-label="Schnellstart"><h2 class="td-h2">Schnellstart</h2><div class="td-tool-row">${TOOLS.map(([h, ic, l]) => `<a class="td-tool" href="${h}">${icon(ic, 22)}<span>${l}</span></a>`).join('')}</div></section>`;
+
 function draw() {
   if (!root) return;
   const t = store.get().timetable, now = Date.now(), today = new Date();
   if (!t?.rows?.length) {
     root.innerHTML = `<section class="page today-page"><div class="page-head"><div><p class="eyebrow">${esc(dayLabel(today))}</p><h1>Heute<span class="dot">.</span></h1></div></div>
       <div class="card ls-empty"><p><b>Noch kein Stundenplan.</b> Trag deinen Stundenplan einmal ein – dann steht hier jeden Morgen, was ansteht: deine Stunden mit „Stunde starten“ oder „Stunde planen“.</p>
-      <button type="button" class="btn primary sm" data-a="tt">${icon('clock', 14)} Stundenplan eintragen</button> <a class="btn ghost sm" href="#/stunden">Zu den Stunden</a></div></section>`;
+      <button type="button" class="btn primary sm" data-a="tt">${icon('clock', 14)} Stundenplan eintragen</button> <a class="btn ghost sm" href="#/stunden">Zu den Stunden</a></div>${toolsHtml()}</section>`;
     return;
   }
   const iso = isoOf(today), slots = timetable.lessonsOn(today.getTime());
@@ -60,12 +65,14 @@ function draw() {
     const d = new Date(today); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + i); if (d.getDay() === 6 || d.getDay() === 0) { if (i) break; continue; }
     const di = isoOf(d); timetable.lessonsOn(d.getTime()).forEach(r => { if (r.gid && timetable.areaOf(r) !== 'gruppen' && !lessonOf(r, di) && !(i === 0 && now >= r.end)) open++; });
   }
-  const rest = slots.filter(r => now < r.end);
+  const rest = slots.filter(r => now < r.end), hero = rest[0] || null, others = slots.filter(r => r !== hero);
   root.innerHTML = `<section class="page today-page">
     <div class="page-head"><div><p class="eyebrow">${esc(dayLabel(today))}</p><h1>Heute<span class="dot">.</span></h1>
       <p class="sub">${slots.length ? rest.length ? `${slots.length} Stunde${slots.length === 1 ? '' : 'n'} heute${rest.length < slots.length ? `, noch ${rest.length}` : ''}.` : 'Für heute ist der Unterricht vorbei.' : 'Heute kein Unterricht.'}</p></div>
       <div class="head-btns"><a class="btn ghost" href="#/stunden">${icon('list', 16)} Woche planen${open ? ` <span class="badge warn">${open} offen</span>` : ''}</a><button type="button" class="btn ghost" data-a="tt">${icon('clock', 16)} Stundenplan</button></div></div>
-    ${slots.length ? `<ol class="td-list">${slots.map(r => slotHtml(r, iso, now, true)).join('')}</ol>` : ''}
+    ${hero ? `<p class="td-kicker">${now >= hero.start - 5 * 60000 ? 'Jetzt' : 'Als Nächstes'}</p><ol class="td-list td-hero">${slotHtml(hero, iso, now, true)}</ol>` : ''}
+    ${toolsHtml()}
+    ${others.length ? `<h2 class="td-h2">${hero ? 'Weitere Stunden heute' : 'Heute'}</h2><ol class="td-list">${others.map(r => slotHtml(r, iso, now, true)).join('')}</ol>` : ''}
     ${nd ? `<h2 class="td-h2">${esc(dayLabel(nd))}</h2><ol class="td-list small">${nslots.map(r => slotHtml(r, isoOf(nd), now, false)).join('')}</ol>` : ''}
   </section>`;
 }

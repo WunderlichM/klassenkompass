@@ -1,0 +1,56 @@
+// „Mehr“ (seit 2.46.0): alles, was man zum Vorbereiten braucht und nicht täglich im Unterricht –
+// Lerngruppen, Quiz und Jeopardy, für Sport Turniere und Hallenpläne, dazu Stundenplan und Einstellungen.
+// Turniere und Hallenpläne stehen nur da, wenn eine Lerngruppe das Fach Sport hat (oder man sie hier einblendet).
+import * as store from './store.js';
+import * as groups from './groups.js';
+import * as timetable from './timetable.js';
+import { esc, icon } from './ui.js';
+
+const SPORT_KEY = 'klassenkompass.showSport';
+const forced = () => { try { return localStorage.getItem(SPORT_KEY) === '1'; } catch { return false; } };
+export const hasSport = () => forced() || groups.list().some(groups.isSport);
+
+let root = null;
+export function mount(el) {
+  root = el;
+  el.onclick = onClick;
+  const off = store.subscribe(draw);
+  draw();
+  return () => { off(); el.onclick = null; root = null; };
+}
+
+const tile = (href, ic, title, text, attr = '') => { const inner = `${icon(ic, 26)}<span><b>${esc(title)}</b><small>${esc(text)}</small></span>`;
+  return href ? `<a class="mo-tile card" href="${href}">${inner}</a>` : `<button type="button" class="mo-tile card" ${attr}>${inner}</button>`; };
+
+function draw() {
+  if (!root) return;
+  const s = store.get(), n = groups.list().length, sport = hasSport(), q = (s.quiz?.sets || []).length;
+  root.innerHTML = `<section class="page more-page">
+    <div class="page-head"><div><p class="eyebrow">Vorbereiten und Einstellen</p><h1>Mehr<span class="dot">.</span></h1>
+      <p class="sub">Was du nicht jeden Tag brauchst. Für den Unterricht reichen Heute, Bildschirm und Stunden.</p></div></div>
+    <h2 class="mo-h2">Klassen und Inhalte</h2>
+    <div class="mo-grid">
+      ${tile('#/', 'users', 'Lerngruppen', `${n} Lerngruppe${n === 1 ? '' : 'n'} · Namen, Sitzplan, Teams per Zufall`)}
+      ${tile('#/quiz', 'cards', 'Quiz', `${q ? q + (q === 1 ? ' Fragensatz · ' : ' Fragensätze · ') : ''}Kartenquiz mit Antwortkarten`)}
+      ${tile('#/jeopardy', 'grid', 'Jeopardy', 'Spielbretter für Wiederholungsstunden')}
+    </div>
+    ${sport ? `<h2 class="mo-h2">Sport</h2><div class="mo-grid">
+      ${tile('#/turniere', 'trophy', 'Turniere & Ranglisten', 'Jeder gegen jeden, K.-o., King of the Court')}
+      ${tile('#/hallenplaene', 'hall', 'Hallenpläne', 'Hallen zeichnen, Aufbauten planen, drucken')}
+    </div>` : ''}
+    <h2 class="mo-h2">Einstellungen</h2>
+    <div class="mo-grid">
+      ${tile('', 'clock', 'Stundenplan', `${s.timetable?.rows?.length ? s.timetable.rows.length + ' Einträge · ' : ''}Zeiten und Unterricht eintragen`, 'data-a="tt"')}
+      ${tile('', 'gear', 'Daten, Konto und Hilfe', 'Konto, App-Sperre, Design, Sicherung, Import', 'data-a="menu"')}
+    </div>
+    <p class="muted small-text mo-foot">${sport ? (forced() && !groups.list().some(groups.isSport) ? '<button type="button" class="link" data-a="sport-off">Sport-Bereiche wieder ausblenden</button>' : 'Sport erscheint, weil eine Lerngruppe das Fach Sport hat.') : 'Turniere und Hallenpläne erscheinen, sobald eine Lerngruppe das Fach Sport hat. <button type="button" class="link" data-a="sport-on">Jetzt einblenden</button>'}</p>
+  </section>`;
+}
+
+function onClick(e) {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const a = b.dataset.a;
+  if (a === 'tt') return timetable.editDialog();
+  if (a === 'menu') return document.getElementById('menu-btn')?.click();
+  if (a === 'sport-on' || a === 'sport-off') { try { localStorage.setItem(SPORT_KEY, a === 'sport-on' ? '1' : '0'); } catch {} draw(); }
+}
