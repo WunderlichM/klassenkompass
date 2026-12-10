@@ -133,7 +133,10 @@ function draw() {
 function fitPresent() {
   const el = root?.querySelector('.quiz-run .qs, .quiz-podium .qs'); if (!el) return;
   if (!document.body.classList.contains('presenting')) { el.style.zoom = ''; return; }
-  if (!fitZoom(el, { own: true, max: 2.5 })) el.style.zoom = '0.25';
+  // seit 2.44.2: Die Leiste mit den Tieren steht in der großen Ansicht fest am unteren Rand – die Fragekarte endet darüber
+  const kids = root.querySelector('.quiz-run .kids-card'), vh = () => window.visualViewport?.height || innerHeight;
+  const ok = kids ? () => el.getBoundingClientRect().bottom <= vh() - kids.offsetHeight - 6 : null;
+  if (!fitZoom(el, { own: true, max: 2.5, ok })) el.style.zoom = '0.25';
   // Bilder, die erst noch laden, ändern die Höhe: danach noch einmal einpassen
   el.querySelectorAll('img').forEach(img => { if (!img.complete) img.addEventListener('load', () => fitPresent(), { once: true }); });
 }
@@ -431,7 +434,7 @@ function drawRun(s) {
         </div>
       </div>
     </div>
-    <div class="card">
+    <div class="card kids-card">
       <div class="card-head small"><h3>${icon('users', 16)} ${esc(s.className)}</h3>
         <div class="tools no-present"><label class="check"><input type="checkbox" data-act="auto" ${Q().autoReveal !== false ? 'checked' : ''}> Automatisch auflösen, wenn alle geantwortet haben</label>
         <label class="check"><input type="checkbox" data-act="names" ${showNames ? 'checked' : ''}> Antworten bei den Tieren zeigen</label></div></div>

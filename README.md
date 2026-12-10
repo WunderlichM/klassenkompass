@@ -4,6 +4,10 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.44.3
+
+- **Quiz in der großen Ansicht:** Die Tiere stehen als schmale Leiste fest am unteren Rand (ohne Namen) – sichtbar, wer schon geantwortet hat; die Fragekarte passt sich darüber ein.
+
 ## Neu in 2.44.2
 
 - **Quiz startet direkt:** Ein Quiz-Link (aus einer Stunde, der Leiste oder einer Folie, `#/quiz?satz=…`) startet das Quiz gleich in der großen Ansicht; läuft derselbe Fragensatz schon, geht es dort weiter (`&start=0` wählt nur aus).

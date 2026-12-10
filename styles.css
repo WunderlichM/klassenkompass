@@ -2635,3 +2635,11 @@ body.t-today #nowbar { display: none; }
 .ql-animals .ql-add { background: transparent; border: 3px dashed rgba(255,255,255,.85); box-shadow: none; color: #fff; }
 .ql-animals .ql-add:hover { background: rgba(255,255,255,.18); }
 .ql-pick { display: flex; flex-wrap: wrap; gap: 6px; } .ql-pick .btn { display: inline-flex; align-items: center; gap: 6px; }
+/* Quiz in der großen Ansicht (2.44.2): Tiere fest unten, kompakt – sichtbar, wer schon geantwortet hat */
+body.presenting .quiz-run .card.kids-card { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; margin: 0 !important; border-radius: 16px 16px 0 0; padding: 6px 12px calc(6px + env(safe-area-inset-bottom)) !important; max-height: 34vh; overflow: auto; box-shadow: 0 -6px 20px -10px rgba(0,0,0,.3); }
+body.presenting .quiz-run .kids-card .card-head { display: none; }
+body.presenting .quiz-run .kids-card .tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; }
+body.presenting .quiz-run .kids-card .tile { min-height: 0; padding: 4px 8px 4px 6px; gap: 4px; font-size: 15px; border-radius: 999px; }
+body.presenting .quiz-run .kids-card .tile .t-name, body.presenting .quiz-run .kids-card .tile small { display: none; }
+body.presenting .quiz-run .kids-card .tile svg.animal { width: 1.9em; height: 1.9em; }
+body.presenting .quiz-run .kids-card .tile.absent { display: none; }
