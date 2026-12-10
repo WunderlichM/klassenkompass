@@ -4,6 +4,12 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.46.2
+
+- **Kein automatisches Weiterblättern mehr:** Eine Stunde geht nur per Klick, Taste oder Leiste weiter. „Stunde starten“ beginnt mit der ersten Phase; läuft die Stunde schon, geht es dort weiter.
+- **Timer richten sich nach der Uhr:** Während der Stunde endet der Timer einer Phase zur geplanten Endzeit – früher weitergeklickt heißt mehr Zeit, später weniger. Ist die Zeit der Phase schon um, läuft er mit der geplanten Länge.
+- **Leiste der Stunde rechts unten** (auch im Quiz), damit Texte unten in der Mitte frei bleiben.
+
 ## Neu in 2.46.1
 
 - **Quiz in der Stunde:** Unten links steht auch im Quiz (und Jeopardy) die Leiste der Stunde – über sie geht es zur vorigen, nächsten oder einer beliebigen Phase, in der großen Ansicht bleibt es groß. Die Tastatur steuert weiter das Quiz.

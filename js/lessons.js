@@ -93,9 +93,13 @@ export function buildPhase(l, idx, now = clockNow()) {
     default: ws.push(task({ must: p.must, extra: '', material: '', help: '' }, { must: titleOf(p), extra: '', material: '', help: '' }));
   }
   if (hasTimer) {
-    // Läuft die Phase laut Uhr gerade (Tag der Stunde, mit Anfangszeit), endet der Timer mit der Phase
-    const win = phaseWindow(l, idx, now), endsAt = win && now >= win[0] && now < win[1] ? win[1] : now + ms;
-    ws.push({ id: uid(), label: timer === 'egg' ? 'Ei' : 'Kreis', type: 'timer', style: timer === 'egg' ? 'egg' : 'circle', durationMs: ms, remainingMs: ms, endsAt, sound: true, x: 900, y: 20, width: 360, height: 380 });
+    // Seit 2.46.2 passt sich der Timer der Uhr an: Während der Stunde (Tag der Stunde, mit Anfangszeit) endet er zur
+    // geplanten Endzeit der Phase – wer früher weiterklickt, bekommt mehr Zeit, wer später kommt, weniger. Ist die Zeit
+    // der Phase schon um oder hat die Stunde noch nicht begonnen, läuft er mit der geplanten Länge.
+    const win = phaseWindow(l, idx, now), first = phaseWindow(l, 0, now);
+    const fit = win && first && now >= first[0] - 5 * 60000 && win[1] - now >= 60000;
+    const dur = fit ? Math.round((win[1] - now) / 1000) * 1000 : ms;
+    ws.push({ id: uid(), label: timer === 'egg' ? 'Ei' : 'Kreis', type: 'timer', style: timer === 'egg' ? 'egg' : 'circle', durationMs: dur, remainingMs: dur, endsAt: now + dur, sound: true, x: 900, y: 20, width: 360, height: 380 });
     ws.push(agendaWidget(l, 416, 284));
   } else ws.push(agendaWidget(l, 20, 680));
   return ws;
@@ -129,7 +133,8 @@ export function show(l, idx, { from, big = false } = {}) {
   if (before) toast(`${l.title || 'Stunde'} – ${titleOf(p)}.`, { action: 'Rückgängig', onAction: () => store.update(s => { s.screen.background = before.background; s.screen.widgets = before.widgets; delete s.screen.lesson; }) });
 }
 export function present(l, idx) {
-  const i = Number.isInteger(idx) ? idx : phaseByClock(l) ?? 0;
+  // Seit 2.46.2 ohne Sprung nach der Uhr: Beginn mit der ersten Phase, eine schon laufende Stunde geht an ihrer Stelle weiter
+  const cur = store.get().screen.lesson, i = Number.isInteger(idx) ? idx : cur?.id === l.id && l.phases[cur.idx] ? cur.idx : 0;
   if (location.hash.startsWith('#/bildschirm')) document.body.classList.add('presenting');
   show(l, i, { from: 'start', big: true });
 }
@@ -194,17 +199,7 @@ export function navClick(b) {
   if (a === 'prev') step(-1); else if (a === 'next') step(1);
   else if (a === 'end') store.update(s => { delete s.screen.lesson; });
 }
-// Nach der Uhr weiterblättern (Stunde mit „folgt der Uhr“): nur beim Wechsel der Phase, nicht beim Öffnen mitten darin
-let lastClock = null;
-export function clockTick() {
-  const cur = store.get().screen.lesson, l = cur && byId(cur.id);
-  if (!l || !l.follow) { lastClock = null; return; }
-  const i = phaseByClock(l), key = l.id + ':' + i;
-  if (lastClock === null) { lastClock = key; return; }
-  if (key === lastClock) return;
-  lastClock = key;
-  if (i !== null && i !== cur.idx && l.phases[i]?.kind !== 'quiz') show(l, i);
-}
+export function clockTick() {}   // seit 2.46.2 kein automatisches Weiterblättern mehr – weiter nur per Klick, Taste oder Leiste
 
 // ---------- Bereich ----------
 let root = null, editing = null, offStore = null, tab = null, week = 0, pending = null;
@@ -330,7 +325,7 @@ function drawEditor() {
         <label class="field">Beginn<span class="ls-start"><input class="input" type="time" data-l="start" value="${esc(l.start)}">${slot ? `<button type="button" class="link small-text" data-a="from-tt">aus Stundenplan</button>` : ''}</span></label>
       </div>
       ${(() => { const pv = prevOf(l); return pv ? `<p class="ls-prev"><button type="button" class="btn ghost sm" data-a="like-prev">${icon('repeat', 14)} Wie letzte Stunde</button> <span class="muted small-text">übernimmt Thema und Phasen von ${esc(dateLabel(pv.date))} („${esc(pv.title || 'Stunde')}“); „Werkstück heute“ rückt einen Schritt weiter</span></p>` : ''; })()}
-      <label class="check"><input type="checkbox" data-l="follow" ${l.follow ? 'checked' : ''}> Beim Zeigen der Uhr folgen – zur Anfangszeit jeder Phase automatisch weiterblättern (nur am Tag der Stunde)</label>
+      <p class="muted small-text">Weiter geht es nur per Klick, Taste oder Leiste. Die Timer richten sich nach der Uhr: Klickst du früher weiter, laufen sie länger, kommst du später, kürzer – so endet die Stunde pünktlich.</p>
       <p class="ls-sum ${avail !== null && sum > avail ? 'warn' : ''}">${sum} Min. geplant${avail !== null ? ` von ${avail} Min. laut Stundenplan` : ''}${end ? ` · Ende ${end}` : ''}</p>
     </div>
     <ol class="ph-list">${l.phases.map(phaseCard).join('')}</ol>

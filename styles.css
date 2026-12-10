@@ -2530,19 +2530,19 @@ body.t-lessons { --accent: #557a3e; --accent-dark: #4e713a; --accent-soft: #e8f0
 .ph-add { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 30px; }
 .ph-add .chip { border: 1px solid var(--line); border-left: 4px solid var(--fam); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
 /* Weiter/Zurück einer Stunde auf dem Bildschirm */
-.ls-nav { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 40; display: flex; align-items: center; gap: 6px; padding: 5px 6px 5px 6px; border-radius: 999px; background: rgba(255,255,255,.94); border: 1px solid var(--line); box-shadow: 0 8px 24px -10px rgba(30,40,70,.35); font-size: 14px; transition: opacity .3s; }
+.ls-nav { position: fixed; right: 14px; left: auto; bottom: 14px; transform: none; z-index: 40; display: flex; align-items: center; gap: 6px; padding: 5px 6px 5px 6px; border-radius: 999px; background: rgba(255,255,255,.94); border: 1px solid var(--line); box-shadow: 0 8px 24px -10px rgba(30,40,70,.35); font-size: 14px; transition: opacity .3s; }
 .ls-pos { padding: 0 6px; white-space: nowrap; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; } .ls-pos b { color: #557a3e; margin-right: 4px; }
 body.presenting .ls-nav { opacity: .35; } body.presenting .ls-nav:hover, body.presenting .ls-nav:focus-within { opacity: 1; }
 [data-theme="dark"] .ls-nav { background: rgba(38,40,48,.95); }
 .nb-les { font-size: 13px; color: var(--muted); font-weight: 600; }
 /* Stunde wie in PowerPoint (2.43.0): Sprungliste der Phasen */
 button.ls-pos { border: 0; background: none; font: inherit; color: inherit; cursor: pointer; border-radius: 999px; padding: 4px 8px; } button.ls-pos:hover { background: var(--soft); }
-.ls-menu { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); min-width: 300px; max-height: 60vh; overflow: auto; background: var(--surface, #fff); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 16px 40px -14px rgba(30,40,70,.45); padding: 6px; display: grid; gap: 2px; }
+.ls-menu { position: absolute; bottom: calc(100% + 8px); right: 0; left: auto; transform: none; min-width: 300px; max-height: 60vh; overflow: auto; background: var(--surface, #fff); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 16px 40px -14px rgba(30,40,70,.45); padding: 6px; display: grid; gap: 2px; }
 .ls-menu[hidden] { display: none; }
 .ls-menu button { display: grid; grid-template-columns: 26px 1fr auto; gap: 8px; align-items: center; text-align: left; border: 0; background: none; font: inherit; font-size: 14px; color: var(--ink); padding: 7px 10px; border-radius: 10px; cursor: pointer; border-left: 4px solid var(--fam); }
 .ls-menu button span { font-weight: 800; color: var(--fam); } .ls-menu button small { color: var(--muted); }
 .ls-menu button:hover, .ls-menu button.on { background: var(--soft); } .ls-menu button.on { font-weight: 700; }
-body.presenting .ls-nav { bottom: 10px; }
+body.presenting .ls-nav { bottom: 10px; right: 10px; left: auto; }
 /* Bilder einer Phase im Editor */
 .ph-imgs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
 .ph-img { position: relative; width: 92px; height: 70px; border-radius: 10px; border: 1px solid var(--line); background: #fff; display: grid; place-items: center; overflow: hidden; }
@@ -2570,6 +2570,7 @@ body.presenting .ls-nav { bottom: 10px; }
 .sl-letter { position: absolute; left: 0; top: 0; width: 46px; height: 46px; border-radius: 14px 0 14px 0; background: var(--fam); color: #fff; font-weight: 800; font-size: 26px; display: grid; place-items: center; }
 .sl-abcd .sl-card.right { border-color: var(--fam); box-shadow: 0 0 0 5px color-mix(in srgb, var(--fam) 30%, transparent); } .sl-abcd .sl-card.dim { opacity: .3; }
 .sl-solbtn { position: absolute; right: 18px; bottom: 14px; }
+body:has(.ls-nav) .sl-solbtn { bottom: 70px; }   /* 2.46.2: Platz für die Leiste rechts unten */
 .sl-abcd + .sl-solbtn { opacity: .55; } .sl-abcd + .sl-solbtn:hover { opacity: 1; }
 /* Werkstück heute: Fortschrittslinie */
 .sl-prog { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr; gap: 26px; } .sl-prog.with-img { grid-template-columns: 1fr 1.1fr; }
@@ -2689,8 +2690,8 @@ body.presenting .quiz-run .kids-card .tile.absent { display: none; }
 .mo-foot { margin-top: 22px; }
 .add-row .more-btn { opacity: .85; }
 @media (max-width: 600px) { .td-tool-row { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .td-tool { min-height: 66px; padding: 8px 4px; font-size: 11.5px; border-radius: 12px; } .mo-grid { grid-template-columns: 1fr; } }
-/* 2.46.1: Stundenleiste im Quiz – in der großen Ansicht links unten neben den Tieren */
-body.presenting.ls-float .ls-float-wrap .ls-nav { left: 10px; bottom: 10px; transform: none; z-index: 30; opacity: .9; }
-body.presenting.ls-float .ls-float-wrap .ls-menu { left: 0; transform: none; }
-body.presenting.ls-float .quiz-run .card.kids-card { padding-left: 290px !important; }
-@media (max-width: 700px) { body.presenting.ls-float .quiz-run .card.kids-card { padding-left: 12px !important; padding-bottom: 60px !important; } }
+/* 2.46.1: Stundenleiste im Quiz; seit 2.46.2 überall rechts unten, damit Texte unten in der Mitte frei bleiben */
+body.presenting.ls-float .ls-float-wrap .ls-nav { right: 10px; left: auto; bottom: 10px; transform: none; z-index: 30; }
+body.presenting.ls-float .ls-float-wrap .ls-menu { right: 0; left: auto; transform: none; }
+body.presenting.ls-float .quiz-run .card.kids-card { padding-right: 290px !important; }
+@media (max-width: 700px) { body.presenting.ls-float .quiz-run .card.kids-card { padding-right: 12px !important; padding-bottom: 60px !important; } }
