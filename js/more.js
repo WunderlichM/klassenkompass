@@ -1,5 +1,5 @@
 // „Mehr“ (seit 2.46.0): alles, was man zum Vorbereiten braucht und nicht täglich im Unterricht –
-// Lerngruppen, Quiz und Jeopardy, für Sport Turniere und Hallenpläne, dazu Stundenplan und Einstellungen.
+// Stunden (seit 2.48.0, Lerngruppen stehen jetzt oben), Quiz und Jeopardy, für Sport Turniere und Hallenpläne, dazu Stundenplan und Einstellungen.
 // Turniere und Hallenpläne stehen nur da, wenn eine Lerngruppe das Fach Sport hat (oder man sie hier einblendet).
 import * as store from './store.js';
 import * as groups from './groups.js';
@@ -27,10 +27,10 @@ function draw() {
   const s = store.get(), n = groups.list().length, sport = hasSport(), q = (s.quiz?.sets || []).length;
   root.innerHTML = `<section class="page more-page">
     <div class="page-head"><div><p class="eyebrow">Vorbereiten und Einstellen</p><h1>Mehr<span class="dot">.</span></h1>
-      <p class="sub">Was du nicht jeden Tag brauchst. Für den Unterricht reichen Heute, Bildschirm und Stunden.</p></div></div>
+      <p class="sub">Was du nicht jeden Tag brauchst. Für den Unterricht reichen Heute, Bildschirm und Lerngruppen.</p></div></div>
     <h2 class="mo-h2">Klassen und Inhalte</h2>
     <div class="mo-grid">
-      ${tile('#/', 'users', 'Lerngruppen', `${n} Lerngruppe${n === 1 ? '' : 'n'} · Namen, Sitzplan, Teams per Zufall`)}
+      ${tile('#/stunden', 'clipboard', 'Stunden', 'Woche planen, Stunden bearbeiten, Musterfolien')}
       ${tile('#/quiz', 'cards', 'Quiz', `${q ? q + (q === 1 ? ' Fragensatz · ' : ' Fragensätze · ') : ''}Kartenquiz mit Antwortkarten`)}
       ${tile('#/jeopardy', 'grid', 'Jeopardy', 'Spielbretter für Wiederholungsstunden')}
     </div>

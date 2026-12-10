@@ -4,6 +4,11 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.48.0
+
+- **Leiste:** Heute, Bildschirm, Lerngruppen und Mehr. Stunden liegen unter „Mehr“ (und sind über „Heute“ erreichbar).
+- **Quiz als Objekt im Bildschirm:** Fragensatz wählen, starten, Zurück / Auflösen / Weiter / Beenden – ohne den Bereich zu wechseln. Die Antworten kommen wie gewohnt vom Handy („Karten scannen“); die Schrift wächst mit der Größe des Objekts, in der großen Ansicht füllt es den Bildschirm. Auch im Schnellstart auf „Heute“.
+
 ## Neu in 2.47.1
 
 - **Quiz mit der Tastatur:** → / Bild ab / Leertaste nächste Frage (im Startbildschirm „Los geht’s“), ← / Bild auf vorige Frage, Enter oder L Lösung zeigen.

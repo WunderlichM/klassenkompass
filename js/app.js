@@ -25,17 +25,17 @@ import * as offline from './offline.js';
 import { hooks } from './ui.js';
 import { MUSIC_MODES, musicMode, musicSupported, setMusicMode, testMusic } from './sound.js';
 
-export const VERSION = '2.47.1';
+export const VERSION = '2.48.0';
 // Bereiche (seit 2.0.0 nach Werkzeugen statt nach Fächern)
-// Seit 2.46.0 unten nur Heute, Bildschirm, Stunden und Mehr – alles zum Vorbereiten (Gruppen, Quiz, Sport) liegt unter „Mehr“
-const ROUTES = { '': { mod: gruppen, title: 'Gruppen', theme: '#c4501e', cls: 't-technik', nav: 'mehr' },
+// Seit 2.46.0 nur vier Punkte, seit 2.48.0 Heute, Bildschirm, Lerngruppen und Mehr – Stunden (über Heute erreichbar), Quiz und Sport liegen unter „Mehr“
+const ROUTES = { '': { mod: gruppen, title: 'Lerngruppen', theme: '#c4501e', cls: 't-technik' },
   turniere: { mod: turniere, title: 'Turniere & Ranglisten', theme: '#2f6b55', cls: 't-sport', nav: 'mehr' },
   hallenplaene: { mod: hallen, title: 'Hallenpläne', theme: '#2d6f7d', cls: 't-hall', nav: 'mehr' },
   quiz: { mod: quiz, title: 'Kartenquiz', theme: '#a65a2a', cls: 't-quiz', nav: 'mehr' },
   jeopardy: { mod: jeopardy, title: 'Jeopardy', theme: '#a65a2a', cls: 't-quiz', nav: 'mehr' },
   mehr: { mod: more, title: 'Mehr', theme: '#557a3e', cls: 't-today' },
   heute: { mod: today, title: 'Heute', theme: '#557a3e', cls: 't-today' },   // seit 2.44.0 Startseite (mit Stundenplan)
-  stunden: { mod: lessons, title: 'Stunden', theme: '#557a3e', cls: 't-lessons' },   // seit 2.42.0
+  stunden: { mod: lessons, title: 'Stunden', theme: '#557a3e', cls: 't-lessons', nav: 'mehr' },   // seit 2.42.0
   bildschirm: { mod: screen, title: 'Unterrichtsbildschirm', theme: '#3d5a99', cls: 't-screen' },
   delaycam: { mod: delaycam, title: 'Delay-Cam', theme: '#3d5a99', cls: 't-screen', nav: 'bildschirm' } };   // seit 2.41.0 Objekt im Bildschirm; die Adresse setzt es dorthin
 // Frühere Adressen: #/sport öffnet Gruppen → Teams, #/gruppen ist dasselbe wie #/
@@ -57,7 +57,7 @@ function resolveAlias() {
 const NAV = cls => `<nav class="${cls}" aria-label="Bereiche">
       <a href="#/heute" data-route="heute">${icon('clock', 16)}<span>Heute</span></a>
       <a href="#/bildschirm" data-route="bildschirm">${icon('screen', 16)}<span>Bildschirm</span></a>
-      <a href="#/stunden" data-route="stunden">${icon('clipboard', 16)}<span>Stunden</span></a>
+      <a href="#/" data-route="">${icon('users', 16)}<span>Lerngruppen</span></a>
       <a href="#/mehr" data-route="mehr">${icon('grid', 16)}<span>Mehr</span></a>
     </nav>`;
 function shell() {
@@ -390,8 +390,8 @@ function tour({ force = false } = {}) {
     { ic: logo(34), title: 'Willkommen bei KlassenKompass', html: `<p>Deine Helfer für den Unterricht an einem Ort:</p>
       <ul class="tour-list"><li>${icon('clock')}<span><b>Heute</b> – deine Stunden des Tages mit „Stunde starten“ und die Werkzeuge, die du täglich brauchst.</span></li>
       <li>${icon('screen')}<span><b>Bildschirm</b> – Timer, Zufallsauswahl, Auftragskarte, Tafel, Delay-Cam und mehr groß für die Klasse.</span></li>
-      <li>${icon('clipboard')}<span><b>Stunden</b> – Stunden aus Musterfolien planen und wie eine PowerPoint durchklicken.</span></li>
-      <li>${icon('grid')}<span><b>Mehr</b> – Lerngruppen und Sitzpläne, Quiz und Jeopardy, für Sport Turniere und Hallenpläne.</span></li></ul>
+      <li>${icon('users')}<span><b>Lerngruppen</b> – Namen, Sitzplan und Teams per Zufall.</span></li>
+      <li>${icon('grid')}<span><b>Mehr</b> – Stunden aus Musterfolien planen, Quiz und Jeopardy, für Sport Turniere und Hallenpläne.</span></li></ul>
       <p class="muted small-text">Zum Ausprobieren sind zwei Demo-Lerngruppen mit erfundenen Namen angelegt. Du kannst sie jederzeit löschen.</p>` },
     { ic: icon('check', 30), title: 'Deine Daten', html: `<ul class="help-list">
       <li>Bitte <b>nur Vornamen</b> eintragen (optional die Klasse).</li>

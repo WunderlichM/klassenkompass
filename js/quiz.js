@@ -1196,3 +1196,56 @@ function diffDialog() {
     <p class="muted small-text">Je Frage, im Fenster der Frage unter „Differenzierung“: <b>Sternchenfrage</b> (zählt nur, wenn sie richtig ist), <b>Thema</b> (die Auswertung zeigt je Thema, wer noch Hilfe braucht), <b>Tipp</b> und die <b>G-Fassung</b>. Welches Tier G bearbeitet, steht nur in der App; wer das Tier ist, weiterhin nur auf deinem Zuordnungsblatt.</p>`,
     onSubmit: fd => store.update(s => { s.quiz.diff = { second: fd.get('second') === 'on', levels: fd.get('levels') === 'on', podium: fd.get('podium') === 'on', goal: Math.max(0, Math.min(100, Math.round(Number(fd.get('goal')) || 0))), speak: fd.get('speak') === 'on' }; }) });
 }
+
+// ======================================================================
+// Quiz als Objekt im Bildschirm (seit 2.48.0): Fragensatz wählen, starten, Fragen durchgehen und auflösen, ohne den
+// Bereich zu wechseln. Die Antworten kommen wie gewohnt vom Handy („Karten scannen“) oder werden im Bereich Quiz
+// erfasst. Das Objekt zeigt nur den laufenden Durchgang dieses Geräts.
+// ======================================================================
+export function widgetHtml() {
+  const s = running();
+  if (!s) {
+    const sets = Q().sets.filter(t => t.questions.length), cur = Q().activeSetId;
+    return `<div class="qw qw-pick"><p class="qw-kick">${icon('cards', 18)} Kartenquiz</p>
+      ${sets.length ? `<select class="select qw-sel" data-qw-set aria-label="Fragensatz">${sets.map(t => `<option value="${esc(t.id)}" ${t.id === cur ? 'selected' : ''}>${esc(t.title)} (${t.questions.length})</option>`).join('')}</select>
+      <button type="button" class="btn primary qw-go" data-act="qw-start">${icon('play', 18)} Quiz starten</button>` : '<p class="muted">Noch kein Fragensatz – im Bereich Quiz anlegen.</p>'}
+      <a class="link small-text" href="#/quiz">Zum Bereich Quiz</a></div>`;
+  }
+  const q = s.questions[s.index], pres = present(s), answered = pres.filter(x => q.answers[x.id] !== undefined).length;
+  const shown = s.reveal ? q.answers : null, counts = shown ? countsOf(shown, q.options.length) : [], votes = counts.reduce((a, b) => a + b, 0);
+  const pct = i => (votes ? Math.round(counts[i] / votes * 100) : 0);
+  return `<div class="qw">
+    <div class="qw-top"><span class="qw-pos">Frage ${s.index + 1}/${s.questions.length}</span><span class="qw-title">${esc(s.title)}</span><span class="qw-cnt ${answered === pres.length && pres.length ? 'full' : ''}">${answered}/${pres.length}</span></div>
+    <p class="qw-q">${esc(q.text || 'Frage ' + (s.index + 1))}</p>
+    <div class="qw-opts n${q.options.length}">${q.options.map((t, i) => `<div class="qw-opt l${i} ${s.reveal && q.correct === i ? 'correct' : ''} ${s.reveal && q.correct !== null && q.correct !== i ? 'wrong' : ''}">
+      <b>${LETTERS[i]}</b><span>${esc(t)}</span>${shown ? `<small>${counts[i]} · ${pct(i)} %</small>` : ''}</div>`).join('')}</div>
+    <div class="qw-ctl"><button type="button" class="btn ghost sm" data-act="qw-prev" ${s.index ? '' : 'disabled'}>${icon('back', 15)} Zurück</button>
+      <button type="button" class="btn ${s.reveal ? 'ghost' : 'primary'} sm" data-act="qw-reveal">${s.reveal ? 'Ausblenden' : 'Auflösen'}</button>
+      <button type="button" class="btn ghost sm" data-act="qw-next" ${s.index < s.questions.length - 1 ? '' : 'disabled'}>Weiter ${icon('forward', 15)}</button>
+      <button type="button" class="btn ghost sm qw-end" data-act="qw-end">${icon('x', 14)} Beenden</button></div>
+  </div>`;
+}
+export function widgetAct(act, b) {
+  if (act === 'qw-start') {
+    const id = b.closest('.widget')?.querySelector('[data-qw-set]')?.value, t = Q().sets.find(x => x.id === id); if (!t) return;
+    store.update(s => {
+      if (t.classId && t.classId !== ALL && s.quiz.classes.some(c => c.id === t.classId)) s.quiz.activeClassId = t.classId;
+      s.quiz.activeSetId = t.id;
+    });
+    if (!t.classId) store.update(s => { const c = s.quiz.classes.find(x => x.id === s.quiz.activeClassId); const x = s.quiz.sets.find(y => y.id === t.id); if (c && x) x.classId = c.id; });
+    start(false);
+    const r = running(); if (r) begun.add(r.id);
+    return;
+  }
+  if (act === 'qw-prev' || act === 'qw-next') return go(act === 'qw-next' ? 1 : -1);
+  if (act === 'qw-reveal') return updateRun(x => setReveal(x, !x.reveal));
+  if (act === 'qw-end') return endRun();
+}
+// Handy-Abgleich und automatisches Auflösen, solange ein Quiz-Objekt auf dem Bildschirm steht und der Bereich Quiz zu ist
+let bgOff = null;
+export function background(on) {
+  if (!on) { bgOff?.(); bgOff = null; if (!root) stopScanPoll(); return; }
+  if (bgOff) return;
+  const tick = () => { if (root) return; const s = running(); if (s) { startScanPoll(); syncControl(s); checkAuto(s); } else stopScanPoll(); };
+  bgOff = store.subscribe(tick); tick();
+}

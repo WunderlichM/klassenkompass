@@ -17,6 +17,7 @@ import * as delaycam from './delaycam.js';
 import * as lessons from './lessons.js';
 import * as slides from './slides.js';
 import * as images from './images.js';
+import * as quiz from './quiz.js';
 
 const MAX_WIDGETS = 30, MAX_RESULTS = 200, MAX_LAYOUTS = 100;   // seit 2.38.0 (2.36.0: 40, vorher 12): je Stunde und Phase eine Vorlage
 const ADD = [
@@ -26,6 +27,7 @@ const ADD = [
   { kind: 'mochi', label: 'Mochi-Timer', ic: 'mochi' },
   { kind: 'mouse', label: 'Mäuse-Timer', ic: 'cheese' },
   { kind: 'qr', label: 'QR-Code', ic: 'qr' },
+  { kind: 'quizw', label: 'Quiz', ic: 'cards' },   // seit 2.48.0
   { kind: 'stopwatch', label: 'Stoppuhr', ic: 'stopwatch' },
   { kind: 'people', label: 'Mehrpersonen-Stoppuhr', ic: 'users' },
   { kind: 'interval', label: 'Intervalltimer', ic: 'repeat' },
@@ -42,7 +44,7 @@ const allAdd = [...ADD, ...extra.ADD];
 const ADD_GROUPS = (() => {
   const g = [['Zeit', ['digital', 'circle', 'egg', 'mochi', 'mouse', 'stopwatch', 'people', 'interval']],
     ['Ablauf', ['checkin', 'agenda', 'mode', 'noise', 'calm', 'task', 'signal', 'stations']],
-    ['Klasse', ['pick', 'wheel', 'duty', 'queue', 'score']],
+    ['Klasse', ['quizw', 'pick', 'wheel', 'duty', 'queue', 'score']],
     ['Anzeige', ['board', 'qr', 'hall', 'dcam']]];
   const rest = allAdd.map(a => a.kind).filter(k => !g.some(([, ks]) => ks.includes(k)));
   return rest.length ? [...g, ['Weitere', rest]] : g;
@@ -50,7 +52,7 @@ const ADD_GROUPS = (() => {
 
 // Leiste (seit 2.46.0): vorn nur die meistgenutzten Objekte (auf diesem Gerät gezählt), der Rest unter „Weitere“
 const USE_KEY = 'klassenkompass.addUse', ALL_KEY = 'klassenkompass.addAll', TOP_N = 8;
-const TOP_DEFAULT = ['egg', 'circle', 'pick', 'checkin', 'task', 'noise', 'signal', 'board'];
+const TOP_DEFAULT = ['egg', 'circle', 'pick', 'quizw', 'checkin', 'task', 'noise', 'board'];
 const readUse = () => { try { return JSON.parse(localStorage.getItem(USE_KEY) || '{}') || {}; } catch { return {}; } };
 function countUse(kind) { const u = readUse(); u[kind] = (u[kind] || 0) + 1; try { localStorage.setItem(USE_KEY, JSON.stringify(u)); } catch {} }
 let topCache = null;   // je Aufruf des Bereichs fest, damit die Knöpfe beim Klicken nicht springen
@@ -98,7 +100,7 @@ export function mount(el) {
   raf = requestAnimationFrame(tick);
   account.watchRemote(true);
   const lsT = setInterval(lessons.clockTick, 2000);   // Stunde: nach der Uhr weiterblättern (seit 2.42.0)
-  return () => { clearInterval(lsT); off(); cancelAnimationFrame(raf); keepAwake(false); offView(); account.watchRemote(false); delaycam.closeAll(); document.removeEventListener('keydown', onDocKey); el.onclick = el.onchange = el.onpointerdown = el.onkeydown = el.oncontextmenu = null; root = null; };
+  return () => { quiz.background(false); clearInterval(lsT); off(); cancelAnimationFrame(raf); keepAwake(false); offView(); account.watchRemote(false); delaycam.closeAll(); document.removeEventListener('keydown', onDocKey); el.onclick = el.onchange = el.onpointerdown = el.onkeydown = el.oncontextmenu = null; root = null; };
 }
 
 // Direktlink (seit 2.35.0): #/bildschirm?vorlage=Name[&ansicht=gross][&start=1] – siehe js/links.js
@@ -155,6 +157,7 @@ function draw() {
   if (!root) return;
   const s = scr(), presenting = document.body.classList.contains('presenting');
   const shell = shellHtml(s, presenting), stage = root.querySelector('#stage');
+  quiz.background(s.widgets.some(w => w.type === 'quizw'));   // Handy-Abgleich fürs Quiz-Objekt (seit 2.48.0)
   if (shell === shellKey && stage) { patchStage(stage, s); delaycam.adopt(root, s.widgets); images.hydrate(stage); fit(); updateLive(clockNow(), false); return; }
   shellKey = shell; wHtml.clear();
   root.innerHTML = shell.replace('<!--stage-->', s.widgets.map(w => { const h = widgetHtml(w); wHtml.set(w.id, h); return h; }).join('') + (s.widgets.length ? '' : EMPTY));
@@ -344,6 +347,7 @@ function widgetHtml(w) {
   }
   if (w.type === 'dcam') return frame(w, delaycam.widgetInner(), 'dcam-w');
   if (w.type === 'slide') return frame(w, slides.html(w), 'slide-w');
+  if (w.type === 'quizw') return frame(w, quiz.widgetHtml(), 'quiz-w');
   if (w.type === 'hall') {
     const p = w.planId ? hall.planById(w.planId) : null;
     return frame(w, p ? `<div class="hall-mini">${hall.boardSvg(p, { crop: true })}</div>`
@@ -682,6 +686,7 @@ function addWidget(kind) {
   let w;
   if (['digital', 'circle', 'egg', 'mochi', 'mouse'].includes(kind)) w = { ...base, type: 'timer', style: kind, durationMs: kind === 'egg' ? 180000 : 300000, remainingMs: kind === 'egg' ? 180000 : 300000, endsAt: null, sound: true, width: kind === 'digital' ? 340 : kind === 'mouse' ? 340 : 280, height: kind === 'digital' ? 230 : 360 };
   else if (kind === 'qr') w = { ...base, type: 'qr', content: '', width: 280, height: 360 };
+  else if (kind === 'quizw') w = { ...base, type: 'quizw', width: 760, height: 520 };
   else if (kind === 'stopwatch') w = { ...base, type: 'stopwatch', mode: 'single', elapsedMs: 0, startedAt: null, results: [], width: 340, height: 230 };
   else if (kind === 'people') w = { ...base, type: 'stopwatch', mode: 'people', elapsedMs: 0, startedAt: null, results: [], width: 340, height: 460 };
   else if (extra.TYPES.includes(kind)) w = { ...base, ...extra.create(kind) };
@@ -775,6 +780,7 @@ async function onClick(e) {
   if (!b) { if (clickAdvances(e)) stepAny(1); return; }
   const act = b.dataset.act, id = wEl?.dataset.wid, w = id ? wid(id) : null, now = clockNow();
   if (extra.click(act, w, b) || delaycam.click(act, w, b) || slides.click(act, w, patch)) return;
+  if (act?.startsWith('qw-')) return quiz.widgetAct(act, b);
   switch (act) {
     case 'layouts': layoutsDialog(); break;
     case 'album': albumDialog(); break;
