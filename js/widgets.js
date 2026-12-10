@@ -57,11 +57,15 @@ function fitTask(box) {
   if (box.closest('.stack') && !document.body.classList.contains('presenting')) { box.style.fontSize = ''; box.dataset.fit = ''; return; }   // Handy: Höhe richtet sich nach dem Inhalt
   if (!box.clientHeight || box.dataset.fit === key) return;
   box.querySelectorAll(':scope > .tk-main, :scope > .tk-side').forEach(c => { c.style.fontSize = ''; });
-  const over = () => box.scrollHeight > box.clientHeight + 1 || box.scrollWidth > box.clientWidth + 1 || [...box.children].some(c => c.scrollHeight > c.clientHeight + 1);
-  let lo = 10, hi = 72;
+  const sl = !!box.closest('.sl-look');   // seit 2.54.0 im Folien-Design: Schrift zwischen 20 und 36 px wie auf den Folien; Material hat eine feste Größe
+  const cols = sl ? [...box.querySelectorAll(':scope > .tk-main')] : [...box.children];
+  const over = () => (!sl && (box.scrollHeight > box.clientHeight + 1 || box.scrollWidth > box.clientWidth + 1)) || cols.some(c => c.scrollHeight > c.clientHeight + 1 || c.scrollWidth > c.clientWidth + 1);
+  const L = sl ? 36 * (parseFloat(getComputedStyle(box).getPropertyValue('--sl-k')) || 1) : 72;
+  let lo = sl ? L * .56 : 10, hi = L;
   while (hi - lo > 0.5) { const mid = (lo + hi) / 2; box.style.fontSize = mid + 'px'; if (over()) hi = mid; else lo = mid; }
   box.style.fontSize = lo + 'px';
   // Danach darf jede Spalte für sich noch wachsen (bis 1,6-fach), damit die kürzere Spalte nicht halb leer bleibt
+  if (sl) return;
   for (const col of box.querySelectorAll(':scope > .tk-main, :scope > .tk-side')) {
     const o = () => col.scrollHeight > col.clientHeight + 1 || col.scrollWidth > col.clientWidth + 1 || box.scrollHeight > box.clientHeight + 1;
     let a = 1, b = 1.6; col.style.fontSize = '';

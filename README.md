@@ -4,6 +4,13 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.54.0
+
+- **Ein Folien-Design für die ganze Stunde** (Lehrkraft 10.12.2026: „Folien perfekt zueinander passen“): Alle Folien, Auftragskarten, Aufräumen, Check-in, Dienste und Timer einer Stunde haben dieselbe Schrift, dieselben Größen (Haupttext 36 px, Nebentext 28 px, Hinweis 24 px), dasselbe Farbband oben und dieselben runden Nummern in der Farbe der Folienart (Info blau, Allgemein grün, Auftrag terrakotta). Auch „Heute im Angebot“ und nummerierte Fragen nutzen jetzt die Nummernkreise.
+- **Auftragskarte wie eine Folie:** Die Schritte stehen so groß wie auf den Folien (bei viel Text etwas kleiner, nie unter 20 px); Material als kleine, feste Kacheln.
+- **Schriftgröße der Folien je Stunde** (Stunde bearbeiten: klein · normal · groß) – skaliert das ganze Design gleichmäßig.
+- **Anpassen:** Alle Größen und Farben stehen als Variablen an einer Stelle in `styles.css` (Abschnitt „2.54.0: ein Folien-Design“: `--sl-title`, `--sl-l`, `--sl-m`, `--sl-s`, `--sl-xs`, `--sl-no`, `--sl-gap`, `--sl-pad`, `--sl-r`, `--sl-k`).
+
 ## Neu in 2.53.1
 
 - **Ankommen** neu (Lehrkraft 10.12.2026): 1. Nur mit Lehrkraft eintreten · 2. Leise eintreten · 3. Mäppchen mitnehmen · 4. Alle Stühle runter – „Vor der Tür warten“ entfällt (Baustein und Musterfolien).

@@ -43,7 +43,7 @@ export function html(w) {
     // Lösungen und erscheinen erst per Klick (wie in PowerPoint); unten die Antwortform als Hinweis
     const imgs = arr(w.imgs).filter(Boolean), shown = !!w.shown, rows = items.filter(i => i.t), hasSol = rows.some(i => i.sol);
     const bul = !hasSol && rows.length > 1 && !rows.some(it => /^\d+[.)]/.test(it.t));   // seit 2.51.0 Stichpunkte mit Punkt davor
-    body = `<div class="sl-qa ${imgs.length ? 'with-img' : ''}"><div class="sl-qrows ${bul ? 'bul' : ''}">${rows.map(it => it.sol ? `<p class="sl-sol ${shown ? 'on' : ''}">${esc(it.t)}</p>` : `<p class="sl-qrow ${/^\d+[.)]/.test(it.t) ? 'num' : ''}">${esc(it.t)}</p>`).join('')}</div>${imgs.length ? `<div class="sl-side imgs${imgs.length}">${imgs.map(id => pic(id)).join('')}</div>` : ''}</div>
+    body = `<div class="sl-qa ${imgs.length ? 'with-img' : ''}"><div class="sl-qrows ${bul ? 'bul' : ''}">${rows.map(it => it.sol ? `<p class="sl-sol ${shown ? 'on' : ''}">${esc(it.t)}</p>` : (m => m ? `<p class="sl-qrow num"><span class="sl-no">${m[1]}</span><span>${esc(m[2])}</span></p>` : `<p class="sl-qrow">${esc(it.t)}</p>`)(it.t.match(/^(\d{1,2})[.)]\s*(.+)$/))).join('')}</div>${imgs.length ? `<div class="sl-side imgs${imgs.length}">${imgs.map(id => pic(id)).join('')}</div>` : ''}</div>
       ${w.hint ? `<p class="sl-hint">${esc(w.hint)}</p>` : ''}${hasSol ? `<button type="button" class="btn ${shown ? 'ghost' : 'primary'} sm sl-solbtn" data-act="sl-sol">${shown ? 'Lösung ausblenden' : 'Lösung zeigen'}</button>` : ''}`;
   } else if (w.layout === 'ci') {
     const imgs = arr(w.imgs).filter(Boolean), rows = items.filter(i => i.t), ab = imgs.length === 2 && rows.length >= 3 && /^A\b/.test(rows[1].t) && /^B\b/.test(rows[2].t);
@@ -53,7 +53,7 @@ export function html(w) {
   } else if (w.layout === 'agenda') {
     // seit 2.51.0 wie die POTM-Folie: eine Spalte, nummeriert, kurzer Name, rechts ein Stichwort und die Uhrzeit
     const rows = items.filter(i => i.t).slice(0, 6);
-    body = `${w.sub ? `<p class="sl-agsub">${esc(w.sub)}</p>` : ''}<ol class="sl-agenda n${rows.length}">${rows.map((it, i) => `<li>${it.img ? pic(it.img, 'sl-agic') : '<span class="sl-agic"></span>'}<span class="sl-agt"><span class="sl-agno">${i + 1}.</span> ${esc(it.t)}</span>${it.key ? `<span class="sl-agkey">${esc(it.key)}</span>` : '<span></span>'}${it.at ? `<span class="sl-agtime"><b>${esc(it.at)}</b></span>` : '<span></span>'}</li>`).join('')}</ol>`;
+    body = `${w.sub ? `<p class="sl-agsub">${esc(w.sub)}</p>` : ''}<ol class="sl-agenda n${rows.length}">${rows.map((it, i) => `<li>${it.img ? pic(it.img, 'sl-agic') : '<span class="sl-agic"></span>'}<span class="sl-agt"><span class="sl-agno">${i + 1}</span>${esc(it.t)}</span>${it.key ? `<span class="sl-agkey">${esc(it.key)}</span>` : '<span></span>'}${it.at ? `<span class="sl-agtime"><b>${esc(it.at)}</b></span>` : '<span></span>'}</li>`).join('')}</ol>`;
   } else if (w.layout === 'build') {
     // Stiller Impuls (seit 2.51.0): Ebenen übereinander, w.step = sichtbare Bilder; danach erscheint der Text
     const imgs = arr(w.imgs).filter(Boolean), step = Math.max(1, Math.min(imgs.length + 1, Number(w.step) || 1)), rows = items.filter(i => i.t);

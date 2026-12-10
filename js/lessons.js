@@ -141,13 +141,22 @@ function agendaWidget(l, y, h, wide = false) {
   const items = l.phases.filter(p => p.min > 0).map(p => ({ min: p.min, text: titleOf(p).slice(0, 70) }));
   return { id: uid(), label: 'Stundenablauf', type: 'agenda', start: l.start || '', items, tone: 'none', x: wide ? 240 : 900, y, width: wide ? 800 : 360, height: h };
 }
+// seit 2.54.0: Schriftgröße je Stunde (klein, normal, groß) skaliert das ganze Folien-Design über --sl-k
+export const SIZES = { s: 0.88, l: 1.12 };
 export function buildPhase(l, idx, now = clockNow()) {
+  const ws = buildPhase0(l, idx, now), k = SIZES[l?.size];
+  if (k) ws.forEach(w => { w.k = k; });
+  return ws;
+}
+function buildPhase0(l, idx, now) {
   const p = l.phases[idx]; if (!p) return [];
   const K = KINDS[p.kind], ws = [];
   const timer = p.timer || K.timer, ms = Math.max(1, p.min || K.min) * 60000;
   const hasTimer = timer !== 'none' && p.kind !== 'quiz';
   const lines = (v, k) => (String(v || '').trim() || (k ? block(k) : ''));
-  const task = (fields, heads) => ({ id: uid(), label: titleOf(p), type: 'task', ...fields, ...(heads ? { heads } : {}), x: 20, y: 20, width: 860, height: 680 });
+  // seit 2.54.0 im Folien-Design: Farbband mit dem Titel der Phase, Schrift und Nummern wie auf den Folien
+  const look = (band, fam = K.fam) => ({ look: 'sl', fam, band });
+  const task = (fields, heads) => ({ id: uid(), label: titleOf(p), type: 'task', ...fields, ...(heads ? { heads } : {}), ...look(titleOf(p)), x: 20, y: 20, width: 860, height: 680 });
   if (p.kind === 'quiz' && p.set) { ws.push({ id: uid(), ...(boardOf(p) ? { label: 'Jeopardy', type: 'jeow' } : { label: 'Quiz', type: 'quizw' }), x: 20, y: 20, width: 1240, height: 680 }); return ws; }   // Jeopardy seit 2.52.0
   if (p.kind === 'gruppen') { ws.push({ id: uid(), label: 'Lerngruppe', ...lgwCreate(p.view, l.gid), x: 20, y: 20, width: 1240, height: 680 }); return ws; }   // seit 2.52.0
   if (K.slide) { ws.push(slideWidget(l, p)); return ws; }
@@ -157,7 +166,7 @@ export function buildPhase(l, idx, now = clockNow()) {
       const ci = (p.imgs || []).filter(images.knownImg);
       const fixed = String(p.must || '').trim() || ci.length ? { rows: textLines(p.must).slice(0, 8), imgs: ci.slice(0, 2), hint: textLines(p.extra).join(' ').slice(0, 200) } : null;
       const c = createWidget('checkin'); if (fixed) { c.fixed = fixed; c.cur = ''; c.used = []; }
-      ws.push({ id: uid(), label: 'Check-in', ...c, x: 20, y: 20, width: 860, height: 680 }); break;
+      ws.push({ id: uid(), label: 'Check-in', ...c, ...look(titleOf(p), 'allg'), x: 20, y: 20, width: 860, height: 680 }); break;
     }
     case 'arbeit': ws.push(task({ must: p.must, extra: p.extra, material: p.material, help: p.help })); break;
     // seit 2.51.0 ohne Dienstnamen auf der Karte, wenn rechts die Einteilung steht (Rückmeldung 10.12.2026)
@@ -179,8 +188,8 @@ export function buildPhase(l, idx, now = clockNow()) {
     const dur = fit ? Math.round((win[1] - now) / 1000) * 1000 : ms;
     // seit 2.49.0 ohne Stundenablauf daneben (der steht auf „Heute im Angebot“); beim Aufräumen darunter, wer Dienst hat
     const duty = p.kind === 'aufraeumen' && l.gid && groups.byId(l.gid);
-    ws.push({ id: uid(), label: timer === 'egg' ? 'Ei' : 'Kreis', type: 'timer', style: timer === 'egg' ? 'egg' : 'circle', durationMs: dur, remainingMs: dur, endsAt: now + dur, sound: true, x: 900, y: 20, width: 360, height: duty ? 300 : 680 });
-    if (duty) ws.push({ id: uid(), label: 'Dienste', ...createWidget('duty'), src: l.gid, x: 900, y: 340, width: 360, height: 360 });
+    ws.push({ id: uid(), label: timer === 'egg' ? 'Ei' : 'Kreis', type: 'timer', look: 'sl', fam: K.fam, style: timer === 'egg' ? 'egg' : 'circle', durationMs: dur, remainingMs: dur, endsAt: now + dur, sound: true, x: 900, y: 20, width: 360, height: duty ? 300 : 680 });
+    if (duty) ws.push({ id: uid(), label: 'Dienste', ...createWidget('duty'), src: l.gid, ...look('Dienste', 'allg'), x: 900, y: 340, width: 360, height: 360 });
   } else ws[0].width = 1240;
   return ws;
 }
@@ -465,6 +474,7 @@ function drawEditor() {
         <label class="field">Lerngruppe<select class="select" data-l="gid"><option value="">– keine –</option>${list.map(g => `<option value="${esc(g.id)}" ${g.id === l.gid ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label>
         <label class="field">Thema<input class="input" data-l="title" maxlength="80" value="${esc(l.title)}" placeholder="z. B. Bug raspeln und feilen"></label>
         <label class="field ls-folder">Unterlagen in Google Drive <small class="muted">(Link zum Stundenordner; leer = Suche nach dem Datum)</small><span class="ls-start"><input class="input" type="url" data-l="folder" value="${esc(l.folder || '')}" placeholder="https://drive.google.com/drive/folders/…"><button type="button" class="link small-text" data-a="ed-folder">öffnen</button></span></label>
+        <label class="field">Schriftgröße der Folien<select class="select" data-l="size">${[['s', 'klein'], ['', 'normal'], ['l', 'groß']].map(([v, t]) => `<option value="${v}" ${(l.size || '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
         <label class="field">Beginn<span class="ls-start"><input class="input" type="time" data-l="start" value="${esc(l.start)}">${slot ? `<button type="button" class="link small-text" data-a="from-tt">aus Stundenplan</button>` : ''}</span></label>
       </div>
       ${(() => { const pv = prevOf(l); return pv ? `<p class="ls-prev"><button type="button" class="btn ghost sm" data-a="like-prev">${icon('repeat', 14)} Wie letzte Stunde</button> <span class="muted small-text">übernimmt Thema und Phasen von ${esc(dateLabel(pv.date))} („${esc(pv.title || 'Stunde')}“); „Werkstück heute“ rückt einen Schritt weiter</span></p>` : ''; })()}

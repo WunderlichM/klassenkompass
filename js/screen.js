@@ -337,10 +337,13 @@ export function previewHtml(widgets, { width = 336, bg = 'paper' } = {}) {
 function frame(w, inner, cls = '') {
   // seit 2.31.1: ohne Titelzeile – Zahnrad und Papierkorb schweben oben rechts und erscheinen beim Darüberfahren bzw.
   // Antippen; der Titel bleibt als Name für Vorleseprogramme (aria-label)
-  return `<div class="widget ${cls} ${selected === w.id ? 'selected' : ''}" data-wid="${esc(w.id)}" tabindex="0" aria-label="${esc(w.label || '')}" style="left:${w.x}px;top:${w.y}px;width:${w.width}px;height:${w.height}px;order:${Math.round(w.y / 20) * 10000 + Math.round(w.x)}">
+  // seit 2.54.0: Objekte einer Stunde im Folien-Design (w.look 'sl'): gleiche Schrift, Größen und Farbband wie die Folien
+  const sl = w.look === 'sl', fam = ['info', 'allg', 'auftrag'].includes(w.fam) ? w.fam : 'info';
+  if (sl) cls += ` sl-look fam-${fam}`;
+  return `<div class="widget ${cls} ${selected === w.id ? 'selected' : ''}" data-wid="${esc(w.id)}" tabindex="0" aria-label="${esc(w.label || '')}" style="left:${w.x}px;top:${w.y}px;width:${w.width}px;height:${w.height}px;order:${Math.round(w.y / 20) * 10000 + Math.round(w.x)}${w.k > 0 && w.k < 2 ? `;--sl-k:${Number(w.k)}` : ''}">
     <div class="w-head" data-drag>
       <span class="w-tools"><button class="icon-btn xs" data-act="fav" title="Als Favorit speichern – steht dann oben in der Leiste">${icon('star', 15)}</button><button class="icon-btn xs" data-act="settings" title="Einstellungen">${icon('gear', 15)}</button><button class="icon-btn xs" data-act="remove" title="Entfernen">${icon('trash', 15)}</button></span></div>
-    <div class="w-body">${inner}</div><div class="w-resize" data-resize title="Größe ändern"></div></div>`;
+    ${sl && w.band ? `<h3 class="sl-band">${esc(String(w.band).slice(0, 70))}</h3>` : ''}<div class="w-body">${inner}</div><div class="w-resize" data-resize title="Größe ändern"></div></div>`;
 }
 const ctrl = (w, running, extra = '') => `<div class="w-ctrl">
   <button class="round-btn primary" data-act="${running ? 'pause' : 'start'}" aria-label="${running ? 'Pause' : 'Start'}">${icon(running ? 'pause' : 'play', 18)}</button>

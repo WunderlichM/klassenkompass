@@ -2978,3 +2978,76 @@ body.presenting .lgw-tools, body.presenting .lgw-seg { opacity: .55; } body.pres
 /* Editor: Hinweis auf lange Zeilen */
 .ph-long { margin: 4px 0 0; color: #8a5a00; background: #fff6df; border-radius: 8px; padding: 6px 10px; display: flex; gap: 6px; align-items: flex-start; }
 .ph-img.missing { background: #fde8e6; color: #b3261e; display: grid; place-items: center; }
+
+/* ---------- 2.54.0: ein Folien-Design für alle Phasen einer Stunde ----------
+   Alle Größen kommen aus diesen Variablen (Bühne 1280 × 720). Wer das Design ändern will, ändert nur hier:
+   --sl-title Farbband · --sl-l Haupttext (Stichpunkte, Schritte, Fragen) · --sl-m Nebentext (Bildunterschrift, Lösung,
+   Stichwort, Karte) · --sl-s Hinweis unten · --sl-xs kleine Beschriftung · --sl-no Nummernkreis · --sl-gap Abstand
+   · --sl-pad Rand · --sl-r Ecken · Farben je Folienart über --fam (info blau, allg grün, auftrag terrakotta).
+   --sl-k ist der Faktor „Schriftgröße der Folien“ einer Stunde (klein 0,88 · normal 1 · groß 1,12). */
+.sl, .sl-look {
+  --sl-title: calc(40px * var(--sl-k, 1)); --sl-l: calc(36px * var(--sl-k, 1)); --sl-m: calc(28px * var(--sl-k, 1)); --sl-s: calc(24px * var(--sl-k, 1)); --sl-xs: calc(17px * var(--sl-k, 1)); --sl-no: calc(46px * var(--sl-k, 1)); --sl-gap: 22px; --sl-pad: 28px; --sl-r: 16px;
+  --sl-ink: #22252c; --sl-mute: #5d5f6a; --sl-line: color-mix(in srgb, var(--fam) 40%, #fff); --sl-tint: color-mix(in srgb, var(--fam) 7%, #fff);
+  font-family: var(--font); color: var(--sl-ink);
+}
+.sl-look { --fam: #427697; } .sl-look.fam-allg { --fam: #557a3e; } .sl-look.fam-auftrag { --fam: #cc6c3c; }
+/* Rahmen und Farbband */
+.sl { gap: var(--sl-gap); padding: 0 var(--sl-pad) var(--sl-pad); }
+.sl-head, .sl-band { margin: 0 calc(-1 * var(--sl-pad)); padding: 16px var(--sl-pad); background: var(--fam); color: #fff; font-size: var(--sl-title); line-height: 1.15; font-weight: 800; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sl-band { margin: 0; flex: none; }
+.widget.sl-look { border-radius: var(--sl-r); background: #fff; }
+/* Haupttext: überall gleiche Größe und Stärke */
+.sl-q, .sl-qrow, .sl-qa .sl-qrow, .sl-qrow.num, .sl-num li, .sl-num.n7 li, .sl-num.n8 li, .sl-num.n9 li, .sl-num.n10 li, .sl-text li, .sl-media.no-img .sl-text, .sl-btext li, .sl-ptext p, .sl-two .sl-card figcaption, .sl-l-two .sl-two .sl-card figcaption, .sl-wnow b, .sl-agt, .sl-agenda.n5 .sl-agt, .sl-agenda.n6 .sl-agt { font-size: var(--sl-l); line-height: 1.22; }
+.sl-qrow, .sl-num li, .sl-text li, .sl-btext li, .sl-agt, .sl-wnow b, .sl-ptext p { font-weight: 650; }
+.sl-q, .sl-ciq, .sl-two .sl-card figcaption, .sl-l-two .sl-two .sl-card figcaption { font-weight: 800; }
+.sl-ciq { font-size: calc(var(--sl-l) * 1.1); line-height: 1.2; }
+.sl-num.n7 li, .sl-num.n8 li, .sl-num.n9 li, .sl-num.n10 li { font-size: calc(var(--sl-l) * .82); }
+/* Nebentext */
+.sl-card figcaption, .sl-seq figcaption, .sl-sol, .sl-agkey, .sl-wcard, .sl-wcard b, .sl-ciq .sl-qrow, .sl-notes { font-size: var(--sl-m); line-height: 1.25; }
+/* Hinweise und kleine Beschriftung */
+.sl-hint, .sl-l-two .sl-hint, .sl-agsub, .sl-agtime b { font-size: var(--sl-s); }
+.sl-hint { color: var(--sl-mute); font-weight: 600; }
+.sl-wnow small, .sl-wstrip li { font-size: var(--sl-xs); }
+/* Nummern: ein Kreis in der Farbe der Folienart */
+.sl-no, .sl-num .sl-no, .sl-seq .sl-no, .sl-l-two .sl-no { width: var(--sl-no); height: var(--sl-no); font-size: calc(var(--sl-no) * .5); border-radius: 50%; background: var(--fam); color: #fff; font-weight: 800; }
+.sl-agno { display: inline-grid; place-items: center; vertical-align: middle; width: var(--sl-no); height: var(--sl-no); margin: -4px 14px 0 0; border-radius: 50%; background: var(--fam); color: #fff; font-size: calc(var(--sl-no) * .5); font-weight: 800; }
+.sl-qrow.num { display: grid; grid-template-columns: var(--sl-no) 1fr; gap: 16px; align-items: center; }
+.sl-qrow.num .sl-no { position: static; display: grid; place-items: center; }
+/* Stichpunkte: ein Punkt in der Farbe der Folienart */
+.sl-text, .sl-btext { list-style: none; padding-left: 0; display: grid; gap: 14px; }
+.sl-text li, .sl-btext li, .sl-qrows.bul .sl-qrow { position: relative; padding-left: 38px; }
+.sl-text li::before, .sl-btext li::before, .sl-qrows.bul .sl-qrow::before { content: ''; position: absolute; left: 6px; top: .42em; width: 16px; height: 16px; border-radius: 50%; background: var(--fam); }
+.sl.grid .sl-text li { padding-left: 0; } .sl.grid .sl-text li::before { display: none; }
+.sl-qrows, .sl-num { gap: 14px; }
+/* Karten: gleicher Rahmen, gleiche Ecken */
+.sl-card, .sl-work, .sl-notes { border: 2px solid var(--sl-line); border-radius: var(--sl-r); }
+.sl-qa, .sl-stepsl, .sl-media, .sl-build, .sl-two, .sl-abcd, .sl-seq, .sl-werk, .sl-ciab, .sl-cipics { gap: var(--sl-gap); }
+.sl-qa.with-img, .sl-stepsl.with-img, .sl-media.with-img.with-text, .sl-build.with-text { grid-template-columns: 1.3fr 1fr; }
+
+/* Auftragskarte, Aufräumen, Ankommen in der Stunde: wie eine Folie */
+.sl-look .tk { --tk-navy: var(--fam); font-family: var(--font); color: var(--sl-ink); padding: 18px var(--sl-pad); gap: 14px var(--sl-gap); }
+.sl-look .tk-title { display: none; }
+.sl-look .tk:has(.tk-title) { grid-template-rows: 1fr; }
+.sl-look .tk h4 { font-size: var(--sl-xs); color: var(--sl-mute); }
+.sl-look .tk-steps { gap: 12px; }
+.sl-look .tk-steps li { background: none; padding: 0; grid-template-columns: var(--sl-no) 1fr; gap: 16px; }
+.sl-look .tk-no { width: var(--sl-no); height: var(--sl-no); border-radius: 50%; background: var(--fam); color: #fff; font-size: calc(var(--sl-no) * .5); }
+.sl-look .tk-tx { font-weight: 650; line-height: 1.22; }
+.sl-look .tk-box { border-radius: 12px; font-size: .8em; }
+.sl-look .tk-plus { background: var(--sl-tint); border-color: var(--fam); color: var(--fam); }
+.sl-look .tk-plus li, .sl-look .tk-help li { color: var(--sl-ink); }
+.sl-look .tk-side { border-color: var(--sl-line); font-size: calc(20px * var(--sl-k, 1)); overflow: hidden; }
+.sl-look .tk.two-col { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); }
+.sl-look .tk-main { overflow: hidden; }
+/* Material: feste, kleine Kacheln, damit die Schritte groß bleiben */
+.sl-look .tk-mat { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.sl-look .tk-mat li { font-size: var(--sl-xs); border-radius: 10px; box-shadow: inset 0 0 0 1.5px var(--sl-line); padding: 6px 6px 8px; }
+.sl-look .tk-mat li .tool-art { max-width: 84px; max-height: 52px; }
+.sl-look .tk-help { font-size: var(--sl-xs); }
+/* Check-in in der Stunde */
+.sl-look.checkin .ci-q { font-size: calc(var(--sl-l) * 1.1); font-weight: 800; }
+.sl-look.checkin .ci-how { font-size: var(--sl-m); color: var(--sl-ink); }
+/* Dienste neben dem Aufräumen */
+.sl-look.duty .dt { font-size: 20px; } .sl-look.duty .dt th { color: var(--fam); }
+.sl-look .sl-band + .w-body { min-height: 0; }
+.sl-look.duty .sl-band, .sl-look.timer .sl-band { font-size: 26px; padding: 10px 18px; }

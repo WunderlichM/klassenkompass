@@ -327,7 +327,8 @@ export function normLessons(l) {
   const all = (Array.isArray(o.list) ? o.list : []).filter(x => x && typeof x === 'object');
   const keep = all.length > LESSONS_MAX ? new Set([...all].sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).slice(0, LESSONS_MAX)) : null;
   const list = (keep ? all.filter(x => keep.has(x)) : all).map(x => ({
-    id: String(x.id || uid()), date: DATE_RE.test(x.date) ? x.date : '', gid: str(x.gid, 40), title: str(x.title, 80), start: HM_RE.test(x.start) ? x.start : '', follow: x.follow !== false, folder: /^https:\/\/[^\s]{4,400}$/.test(String(x.folder || '').trim()) ? String(x.folder).trim() : '',   // Ordner mit den Unterlagen (seit 2.50.0)
+    id: String(x.id || uid()), date: DATE_RE.test(x.date) ? x.date : '', gid: str(x.gid, 40), title: str(x.title, 80), start: HM_RE.test(x.start) ? x.start : '', follow: x.follow !== false, size: ['s', 'l'].includes(x.size) ? x.size : '',   // Schriftgröße der Folien (seit 2.54.0)
+    folder: /^https:\/\/[^\s]{4,400}$/.test(String(x.folder || '').trim()) ? String(x.folder).trim() : '',   // Ordner mit den Unterlagen (seit 2.50.0)
     phases: (Array.isArray(x.phases) ? x.phases : []).filter(okPhase).slice(0, 20).map(normPhase) }));
   // Phasen-Vorlagen (seit 2.45.0): eigene „Musterfolien“ – eine Phase mit Namen und Gruppe
   const patterns = (Array.isArray(o.patterns) ? o.patterns : []).filter(x => x && okPhase(x.phase)).slice(0, 120).map(x => ({ id: String(x.id || uid()), name: str(x.name, 60) || 'Vorlage', group: str(x.group, 40), phase: normPhase(x.phase) }));
