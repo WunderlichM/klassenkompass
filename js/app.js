@@ -25,7 +25,7 @@ import * as offline from './offline.js';
 import { hooks } from './ui.js';
 import { MUSIC_MODES, musicMode, musicSupported, setMusicMode, testMusic } from './sound.js';
 
-export const VERSION = '2.47.0';
+export const VERSION = '2.47.1';
 // Bereiche (seit 2.0.0 nach Werkzeugen statt nach Fächern)
 // Seit 2.46.0 unten nur Heute, Bildschirm, Stunden und Mehr – alles zum Vorbereiten (Gruppen, Quiz, Sport) liegt unter „Mehr“
 const ROUTES = { '': { mod: gruppen, title: 'Gruppen', theme: '#c4501e', cls: 't-technik', nav: 'mehr' },

@@ -194,6 +194,12 @@ export function displayDate(v) {
   return new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(v + 'T12:00:00Z'));
 }
 
+// Große Ansicht und echter Vollbildmodus (seit 2.47.1) – z. B. bei „Stunde starten“ oder einem Quiz aus der Stunde.
+// Der Browser erlaubt Vollbild nur kurz nach einem Klick oder Tastendruck; sonst bleibt es bei der großen Ansicht im Fenster.
+export function enterPresenting() {
+  document.body.classList.add('presenting');
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+}
 export function toggleFullscreen(el, cls = 'presenting') {
   const on = !document.body.classList.contains(cls);
   document.body.classList.toggle(cls, on);

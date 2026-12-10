@@ -4,6 +4,13 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.47.1
+
+- **Quiz mit der Tastatur:** → / Bild ab / Leertaste nächste Frage (im Startbildschirm „Los geht’s“), ← / Bild auf vorige Frage, Enter oder L Lösung zeigen.
+- **Quiz ruhig:** In der großen Ansicht ist die Fragekarte immer gleich groß und reicht bis zur Tierleiste; die Vergrößerung springt zwischen den Fragen nicht mehr.
+- **Folien füllen den Bildschirm:** Eine Folie wird auf jede Bildschirmgröße vergrößert – Schrift, Bilder und Abstände wachsen mit; passt der Inhalt nicht, wird kleiner gesetzt.
+- **Echter Vollbildmodus:** „Stunde starten“ und ein Quiz aus der Stunde schalten den ganzen Bildschirm um, nicht nur das Browserfenster.
+
 ## Neu in 2.47.0
 
 - **Folien-Vorschau:** Im Editor einer Stunde steht neben jeder Phase eine kleine Live-Vorschau der Folie – sie ändert sich beim Tippen mit. Antippen zeigt die Phase. Unter „Aus Vorlage …“ hat jede Musterfolie eine Miniatur.

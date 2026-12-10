@@ -2710,3 +2710,6 @@ body.presenting.ls-float .quiz-run .card.kids-card { padding-right: 290px !impor
 .ph-card > .ph-pv:hover { transform: scale(1.02); box-shadow: 0 6px 18px -8px rgba(30,40,60,.35); }
 @media (max-width: 900px) { .ph-card { grid-template-columns: minmax(0, 1fr); } .ph-card > .ph-pv { grid-column: 1; grid-row: auto; justify-self: start; order: 99; } }
 .mu-thumb { display: block; margin: 0 0 6px; }
+/* 2.47.1: Quiz in der großen Ansicht – Karte immer gleich groß (bis zur Tierleiste), Antworten füllen den Platz */
+body.presenting .quiz-run .qs { display: flex; flex-direction: column; box-sizing: border-box; }
+body.presenting .quiz-run .qs > .qs-opts, body.presenting .quiz-run .qs > .qs-lv { flex: 1 1 auto; }

@@ -3,7 +3,7 @@ import { clockNow } from './clock.js';
 import * as store from './store.js';
 import { SCREEN_H, SCREEN_W, SCREEN_W_WIDE } from './store.js';
 import { uid } from './engine.js';
-import { esc, icon, dialog, confirmDialog, toast, palStyle, toggleFullscreen, downloadFile, todayISO, onViewportChange } from './ui.js';
+import { esc, icon, dialog, confirmDialog, toast, palStyle, toggleFullscreen, downloadFile, todayISO, onViewportChange, enterPresenting } from './ui.js';
 import * as links from './links.js';
 import { qrSvg } from './qr.js';
 import * as hall from './hall.js';
@@ -104,7 +104,7 @@ export function mount(el) {
 // Direktlink (seit 2.35.0): #/bildschirm?vorlage=Name[&ansicht=gross][&start=1] – siehe js/links.js
 export function openLink(p) {
   const name = p.get('vorlage'), big = /^(gross|groß|1|ja)$/i.test(p.get('ansicht') || ''), go = /^(1|ja)$/i.test(p.get('start') || '');
-  const show = () => { if (big && !document.body.classList.contains('presenting')) { document.body.classList.add('presenting'); draw(); } };
+  const show = () => { if (big && !document.body.classList.contains('presenting')) { enterPresenting(); draw(); } };
   if (!name && (p.has('a') || p.has('pflicht'))) {   // seit 2.37.0: Auftrag direkt im Link
     links.clear();
     links.taskFrom(p).then(t => {
@@ -227,6 +227,18 @@ function bottomInset() {
   return insetProbe.offsetHeight || 0;
 }
 
+// Folie über den ganzen Bildschirm (seit 2.47.1): Sie wird für eine Breite von etwa 1280 px gesetzt und dann auf den
+// Bildschirm vergrößert – Schrift, Bilder und Abstände wachsen mit, jedes Seitenverhältnis wird ganz gefüllt. Passt der
+// Inhalt nicht, wird schrittweise kleiner gesetzt.
+function fitSlide(sl, vw, vh) {
+  let k = Math.min(vw / 1280, vh / 640);
+  for (let i = 0; i < 12; i++) {
+    Object.assign(sl.style, { position: 'absolute', left: '0', top: '0', width: vw / k + 'px', height: vh / k + 'px', transform: `scale(${k})`, transformOrigin: '0 0' });
+    if (sl.scrollHeight <= sl.clientHeight + 2 && sl.scrollWidth <= sl.clientWidth + 2) return;
+    k *= 0.93;
+  }
+}
+
 function fit() {
   const wrap = root?.querySelector('#stage-wrap'), stage = root?.querySelector('#stage'); if (!wrap || !stage) return;
   const z = zoom, availW = wrap.clientWidth;
@@ -239,9 +251,12 @@ function fit() {
     scale = 1; stage.style.transform = 'none'; stage.style.marginLeft = '0'; wrap.classList.remove('scroll-x', 'stack');
     root.querySelector('.screen')?.classList.remove('stacked');
     // die Bühne liegt fest über dem ganzen Fenster (CSS .stage-wrap.solo)
-    stage.style.width = (window.visualViewport?.width || innerWidth) + 'px'; stage.style.height = vh0 + 'px'; wrap.style.height = '';
+    const vw0 = window.visualViewport?.width || innerWidth;
+    stage.style.width = vw0 + 'px'; stage.style.height = vh0 + 'px'; wrap.style.height = '';
+    const sl = stage.querySelector('.widget.slide-w .sl'); if (sl) fitSlide(sl, vw0, vh0);
     return;
   }
+  stage.querySelectorAll('.sl[style]').forEach(el => el.removeAttribute('style'));
   stage.style.width = W() + 'px'; stage.style.height = SCREEN_H + 'px';
   // Tablett hochkant in der großen Ansicht: Objekte groß untereinander statt einer kleinen 16:9-Bühne
   const stack = isPhone() || (availW < 640 && (z === 'auto' || presenting)) || (presenting && isTouch() && innerHeight > innerWidth);

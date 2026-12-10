@@ -2,7 +2,7 @@
 import * as store from './store.js';
 import * as account from './account.js';
 import { uid } from './engine.js';
-import { esc, icon, dialog, confirmDialog, toast, todayISO, displayDate, downloadFile, toggleFullscreen, hooks, helpCard, onViewportChange, fitZoom } from './ui.js';
+import { esc, icon, dialog, confirmDialog, toast, todayISO, displayDate, downloadFile, toggleFullscreen, hooks, helpCard, onViewportChange, fitZoom, enterPresenting } from './ui.js';
 import { ANIMALS, animalSvg } from './animals.js';
 import { cardSvg, CARD_COUNT, LETTERS } from './cards.js';
 import { openScanner } from './scan.js';
@@ -93,7 +93,24 @@ export function mount(el) {
   const offView = onViewportChange(fitPresent);
   homeTimer = setInterval(pollHome, 4000); pollHome();
   document.addEventListener('visibilitychange', onVisible);
-  return () => { off(); offView(); removeEventListener('kk-images', onImages); document.removeEventListener('visibilitychange', onVisible); clearInterval(homeTimer); stopScanPoll(); scanner?.close(); podiumId = null; keepAwake(false); sound.quizMusic(false); root.onclick = root.onchange = null; root = null; };
+  document.addEventListener('keydown', onKey);
+  return () => { document.removeEventListener('keydown', onKey); off(); offView(); removeEventListener('kk-images', onImages); document.removeEventListener('visibilitychange', onVisible); clearInterval(homeTimer); stopScanPoll(); scanner?.close(); podiumId = null; keepAwake(false); sound.quizMusic(false); root.onclick = root.onchange = null; root = null; };
+}
+
+// Tastatur (seit 2.47.1, wie ein Präsentations-Klicker): → / Bild ab / Leertaste nächste Frage (im Startbildschirm: Los geht's),
+// ← / Bild auf vorige Frage, Enter bzw. L Lösung zeigen. Nicht in Eingabefeldern und Dialogen.
+function onKey(e) {
+  if (!root || e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open]')) return;
+  if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  const s = running(); if (!s) return;
+  const next = ['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(e.key), prev = ['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key);
+  const sol = e.key === 'Enter' || e.key === 'l' || e.key === 'L';
+  if (!next && !prev && !sol) return;
+  e.preventDefault();
+  if (!begun.has(s.id)) { if (next || sol) { begun.add(s.id); sound.quizFx('go'); draw(); } return; }
+  if (sol) { boardFor = ''; return updateRun(x => setReveal(x, !x.reveal)); }
+  if (next && s.index >= s.questions.length - 1) return toast('Das war die letzte Frage. „Beenden“ oben rechts zeigt die Auswertung.');
+  go(next ? 1 : -1);
 }
 
 // Direktlink (seit 2.35.0): #/quiz?satz=Titel – wählt den Fragensatz und seine Quiz-Klasse (samt verknüpfter Lerngruppe).
@@ -113,7 +130,7 @@ export function openLink(p) {
     if (/^(0|nein)$/i.test(p.get('start') || '')) return toast(`Fragensatz „${t.title}“ gewählt.`);
     const r = running();
     if (!(r && r.setId === t.id)) start(false);
-    if (running()) { document.body.classList.add('presenting'); draw(); }
+    if (running()) { enterPresenting(); draw(); }
   }, `Kein Fragensatz „${title}“ gefunden. Den Titel im Quiz prüfen.`);
 }
 
@@ -130,13 +147,22 @@ function draw() {
 
 // Große Ansicht (seit 2.18.0): die Fragekarte bzw. das Podium so groß wie möglich, aber ganz auf dem Bildschirm –
 // auch nach dem Drehen des Geräts. Die Kinderliste darunter darf weiterhin gescrollt werden.
+const stickyZoom = { key: '', z: 1 };
 function fitPresent() {
   const el = root?.querySelector('.quiz-run .qs, .quiz-podium .qs'); if (!el) return;
   if (!document.body.classList.contains('presenting')) { el.style.zoom = ''; return; }
   // seit 2.44.2: Die Leiste mit den Tieren steht in der großen Ansicht fest am unteren Rand – die Fragekarte endet darüber
   const kids = root.querySelector('.quiz-run .kids-card'), vh = () => window.visualViewport?.height || innerHeight;
   const ok = kids ? () => el.getBoundingClientRect().bottom <= vh() - kids.offsetHeight - 6 : null;
-  if (!fitZoom(el, { own: true, max: 2.5, ok })) el.style.zoom = '0.25';
+  // seit 2.47.1 ruhig: Die Karte reicht immer bis zur Tierleiste, und die Vergrößerung wird im Lauf eines Quiz nur
+  // kleiner, nie wieder größer – so springen Karte und Antworten zwischen den Fragen nicht hin und her.
+  el.style.minHeight = '';
+  const run = root.querySelector('.quiz-run') ? running() : null, key = run ? `${run.id}:${innerWidth}x${Math.round(vh())}` : '';
+  let z = fitZoom(el, { own: true, max: 2.2, ok }) || 0.25;
+  if (key && stickyZoom.key === key) z = Math.min(z, stickyZoom.z);
+  if (key) Object.assign(stickyZoom, { key, z });
+  el.style.zoom = String(z);
+  if (kids) { const top = el.getBoundingClientRect().top, room = vh() - kids.offsetHeight - 6 - top; if (room > 0) el.style.minHeight = room / z + 'px'; }
   // Bilder, die erst noch laden, ändern die Höhe: danach noch einmal einpassen
   el.querySelectorAll('img').forEach(img => { if (!img.complete) img.addEventListener('load', () => fitPresent(), { once: true }); });
 }

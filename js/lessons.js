@@ -10,7 +10,7 @@ import * as groups from './groups.js';
 import * as timetable from './timetable.js';
 import { uid } from './engine.js';
 import { clockNow } from './clock.js';
-import { esc, icon, dialog, confirmDialog, toast, todayISO } from './ui.js';
+import { esc, icon, dialog, confirmDialog, toast, todayISO, enterPresenting } from './ui.js';
 import { create as createWidget } from './widgets.js';
 import { looseJson } from './importformat.js';
 import * as slides from './slides.js';
@@ -136,7 +136,7 @@ export function show(l, idx, { from, big = false } = {}) {
 export function present(l, idx) {
   // Seit 2.46.2 ohne Sprung nach der Uhr: Beginn mit der ersten Phase, eine schon laufende Stunde geht an ihrer Stelle weiter
   const cur = store.get().screen.lesson, i = Number.isInteger(idx) ? idx : cur?.id === l.id && l.phases[cur.idx] ? cur.idx : 0;
-  if (location.hash.startsWith('#/bildschirm')) document.body.classList.add('presenting');
+  enterPresenting();   // seit 2.47.1 gleich echter Vollbildmodus (solange der Klick frisch ist)
   show(l, i, { from: 'start', big: true });
 }
 // Beginn und Ende einer Phase (ms) am Tag der Stunde; null ohne Anfangszeit oder an einem anderen Tag
