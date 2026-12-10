@@ -30,7 +30,7 @@ function slotHtml(r, iso, now, big) {
   if (l) {
     info = `<p class="td-les"><b>${esc(l.title || 'Stunde')}</b><span class="muted">${l.phases.length} Phasen · ${sum(l)} Min.</span></p>
       <p class="td-ph">${l.phases.map(p => `<span class="fam-${lessons.KINDS[p.kind]?.fam || 'allg'}">${esc(p.title || lessons.KINDS[p.kind]?.label || '')}</span>`).join('')}</p>`;
-    act = `${big ? `<button type="button" class="btn primary sm" data-a="start" data-id="${esc(l.id)}">${icon('play', 14)} Stunde starten</button>` : ''}<button type="button" class="btn ghost sm" data-a="edit" data-id="${esc(l.id)}">${icon('edit', 14)} Bearbeiten</button>`;
+    act = `<button type="button" class="btn ${big ? 'primary' : 'ghost'} sm" data-a="start" data-id="${esc(l.id)}">${icon('play', 14)} Stunde starten</button><button type="button" class="btn ghost sm" data-a="edit" data-id="${esc(l.id)}">${icon('edit', 14)} Bearbeiten</button>`;
   } else {
     info = `<p class="td-les muted">${sport ? 'Sport – Gruppen, Teams und Hallenpläne' : tpls.length ? `${tpls.length} Bildschirm-Vorlage${tpls.length === 1 ? '' : 'n'} für heute` : 'Noch nicht geplant'}</p>`;
     act = `${big && (sport || tpls.length) ? `<button type="button" class="btn primary sm" data-a="go" data-rid="${esc(r.id)}">${icon('play', 14)} ${sport ? 'Gruppen öffnen' : 'Vorlage öffnen'}</button>` : ''}${r.gid ? `<button type="button" class="btn ${sport || tpls.length ? 'ghost' : 'primary'} sm" data-a="plan" data-gid="${esc(r.gid)}" data-date="${iso}" data-start="${hmOf(r.start).padStart(5, '0')}">${icon('plus', 14)} Stunde planen</button>` : ''}`;

@@ -4,6 +4,11 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.51.1
+
+- **Heute:** „Stunde starten“ gibt es jetzt auch bei geplanten Stunden des nächsten Schultags (vorher nur heute).
+- **Neue Bilder der Vorlage** (`potm:`): `agenda_vortrag`, `agenda_fragen`, `checkin_pizza`, `fragen_erfinden`, `duebel_offen_verdeckt`, `scratch_fehlerdetektiv`, `windeisen`, `bug_feilen_zeichnung` – für die Stunden bis 14.01.2027.
+
 ## Neu in 2.51.0
 
 - **Quiz in Abschnitten:**
