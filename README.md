@@ -4,6 +4,11 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.52.1
+
+- **Heute:** „Stunde starten“ geht bei jeder geplanten Stunde – auch wenn sie schon vorbei ist oder später kommt; vergangene Stunden sind nur noch im Text blasser, die Knöpfe bleiben voll sichtbar.
+- **Heute:** Die Uhrzeit links zeigt den Beginn der geplanten Stunde (z. B. 7:50), nicht mehr den Beginn aus dem Stundenplan.
+
 ## Neu in 2.52.0
 
 - **Jeopardy auf dem Bildschirm:** Neues Objekt „Jeopardy“ (unter „Klasse“, neben Quiz).

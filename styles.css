@@ -2603,7 +2603,7 @@ body.t-today #nowbar { display: none; }
 .td-list { list-style: none; margin: 14px 0 22px; padding: 0; display: grid; gap: 10px; }
 .td-slot { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 14px; align-items: center; background: var(--surface, #fff); border: 1px solid var(--line); border-left: 6px solid #b9c9ad; border-radius: 14px; padding: 12px 14px; }
 .td-slot.planned { border-left-color: #557a3e; } .td-slot.open { border-left-color: #cc6c3c; } .td-slot.other { border-left-color: #2f6b55; }
-.td-slot.past { opacity: .55; } .td-slot.now { box-shadow: 0 0 0 3px color-mix(in srgb, #557a3e 35%, transparent); }
+.td-slot.past .td-time, .td-slot.past .td-main { opacity: .55; } .td-slot.now { box-shadow: 0 0 0 3px color-mix(in srgb, #557a3e 35%, transparent); }
 .td-time { display: flex; flex-direction: column; line-height: 1.15; } .td-time b { font-size: 20px; } .td-time span, .td-time small { color: var(--muted); font-size: 12.5px; }
 .td-main h3 { margin: 0 0 2px; font-size: 17px; display: flex; align-items: center; gap: 8px; }
 .td-les { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: 14.5px; } .td-les .muted { font-size: 13px; }
