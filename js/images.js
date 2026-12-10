@@ -124,6 +124,7 @@ export function hallIdsIn(sport) {
 export function lessonIdsIn(state) {
   const ids = new Set(), take = v => (Array.isArray(v) ? v : []).forEach(x => x && ids.add(x));
   (state?.lessons?.list || []).forEach(l => (l.phases || []).forEach(p => take(p.imgs)));
+  (state?.lessons?.patterns || []).forEach(x => take(x.phase?.imgs));   // Phasen-Vorlagen (seit 2.45.0)
   const ws = [...(state?.screen?.widgets || []), ...(state?.screen?.layouts || []).flatMap(l => l.widgets || [])];
   ws.forEach(w => { if (w?.type === 'slide') (w.items || []).forEach(i => i?.img && ids.add(i.img)); });
   return [...ids].filter(x => ID_RE.test(x));

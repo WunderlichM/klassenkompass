@@ -4,6 +4,11 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.45.0
+
+- **Phasen-Vorlagen wie Musterfolien:** Im Ablauf einer Stunde „Aus Vorlage …“ – über 50 Muster aus der PowerPoint-Vorlage (Ankommen, Check-in, Wiederholung, Werkstück heute, Bildfolge, Aufräumen, Abschluss …), mit Suche. Einfügen, Text und Bilder anpassen, fertig. Jede Phase lässt sich mit dem Stern als eigene Vorlage speichern und so wieder einbauen.
+- **Neue Folien:** „Frage mit Lösung“ (Lösung kommt beim Klick), Check-in mit eigener Frage und Bild, Ankommen und Vor der praktischen Arbeit mit Bildern neben den Schritten, Werkstück mit Maßen unter dem Bild, Bildfolge mit 2–4 nummerierten Bildern.
+
 ## Neu in 2.44.3
 
 - **Quiz in der großen Ansicht:** Die Tiere stehen als schmale Leiste fest am unteren Rand (ohne Namen) – sichtbar, wer schon geantwortet hat; die Fragekarte passt sich darüber ein.

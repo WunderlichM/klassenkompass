@@ -12,7 +12,7 @@ const arr = v => (Array.isArray(v) ? v : []);
 const LETTERS = 'ABCD';
 
 export function html(w) {
-  const items = arr(w.items).slice(0, w.layout === 'progress' || w.layout === 'media' ? 16 : 4), fam = ['info', 'allg', 'auftrag'].includes(w.fam) ? w.fam : 'info';
+  const items = arr(w.items).slice(0, w.layout === 'abcd' || w.layout === 'two' ? 4 : 16), fam = ['info', 'allg', 'auftrag'].includes(w.fam) ? w.fam : 'info';
   const head = String(w.head || '').trim();
   const pic = (id, cls = '') => (id ? `<span class="sl-imgbox ${cls}">${imgTag(id, 'sl-img')}</span>` : '');
   let body = '';
@@ -21,12 +21,27 @@ export function html(w) {
     body = `<div class="sl-abcd n${Math.max(2, items.length)} ${items.some(i => i.img) ? 'with-img' : 'no-img'}">${items.map((it, i) => `<figure class="sl-card ${shown ? (i === sol ? 'right' : 'dim') : ''}"><span class="sl-letter">${LETTERS[i]}</span>${pic(it.img)}${it.t ? `<figcaption>${esc(it.t)}</figcaption>` : ''}</figure>`).join('')}</div>
       ${sol >= 0 ? `<button type="button" class="btn ${shown ? 'ghost' : 'primary'} sm sl-solbtn" data-act="sl-sol">${shown ? 'Lösung ausblenden' : 'Lösung zeigen'}</button>` : ''}`;
   } else if (w.layout === 'progress') {
-    const cur = Number.isInteger(w.cur) ? w.cur : -1, img = items.find(i => i.img)?.img, steps = items.filter(i => i.t);
-    body = `<div class="sl-prog ${img ? 'with-img' : ''}">${img ? pic(img, 'sl-work') : ''}<ol class="sl-steps n${Math.min(12, steps.length)}">${steps.map((it, i) => `<li class="${cur < 0 ? 'open' : i < cur ? 'done' : i === cur ? 'cur' : 'open'}"><span class="sl-dot"></span><span class="sl-tx">${esc(it.t)}</span></li>`).join('')}</ol></div>`;
+    const cur = Number.isInteger(w.cur) ? w.cur : -1, img = items.find(i => i.img)?.img, steps = items.filter(i => i.t), notes = arr(w.notes).filter(Boolean);
+    body = `<div class="sl-prog ${img || notes.length ? 'with-img' : ''}">${img || notes.length ? `<div class="sl-workcol">${img ? pic(img, 'sl-work') : ''}${notes.length ? `<ul class="sl-notes">${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}</div>` : ''}<ol class="sl-steps n${Math.min(12, steps.length)}">${steps.map((it, i) => `<li class="${cur < 0 ? 'open' : i < cur ? 'done' : i === cur ? 'cur' : 'open'}"><span class="sl-dot"></span><span class="sl-tx">${esc(it.t)}</span></li>`).join('')}</ol></div>`;
+  } else if (w.layout === 'steps') {
+    // Ankommen, Vor der praktischen Arbeit (POTM 20/16): nummerierte Schritte, rechts die Bilder
+    const imgs = arr(w.imgs).filter(Boolean), steps = items.filter(i => i.t);
+    body = `<div class="sl-stepsl ${imgs.length ? 'with-img' : ''}"><ol class="sl-num n${Math.min(10, steps.length)}">${steps.map((it, i) => `<li><span class="sl-no">${i + 1}</span><span>${esc(it.t)}</span></li>`).join('')}</ol>${imgs.length ? `<div class="sl-side imgs${imgs.length}">${imgs.map(id => pic(id)).join('')}</div>` : ''}</div>`;
+  } else if (w.layout === 'qa') {
+    // Frage mit Lösung (POTM 17 Wiederholung, 19 Abschluss – Methode, 22 Check-in – Frage): Zeilen mit „→“ davor sind
+    // Lösungen und erscheinen erst per Klick (wie in PowerPoint); unten die Antwortform als Hinweis
+    const imgs = arr(w.imgs).filter(Boolean), shown = !!w.shown, rows = items.filter(i => i.t), hasSol = rows.some(i => i.sol);
+    body = `<div class="sl-qa ${imgs.length ? 'with-img' : ''}"><div class="sl-qrows">${rows.map(it => it.sol ? `<p class="sl-sol ${shown ? 'on' : ''}">${esc(it.t)}</p>` : `<p class="sl-qrow ${/^\d+[.)]/.test(it.t) ? 'num' : ''}">${esc(it.t)}</p>`).join('')}</div>${imgs.length ? `<div class="sl-side imgs${imgs.length}">${imgs.map(id => pic(id)).join('')}</div>` : ''}</div>
+      ${w.hint ? `<p class="sl-hint">${esc(w.hint)}</p>` : ''}${hasSol ? `<button type="button" class="btn ${shown ? 'ghost' : 'primary'} sm sl-solbtn" data-act="sl-sol">${shown ? 'Lösung ausblenden' : 'Lösung zeigen'}</button>` : ''}`;
   } else if (w.layout === 'two') {
     body = `<div class="sl-two">${items.slice(0, 2).map((it, i) => `<figure class="sl-card"><span class="sl-no">${i + 1}</span>${it.t ? `<figcaption>${esc(it.t)}</figcaption>` : ''}${pic(it.img)}</figure>`).join('')}</div>`;
   } else {
     const imgs = items.filter(i => i.img), text = items.filter(i => i.t);
+    // Bildfolge (POTM 08): gleich viele Bilder und Zeilen (2–4) → nummerierte Bilder mit Unterschrift
+    if (imgs.length >= 2 && imgs.length === text.length && !w.grid) {
+      body = `<div class="sl-seq n${imgs.length}">${imgs.map((it, i) => `<figure class="sl-card"><span class="sl-no">${i + 1}</span>${pic(it.img)}<figcaption>${esc(text[i].t)}</figcaption></figure>`).join('')}</div>`;
+      return `<div class="sl sl-l-seq fam-${fam}">${head ? `<h3 class="sl-head">${esc(head)}</h3>` : ''}${body}</div>`;
+    }
     body = `<div class="sl-media ${imgs.length ? 'with-img' : 'no-img'} ${text.length ? 'with-text' : 'no-text'} imgs${imgs.length}">${imgs.length ? `<div class="sl-pics">${imgs.map(i => pic(i.img)).join('')}</div>` : ''}${text.length ? `<ul class="sl-text">${text.map(i => `<li>${esc(i.t)}</li>`).join('')}</ul>` : ''}</div>`;
   }
   return `<div class="sl sl-l-${esc(w.layout || 'media')} fam-${fam} ${w.grid ? 'grid' : ''}">${head ? `<h3 class="sl-head">${esc(head)}</h3>` : ''}${w.q ? `<p class="sl-q">${esc(w.q)}</p>` : ''}${body}</div>`;
@@ -39,7 +54,7 @@ export function click(act, w, patch) {
 }
 // Weiterklicken wie in PowerPoint: zuerst die Lösung aufdecken, dann die nächste Phase. true = aufgedeckt
 export function reveal(widgets, patch) {
-  const w = arr(widgets).find(x => x.type === 'slide' && x.layout === 'abcd' && Number.isInteger(x.sol) && x.sol >= 0 && !x.shown);
+  const w = arr(widgets).find(x => x.type === 'slide' && !x.shown && ((x.layout === 'abcd' && Number.isInteger(x.sol) && x.sol >= 0) || (x.layout === 'qa' && arr(x.items).some(i => i.sol))));
   if (!w) return false;
   patch(w.id, x => { x.shown = true; });
   return true;

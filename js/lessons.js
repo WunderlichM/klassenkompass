@@ -15,15 +15,16 @@ import { create as createWidget } from './widgets.js';
 import { looseJson } from './importformat.js';
 import * as slides from './slides.js';
 import * as links from './links.js';
+import { MUSTER, GROUPS } from './muster.js';
 import * as images from './images.js';
 
 // Phasenarten: Name, Folienart (Farbe wie in der POTM: info blau, allg grün, auftrag terrakotta), Felder, Standardminuten, Timer
 export const KINDS = {
-  ankommen: { label: 'Ankommen', fam: 'allg', fields: { must: 'Schritte' }, block: 'ankommen', min: 3, timer: 'none' },
+  ankommen: { label: 'Ankommen', fam: 'allg', fields: { must: 'Schritte' }, block: 'ankommen', min: 3, timer: 'none', imgs: 2, slide: true },
   angebot: { label: 'Heute im Angebot', fam: 'allg', fields: {}, min: 2, timer: 'none' },
-  checkin: { label: 'Check-in', fam: 'allg', fields: {}, min: 3, timer: 'none' },
+  checkin: { label: 'Check-in', fam: 'allg', fields: { must: 'Eigene Frage (leer = Check-in zufällig)', extra: 'Hinweis, z. B. „Reihum ein Satz“' }, min: 3, timer: 'none', imgs: 1 },
   text: { label: 'Impuls / Erklärung', fam: 'info', fields: { must: 'Text (eine Zeile je Punkt)' }, min: 5, timer: 'none' },
-  vorarbeit: { label: 'Vor der praktischen Arbeit', fam: 'allg', fields: { must: 'Schritte' }, block: 'vorarbeit', min: 3, timer: 'none' },
+  vorarbeit: { label: 'Vor der praktischen Arbeit', fam: 'allg', fields: { must: 'Schritte' }, block: 'vorarbeit', min: 3, timer: 'none', imgs: 3, slide: true },
   arbeit: { label: 'Arbeitsphase', fam: 'auftrag', fields: { must: 'Pflicht', extra: 'Zusatz', material: 'Material und Werkzeug', help: 'Hilfe' }, min: 30, timer: 'egg' },
   kurztest: { label: 'Kurztest', fam: 'auftrag', fields: { must: 'Auftrag' }, min: 15, timer: 'circle' },
   vortrag: { label: 'Vortrag', fam: 'auftrag', fields: { must: 'Auftrag' }, min: 5, timer: 'circle' },
@@ -33,14 +34,16 @@ export const KINDS = {
   pause: { label: 'Pause', fam: 'info', fields: {}, min: 15, timer: 'circle' },
   // Bildfolien der POTM (seit 2.43.0) – ganze Bühne wie die Folie, ohne Timer und Ablauf
   wiederholung: { label: 'Wiederholung A–D', fam: 'allg', fields: { must: 'Frage', extra: 'Antworten A–D (eine Zeile je Karte)' }, min: 5, timer: 'none', imgs: 4, slide: true },
-  werkstueck: { label: 'Werkstück heute', fam: 'info', fields: { must: 'Arbeitsfolge (eine Zeile je Schritt)' }, min: 3, timer: 'none', imgs: 1, slide: true },
-  bild: { label: 'Erklärbild / Tafelbild', fam: 'info', fields: { must: 'Text (optional, eine Zeile je Punkt)' }, min: 5, timer: 'none', imgs: 2, slide: true },
+  werkstueck: { label: 'Werkstück heute', fam: 'info', fields: { must: 'Arbeitsfolge (eine Zeile je Schritt)', extra: 'Maße und Hinweise (unter dem Bild)' }, min: 3, timer: 'none', imgs: 1, slide: true },
+  bild: { label: 'Erklärbild / Tafelbild / Bildfolge', fam: 'info', fields: { must: 'Text (optional; je Bild eine Zeile = Bildfolge)' }, min: 5, timer: 'none', imgs: 4, slide: true },
+  // seit 2.45.0: Frage mit Lösung per Klick (POTM 17 Wiederholung, 19 Abschluss – Methode)
+  frage: { label: 'Frage mit Lösung', fam: 'allg', fields: { must: 'Fragen (Lösung in eigener Zeile mit → davor)', extra: 'Antwortform, z. B. „Erst still denken – dann Finger zeigen.“' }, min: 5, timer: 'none', imgs: 4, slide: true },
 };
 // Reihenfolge der Knöpfe „Phase hinzufügen“ (wie der Ablauf einer Stunde)
-const ADD_ORDER = ['ankommen', 'angebot', 'checkin', 'wiederholung', 'werkstueck', 'text', 'bild', 'vorarbeit', 'arbeit', 'kurztest', 'vortrag', 'aufraeumen', 'quiz', 'abschluss', 'pause'];
+const ADD_ORDER = ['ankommen', 'angebot', 'checkin', 'wiederholung', 'frage', 'werkstueck', 'text', 'bild', 'vorarbeit', 'arbeit', 'kurztest', 'vortrag', 'aufraeumen', 'quiz', 'abschluss', 'pause'];
 // Bausteine: Vorgabe aus den KWS-Vorlagen (Stand 12.11.2026), in „Bausteine“ änderbar
 export const BLOCKS = {
-  ankommen: { label: 'Ankommen', def: '' },
+  ankommen: { label: 'Ankommen', def: 'Vor der Tür warten.\nNur das Mäppchen mitnehmen.\nDen Raum nur mit der Lehrkraft betreten.\nLeise hinein, alle Stühle herunter.\nDer Lagerraumdienst verteilt die Kisten.' },
   vorarbeit: { label: 'Vor der praktischen Arbeit', def: 'Bleistift, Radiergummi und Lineal bereitlegen\nBlätter in den Ordner einsortieren\nBox unter den Werkzeugtisch stellen\nSchreibsachen in den Rucksack bringen' },
   aufraeumen: { label: 'Aufräumen', def: 'Werkzeuge zurückbringen\nWerkstück und Ordner in die Box\nSchreibsachen in den Rucksack\nTisch mit dem Handfeger abkehren\nStuhl hochstellen' },
   dienste: { label: 'Dienste (nur die Namen)', def: 'Saugdienst\nMaschinendienst\nWerkzeugdienst\nLagerraumdienst\nMediendienst' },
@@ -78,7 +81,7 @@ export function buildPhase(l, idx, now = clockNow()) {
   const hasTimer = timer !== 'none' && p.kind !== 'quiz';
   const lines = (v, k) => (String(v || '').trim() || (k ? block(k) : ''));
   const task = (fields, heads) => ({ id: uid(), label: titleOf(p), type: 'task', ...fields, ...(heads ? { heads } : {}), x: 20, y: 20, width: 860, height: 680 });
-  if (K.slide) { ws.push(slideWidget(l, p)); return ws; }
+  if (K.slide || (p.kind === 'checkin' && String(p.must || '').trim())) { ws.push(slideWidget(l, p)); return ws; }
   switch (p.kind) {
     case 'angebot': ws.push(agendaWidget(l, 40, 640, true)); return ws;
     case 'checkin': { const c = createWidget('checkin'); ws.push({ id: uid(), label: 'Check-in', ...c, x: 20, y: 20, width: 860, height: 680 }); break; }
@@ -105,7 +108,9 @@ function slideWidget(l, p) {
     const t = textLines(p.extra), n = Math.min(4, Math.max(2, t.length, imgs.reduce((a, v, i) => (v ? i + 1 : a), 0)));
     return { ...base, layout: 'abcd', q: textLines(p.must).join(' '), items: Array.from({ length: n }, (_, i) => ({ t: t[i] || '', img: imgs[i] || '' })), sol: p.sol ?? -1, shown: false };
   }
-  if (p.kind === 'werkstueck') { const t = textLines(p.must); return { ...base, layout: 'progress', cur: p.cur ?? -1, items: (t.length ? t : ['']).map((x, i) => ({ t: x, img: i ? '' : imgs[0] || '' })) }; }
+  if (p.kind === 'werkstueck') { const t = textLines(p.must); return { ...base, layout: 'progress', cur: p.cur ?? -1, notes: textLines(p.extra).slice(0, 10), items: (t.length ? t : ['']).map((x, i) => ({ t: x, img: i ? '' : imgs[0] || '' })) }; }
+  if (p.kind === 'ankommen' || p.kind === 'vorarbeit') return { ...base, layout: 'steps', imgs: imgs.filter(Boolean), items: textLines(p.must || block(K.block)).slice(0, 10).map(t => ({ t: t.replace(/^\d+[.)]\s*/, ''), img: '' })) };
+  if (p.kind === 'frage' || p.kind === 'checkin') return { ...base, layout: 'qa', hint: textLines(p.extra).join(' '), imgs: imgs.filter(Boolean), shown: false, items: textLines(p.must).slice(0, 14).map(t => (/^(→|->)/.test(t) ? { t: t.replace(/^(→|->)\s*/, ''), sol: true } : { t })) };
   if (p.kind === 'abschluss') { const t = textLines(p.must); return { ...base, layout: 'two', items: [0, 1].map(i => ({ t: t[i] || '', img: imgs[i] || '' })) }; }
   return { ...base, layout: 'media', grid: !!p.grid, items: [...imgs.filter(Boolean).map(img => ({ t: '', img })), ...textLines(p.must).slice(0, 12).map(t => ({ t, img: '' }))] };
 }
@@ -285,7 +290,7 @@ function drawEditor() {
         <input class="input sm" data-f="title" maxlength="60" value="${esc(p.title)}" placeholder="${esc(K.label)}">
         <label class="ph-min"><input class="input sm" type="number" min="0" max="240" data-f="min" value="${p.min}"> Min.</label>
         ${K.timer !== 'none' && p.kind !== 'quiz' ? `<select class="select sm" data-f="timer" title="Timer">${[['', (K.timer === 'egg' ? 'Ei-Timer' : 'Kreis-Timer') + ' (Standard)'], ['egg', 'Ei-Timer'], ['circle', 'Kreis-Timer'], ['none', 'ohne Timer']].filter(([v]) => v !== K.timer).map(([v, t]) => `<option value="${v}" ${p.timer === v ? 'selected' : ''}>${t}</option>`).join('')}</select>` : ''}
-        <span class="ph-tools"><button type="button" class="icon-btn xs" data-p="up" ${i ? '' : 'disabled'} aria-label="Nach oben">${icon('up', 14)}</button><button type="button" class="icon-btn xs" data-p="down" ${i < l.phases.length - 1 ? '' : 'disabled'} aria-label="Nach unten">${icon('down', 14)}</button><button type="button" class="icon-btn xs" data-p="show" title="Diese Phase zeigen">${icon('play', 14)}</button><button type="button" class="icon-btn xs" data-p="del" aria-label="Phase löschen">${icon('trash', 14)}</button></span></div>
+        <span class="ph-tools"><button type="button" class="icon-btn xs" data-p="up" ${i ? '' : 'disabled'} aria-label="Nach oben">${icon('up', 14)}</button><button type="button" class="icon-btn xs" data-p="down" ${i < l.phases.length - 1 ? '' : 'disabled'} aria-label="Nach unten">${icon('down', 14)}</button><button type="button" class="icon-btn xs" data-p="save-muster" title="Als Vorlage speichern – wie eine Musterfolie wiederverwenden">${icon('star', 14)}</button><button type="button" class="icon-btn xs" data-p="show" title="Diese Phase zeigen">${icon('play', 14)}</button><button type="button" class="icon-btn xs" data-p="del" aria-label="Phase löschen">${icon('trash', 14)}</button></span></div>
       ${f.length ? `<div class="ph-fields ${f.length > 2 ? 'four' : f.length === 2 ? 'two' : ''}">${f.map(([k, lab]) => `<label class="field">${esc(lab)}<textarea class="input" rows="${k === 'must' ? 4 : 3}" data-f="${k}" placeholder="${esc(ph(k) ? ph(k).split('\n').join(' · ') + ' (Baustein)' : 'eine Zeile je Punkt')}">${esc(p[k])}</textarea></label>`).join('')}</div>` : ''}
       ${p.kind === 'quiz' ? `<label class="field">Fragensatz bzw. Spielbrett (Titel)<input class="input" data-f="set" list="ls-sets" value="${esc(p.set)}"></label>` : ''}
       ${K.imgs ? `<div class="ph-imgs">${Array.from({ length: K.imgs }, (_, k) => { const id = p.imgs?.[k]; const lab = p.kind === 'wiederholung' ? 'ABCD'[k] : p.kind === 'abschluss' ? 'Karte ' + (k + 1) : p.kind === 'werkstueck' ? 'Werkstück' : 'Bild ' + (k + 1);
@@ -313,7 +318,7 @@ function drawEditor() {
       <p class="ls-sum ${avail !== null && sum > avail ? 'warn' : ''}">${sum} Min. geplant${avail !== null ? ` von ${avail} Min. laut Stundenplan` : ''}${end ? ` · Ende ${end}` : ''}</p>
     </div>
     <ol class="ph-list">${l.phases.map(phaseCard).join('')}</ol>
-    <div class="ph-add"><span class="muted small-text">Phase hinzufügen:</span>${ADD_ORDER.map(k => `<button type="button" class="chip fam-${KINDS[k].fam}" data-add="${k}">${esc(KINDS[k].label)}</button>`).join('')}</div>
+    <div class="ph-add"><button type="button" class="btn primary sm" data-a="from-muster">${icon('layers', 14)} Aus Vorlage …</button><span class="muted small-text">oder leer:</span>${ADD_ORDER.map(k => `<button type="button" class="chip fam-${KINDS[k].fam}" data-add="${k}">${esc(KINDS[k].label)}</button>`).join('')}</div>
     <datalist id="ls-sets">${sets.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
   </section>`;
   images.hydrate(root);
@@ -351,6 +356,7 @@ async function onClick(e) {
     if (b.dataset.p === 'up' && i > 0) { [ps[i - 1], ps[i]] = [ps[i], ps[i - 1]]; return drawEditor(); }
     if (b.dataset.p === 'down' && i < ps.length - 1) { [ps[i + 1], ps[i]] = [ps[i], ps[i + 1]]; return drawEditor(); }
     if (b.dataset.p === 'del') { ps.splice(i, 1); return drawEditor(); }
+    if (b.dataset.p === 'save-muster') return saveMusterDialog(ps[i]);
     if (b.dataset.p === 'img-del') { ps[i].imgs[Number(b.dataset.k)] = ''; return drawEditor(); }
     if (b.dataset.p === 'img') {
       const p = ps[i], k = Number(b.dataset.k), inp = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' });
@@ -358,6 +364,7 @@ async function onClick(e) {
       inp.click(); return;
     }
     if (b.dataset.p === 'show') { const l = save(); if (l) present(l, i); return; }
+    if (b.dataset.a === 'from-muster') return musterDialog(p => { editing.phases.push(p); drawEditor(); root.querySelector('.ph-list > li:last-child')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
     if (b.dataset.a === 'like-prev') {
       const pv = prevOf(editing); if (!pv) return;
       if (editing.phases.some(p => p.must || p.extra || p.title) && !(await confirmDialog('Wie letzte Stunde', 'Die Phasen dieser Stunde durch die der letzten Stunde ersetzen?'))) return;
@@ -385,6 +392,46 @@ async function onClick(e) {
     case 'blocks': return blocksDialog();
     case 'import': return importDialog();
   }
+}
+
+// ---------- Phasen-Vorlagen (seit 2.45.0) ----------
+// Musterfolien der POTM (muster.js) und eigene Vorlagen (store.lessons.patterns); eine eigene Vorlage mit gleichem
+// Namen ersetzt die Vorgabe. Einfügen legt eine Kopie an – die Vorlage selbst bleibt, wie sie ist.
+function allMuster() {
+  const own = (data().patterns || []).map(x => ({ ...x, own: true })), names = new Set(own.map(x => x.name.toLowerCase()));
+  return [...own, ...MUSTER.filter(m => !names.has(m.name.toLowerCase()))];
+}
+function musterDialog(onPick) {
+  const list = allMuster();
+  const groupsOf = [...new Set([...list.filter(x => x.own && !GROUPS.includes(x.group)).map(x => x.group || 'Eigene'), ...GROUPS])];
+  const item = m => { const K = KINDS[m.phase.kind]; return `<li class="mu-item fam-${K.fam}" data-mid="${esc(m.id)}" data-q="${esc((m.name + ' ' + K.label + ' ' + m.phase.must).toLowerCase())}"><button type="button" class="mu-pick" data-mid="${esc(m.id)}"><b>${esc(m.name)}</b><small>${esc(K.label)}${m.phase.min ? ' · ' + m.phase.min + ' Min.' : ''}${m.own ? ' · eigene' : ''}${(m.phase.imgs || []).some(Boolean) ? ' · mit Bild' : ''}</small><span class="mu-prev">${esc(String(m.phase.must || '').split('\n').filter(Boolean).slice(0, 3).join(' · '))}</span></button>${m.own ? `<button type="button" class="icon-btn xs" data-mdel="${esc(m.id)}" title="Eigene Vorlage löschen">${icon('trash', 13)}</button>` : ''}</li>`; };
+  const d = dialog({ title: 'Phase aus Vorlage', wide: true, submit: null, cancel: 'Schließen', body: `<p class="muted small-text">Wie die Musterfolien der PowerPoint-Vorlage: einfügen, dann Text und Bilder anpassen. Eigene Vorlagen speicherst du mit dem Stern an einer Phase.</p>
+    <input class="input" data-search placeholder="Suchen, z. B. Daumen, Ankommen, Abschluss …">
+    <div class="mu-groups">${groupsOf.map(g => { const xs = list.filter(m => (m.group || (m.own ? 'Eigene' : '')) === g); return xs.length ? `<section class="mu-g"><h4>${esc(g)}</h4><ul>${xs.map(item).join('')}</ul></section>` : ''; }).join('')}</div>`,
+    onOpen: (el, close) => {
+      el.querySelector('[data-search]').oninput = e => { const q = e.target.value.trim().toLowerCase(); el.querySelectorAll('.mu-item').forEach(li => { li.hidden = q && !li.dataset.q.includes(q); }); el.querySelectorAll('.mu-g').forEach(g => { g.hidden = ![...g.querySelectorAll('.mu-item')].some(li => !li.hidden); }); };
+      el.onclick = async e => {
+        const del = e.target.closest('[data-mdel]');
+        if (del) { const m = list.find(x => x.id === del.dataset.mdel); if (m && await confirmDialog('Vorlage löschen', `Eigene Vorlage „${m.name}“ löschen? Stunden, in die sie eingefügt wurde, bleiben, wie sie sind.`)) { store.update(s => { s.lessons.patterns = (s.lessons.patterns || []).filter(x => x.id !== m.id); }); del.closest('li').remove(); } return; }
+        const b = e.target.closest('.mu-pick'); if (!b) return;
+        const m = list.find(x => x.id === b.dataset.mid); if (!m) return;
+        const p = { ...newPhase(m.phase.kind), ...structuredClone(m.phase), id: uid() }; if (!p.min) p.min = KINDS[p.kind].min;
+        close(); onPick(p); toast(`„${m.name}“ eingefügt – jetzt anpassen.`);
+      };
+    } });
+  return d;
+}
+function saveMusterDialog(p) {
+  const K = KINDS[p.kind], guess = (({ ankommen: 'Ankommen', angebot: 'Einstieg', checkin: 'Einstieg', wiederholung: 'Wiederholung', quiz: 'Wiederholung', werkstueck: 'Erarbeitung', text: 'Erarbeitung', bild: 'Erarbeitung', vortrag: 'Erarbeitung', vorarbeit: 'Arbeitsphase', arbeit: 'Arbeitsphase', kurztest: 'Arbeitsphase', aufraeumen: 'Aufräumen', pause: 'Aufräumen', abschluss: 'Abschluss', frage: p.title?.startsWith('Abschluss') ? 'Abschluss' : 'Wiederholung' }[p.kind]) || 'Eigene');
+  dialog({ title: 'Als Vorlage speichern', submit: 'Speichern', body: `<p class="muted small-text">Die Phase mit Text, Minuten und Bildern wird zur Vorlage – wie eine eigene Musterfolie. Gleicher Name ersetzt die vorhandene Vorlage.</p>
+    <label class="field">Name<input class="input" name="name" maxlength="60" value="${esc(p.title || K.label)}"></label>
+    <label class="field">Gruppe<select class="select" name="group">${[...GROUPS, 'Eigene'].map(g => `<option ${g === guess ? 'selected' : ''}>${g}</option>`).join('')}</select></label>`,
+    onSubmit: fd => {
+      const name = String(fd.get('name') || '').trim().slice(0, 60); if (!name) throw new Error('Bitte einen Namen eingeben.');
+      const phase = { ...structuredClone(p), id: uid() };
+      store.update(s => { s.lessons ||= { list: [], blocks: {} }; s.lessons.patterns ||= []; const old = s.lessons.patterns.find(x => x.name.toLowerCase() === name.toLowerCase()); if (old) { old.phase = phase; old.group = String(fd.get('group')); } else s.lessons.patterns.push({ id: uid(), name, group: String(fd.get('group')), phase }); });
+      toast(`Vorlage „${name}“ gespeichert – im Editor unter „Aus Vorlage …“.`);
+    } });
 }
 
 // ---------- Bausteine ----------
