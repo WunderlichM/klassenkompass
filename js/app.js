@@ -22,11 +22,12 @@ import * as lessons from './lessons.js';
 import * as more from './more.js';
 import * as offline from './offline.js';
 import * as tabs from './tabs.js';
+import * as inbox from './inbox.js';
 import { PROBE, exitUrl } from './probe.js';
 import { hooks } from './ui.js';
 import { MUSIC_MODES, musicMode, musicSupported, setMusicMode, testMusic } from './sound.js';
 
-export const VERSION = '2.62.0';
+export const VERSION = '2.63.0';
 // Bereiche (seit 2.0.0 nach Werkzeugen statt nach Fächern)
 // Seit 2.57.0 nur drei Punkte: Stunden (Heute · Woche · Liste), Bildschirm und Mehr – Lerngruppen, Quiz und Sport liegen unter „Mehr“
 const ROUTES = { '': { mod: gruppen, title: 'Lerngruppen', theme: '#c4501e', cls: 't-technik', nav: 'mehr' },   // seit 2.57.0 unter „Mehr“
@@ -616,6 +617,7 @@ const accountReady = account.init({
 
 accountReady.then(() => { gateWait = false; checkGate(); });
 cloudimages.init();
+inbox.start();   // seit 2.63.0: Eingang für vorbereitete Stunden
 
 // Die frühere Sync-Datei wird nicht mehr unterstützt: gespeicherten Dateizugriff entfernen, einmal Hinweis zeigen
 try {
@@ -641,11 +643,19 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     const w = waitingSW; if (w) w.postMessage('skipWaiting');
     setTimeout(() => location.reload(), w ? 4000 : 0);
   };
+  // Ruhige Updates (seit 2.63.0): Während einer Stunde (Folien, Quiz, Jeopardy, Timer, Kamera) kein Hinweis – er kommt erst,
+  // wenn nichts mehr läuft. In den ersten Sekunden nach dem Öffnen (noch nichts gestartet) lädt die App die neue Version
+  // gleich selbst – aber nicht mit App-Sperre (dann müsste das Passwort erneut eingegeben werden) und nicht nach einem Direktlink.
+  const loadedAt = Date.now();
+  const busyNow = () => document.body.classList.contains('presenting') || screen.busy() || quiz.busy() || jeopardy.busy() || delaycam.busy() || !!document.querySelector('dialog[open]');
+  let offerTimer = 0;
   const offerUpdate = sw => {
     if (!sw || !navigator.serviceWorker.controller) return;
     waitingSW = sw; window.__kkUpdate = applyUpdate;
-    toast('Eine neue Version ist bereit.', { action: 'Neu laden', onAction: applyUpdate, sticky: true });
     const f = document.getElementById('foot-update'); if (f) f.hidden = false;
+    if (Date.now() - loadedAt < 8000 && !busyNow() && !lock.enabled() && !startedWithLink && !PROBE) return applyUpdate();
+    if (busyNow()) { clearTimeout(offerTimer); offerTimer = setTimeout(() => offerUpdate(sw), 60000); return; }
+    toast('Eine neue Version ist bereit.', { action: 'Neu laden', onAction: applyUpdate, sticky: true });
   };
   navigator.serviceWorker.register('./sw.js').then(reg => {
     if (reg.waiting) offerUpdate(reg.waiting);

@@ -449,8 +449,10 @@ export function mount(el, start) {
   el.onclick = onClick; el.oninput = onInput; el.onchange = onInput;
   offStore = store.subscribe(() => { if (!editing) draw(); });
   const tT = setInterval(() => { if (tab === 'heute' && !editing && !document.querySelector('dialog[open]')) draw(); }, 30000);
+  const onInbox = () => { if (tab === 'heute' && !editing && !document.querySelector('dialog[open]')) draw(); };   // seit 2.63.0: Eingang
+  addEventListener('kk-inbox', onInbox);
   draw(); consume();
-  return () => { clearInterval(tT); offStore?.(); el.onclick = el.oninput = el.onchange = null; root = null; editing = null; };
+  return () => { removeEventListener('kk-inbox', onInbox); clearInterval(tT); offStore?.(); el.onclick = el.oninput = el.onchange = null; root = null; editing = null; };
 }
 function sortKey(l) { return (l.date || '9999') + ' ' + (l.start || ''); }
 function lessonRow(l) {
@@ -789,9 +791,9 @@ export async function openLink(p) {
   } catch { toast('Der Import-Link ist unvollständig oder beschädigt.', { kind: 'warn' }); }
 }
 // Für den Probelauf (tools/probe-run.mjs): Import-Dialog mit Text öffnen
-export function openImport(text = '') { editing = null; draw(); importDialog(text); }
-function importDialog(text = '') {
-  dialog({ title: 'Stunden importieren', wide: true, submit: 'Importieren', body: `<p class="muted small-text">JSON mit „lessons“ einfügen oder eine Datei wählen (Format in docs/IMPORT.md, Bilder als data:-URL). Gleiche Lerngruppe und gleiches Datum: die vorhandene Stunde wird ersetzt.</p>
+export function openImport(text = '', onDone) { editing = null; draw(); return importDialog(text, onDone); }
+function importDialog(text = '', onDone) {
+  return dialog({ title: 'Stunden importieren', wide: true, submit: 'Importieren', body: `<p class="muted small-text">JSON mit „lessons“ einfügen oder eine Datei wählen (Format in docs/IMPORT.md, Bilder als data:-URL). Gleiche Lerngruppe und gleiches Datum: die vorhandene Stunde wird ersetzt.</p>
     <p><label class="btn ghost sm">${icon('upload', 14)} Datei wählen …<input type="file" accept=".json,application/json,text/plain" data-file hidden></label></p>
     <textarea class="input mono" name="t" rows="12" placeholder='{ "lessons": [ { "date": "2026-12-17", "group": "6ab", "title": "Bug fertig formen", "start": "07:45", "phases": [ { "kind": "arbeit", "min": 40, "must": "…" } ] } ] }'>${esc(text)}</textarea><p class="muted small-text" data-prev></p>`,
     onOpen: el => { const ta = el.querySelector('[name=t]'), pv = el.querySelector('[data-prev]');
@@ -804,5 +806,6 @@ function importDialog(text = '') {
       let replaced = 0;
       store.update(s => { s.lessons ||= { list: [], blocks: {} }; for (const l of ls) { const i = l.date && l.gid ? s.lessons.list.findIndex(x => x.date === l.date && x.gid === l.gid) : -1; if (i >= 0) { l.id = s.lessons.list[i].id; s.lessons.list[i] = l; replaced++; } else s.lessons.list.push(l); } });
       toast(`${ls.length} Stunde${ls.length === 1 ? '' : 'n'} importiert${replaced ? ` (${replaced} ersetzt)` : ''}.`);
+      onDone?.(ls);
     } });
 }

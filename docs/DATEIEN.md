@@ -32,6 +32,7 @@ Erzeugt mit `node tools/docs-gen.mjs` aus dem ersten Kommentar jeder Datei – n
 | `js/images.js` | Bilder für das Kartenquiz: liegen auf jedem Gerät in IndexedDB. Mit Konto werden sie zusätzlich verschlüsselt im Supabase-Dateispeicher abgelegt und fehlende Bilder von dort geholt (siehe cloudimages.js). Fragen speicher |
 | `js/importer.js` | Gemeinsamer Import (seit 2.4.0): |
 | `js/importformat.js` | Austauschformat für Inhalte (ohne Browser-Abhängigkeit, auch von tools/import-check.mjs genutzt): |
+| `js/inbox.js` | Eingang (seit 2.63.0): Stunden und Fragensätze, die jemand für dieses Konto vorbereitet hat (z. B. Claude über tools/eingang.mjs), landen verschlüsselt in Supabase (public.inbox) und erscheinen unter „Heute“ mit Vorschau |
 | `js/jeopardy.js` | Bereich Quiz → Jeopardy (seit 2.20.0): |
 | `js/lessonformat.js` | Format der Stunden (lessons) – ohne Browser lesbar (seit 2.61.0). |
 | `js/lessons.js` | Bereich Stunden (seit 2.42.0): Unterrichtsstunden mit Phasen wie in den KWS-PowerPoint-Vorlagen – Ankommen, Heute im Angebot, Check-in, Impuls, Vor der praktischen Arbeit, Arbeitsphase, Kurztest, Vortrag, Aufräumen + Die |
@@ -72,8 +73,10 @@ Außerdem: `index.html` (Seite), `styles.css` (Gestaltung), `sw.js` (Offline-Spe
 |---|---|
 | `tools/check.mjs` | Alle Prüfungen vor einem Update (seit 2.62.0) – läuft auch bei jedem Push auf GitHub (.github/workflows/checks.yml). |
 | `tools/docs-gen.mjs` | Erzeugt die Übersichten in docs/ aus dem Code (seit 2.62.0), damit sie nie veralten: |
+| `tools/eingang.mjs` | Legt Stunden und Fragensätze verschlüsselt in den Eingang eines Kontos (seit 2.63.0, siehe js/inbox.js). |
 | `tools/hallplan.mjs` | Hallenplan-Werkzeug: prüft eine Plan-Datei und erzeugt mit der Zeichnung der App je Plan „Hallenplan - <Titel> - Schüleransicht.pdf“ (A4 quer, zum Zeigen oder Drucken; mit Spielregeln auf Seite 2, falls angelegt), „Halle |
 | `tools/import-check.mjs` | Prüft Import-Dateien für KlassenKompass mit denselben Regeln wie die App und nennt, was beim Import entstehen würde: |
+| `tools/inbox-test.mjs` | Prüft den Eingang ohne Netz (seit 2.63.0): |
 | `tools/micsync-test.mjs` | Prüft die Übertragung Handy → PC (js/micsync.js) mit simuliertem Netz: |
 | `tools/probe-run.mjs` | Probelauf automatisch (seit 2.61.0): |
 | `tools/stunden-link.py` | Import-Link für den Bereich Stunden (KlassenKompass 2.44.0). |

@@ -75,11 +75,11 @@ async function decrypt(row) {
 }
 
 // ---------- Supabase-Aufrufe ----------
-async function call(path, { method = 'GET', body, auth = true, retry = true } = {}) {
+async function call(path, { method = 'GET', body, auth = true, retry = true, prefer = '' } = {}) {
   if (auth) await ensureFresh();
   const res = await fetch(SUPABASE_URL + path, { method, headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json',
-    ...(auth && session ? { Authorization: 'Bearer ' + session.access_token } : {}) }, body: body ? JSON.stringify(body) : undefined });
-  if (res.status === 401 && auth && retry) { await refresh(); return call(path, { method, body, auth, retry: false }); }
+    ...(auth && session ? { Authorization: 'Bearer ' + session.access_token } : {}), ...(prefer ? { Prefer: prefer } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  if (res.status === 401 && auth && retry) { await refresh(); return call(path, { method, body, auth, retry: false, prefer }); }
   const text = await res.text(), data = text ? JSON.parse(text) : null;
   if (!res.ok) {
     const msg = data?.msg || data?.message || data?.error_description || data?.error || res.statusText;
@@ -142,6 +142,8 @@ export async function init({ conflict, changed }) {
 
 // ---------- Erweiterungen (Quiz-Bilder im Konto, siehe cloudimages.js) ----------
 export const userId = () => session?.user?.id || null;
+// Weitere Tabellen des Kontos (seit 2.63.0, z. B. Eingang in js/inbox.js) – mit Anmeldung, wie alle Aufrufe hier
+export const rest = (path, opts = {}) => call(path, opts);
 export function onSynced(fn) { syncedHooks.add(fn); }
 export function setBeforeDelete(fn) { beforeDelete = fn; }
 

@@ -29,7 +29,7 @@ async function textOf(files) {
 }
 
 // onBackup(text): Sicherung der ganzen App an app.js übergeben (Passwort, Zusammenführen/Ersetzen)
-export function open({ text = '', files = null, onBackup } = {}) {
+export function open({ text = '', files = null, onBackup, onDone } = {}) {
   if (document.querySelector('dialog.import-dlg')) return;
   let found = null;
   const d = dialog({ title: 'Importieren', submit: 'Importieren', wide: true, body: `
@@ -72,6 +72,7 @@ export function open({ text = '', files = null, onBackup } = {}) {
       found = readImport(String(fd.get('json') || ''));   // Fehler erscheinen im Dialog
       if (found.backup) { const t = JSON.stringify(found.backup); setTimeout(() => onBackup?.(t)); return; }
       apply(found, fd);
+      onDone?.();   // seit 2.63.0: z. B. Eintrag im Eingang löschen (js/inbox.js)
     } });
   return d;
 }

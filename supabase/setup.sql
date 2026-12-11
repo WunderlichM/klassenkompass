@@ -216,3 +216,40 @@ revoke all on function public.only_school_emails() from public, anon, authentica
 drop trigger if exists only_school_emails on auth.users;
 create trigger only_school_emails before insert on auth.users
   for each row execute function public.only_school_emails();
+-- ---------- Eingang für neue Stunden (ab Version 2.63.0) ----------
+-- Die App legt einen öffentlichen Schlüssel ab (inbox_keys.pub, RSA-OAEP). Wer eine Stunde vorbereitet (z. B. Claude über
+-- die Datenbank-Verwaltung), verschlüsselt sie damit und legt sie in public.inbox. Nur die App des Kontos kann sie mit dem
+-- privaten Schlüssel (liegt verschlüsselt im Tresor) öffnen, zeigt sie unter „Heute“ und löscht sie nach dem Übernehmen.
+-- Angemeldete Konten können nur lesen und löschen, was ihnen gehört; einlegen geht nur über die Datenbank-Verwaltung.
+create table if not exists public.inbox_keys (
+  user_id    uuid primary key references auth.users (id) on delete cascade,
+  pub        text not null,
+  updated_at timestamptz not null default now(),
+  constraint inbox_key_size check (length(pub) <= 2000)
+);
+alter table public.inbox_keys enable row level security;
+drop policy if exists "eigenen Eingangsschlüssel lesen" on public.inbox_keys;
+create policy "eigenen Eingangsschlüssel lesen" on public.inbox_keys for select to authenticated using ((select auth.uid()) = user_id);
+drop policy if exists "eigenen Eingangsschlüssel anlegen" on public.inbox_keys;
+create policy "eigenen Eingangsschlüssel anlegen" on public.inbox_keys for insert to authenticated with check ((select auth.uid()) = user_id);
+drop policy if exists "eigenen Eingangsschlüssel ändern" on public.inbox_keys;
+create policy "eigenen Eingangsschlüssel ändern" on public.inbox_keys for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+revoke delete on public.inbox_keys from anon, authenticated;
+
+create table if not exists public.inbox (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references auth.users (id) on delete cascade,
+  ek         text not null,
+  iv         text not null,
+  ciphertext text not null,
+  created_at timestamptz not null default now(),
+  constraint inbox_size check (length(ciphertext) <= 2000000 and length(ek) <= 1000 and length(iv) <= 100)
+);
+create index if not exists inbox_user on public.inbox (user_id, created_at);
+alter table public.inbox enable row level security;
+drop policy if exists "eigenen Eingang lesen" on public.inbox;
+create policy "eigenen Eingang lesen" on public.inbox for select to authenticated using ((select auth.uid()) = user_id);
+drop policy if exists "eigenen Eingang leeren" on public.inbox;
+create policy "eigenen Eingang leeren" on public.inbox for delete to authenticated using ((select auth.uid()) = user_id);
+revoke insert, update on public.inbox from anon, authenticated;
+revoke all on public.inbox, public.inbox_keys from anon;

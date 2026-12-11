@@ -3329,3 +3329,4 @@ body.presenting .probe-badge { bottom: 4px; opacity: .55; }
 .td-warn { list-style: none; margin: 8px 0 0; padding: 8px 12px; border-radius: 10px; background: #fff4e0; color: #8a5300; font-size: 14px; display: grid; gap: 3px; }
 .td-warn li { display: flex; gap: 6px; align-items: baseline; }
 [data-theme="dark"] .td-warn { background: #3a2c14; color: #f1c27a; }
+.td-inbox .td-slot { border-left-color: #7a2e8e; } .td-inbox .td-h2 { display: flex; gap: 8px; align-items: center; }

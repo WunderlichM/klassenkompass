@@ -44,6 +44,7 @@ ok(k1 === k2, `Phasenarten gleich in lessonformat.js und store.js (${lk.length})
 
 // 6. Erzeugte Doku aktuell, Beispielstunde fehlerfrei
 run(['tools/docs-gen.mjs', '--check'], 'docs/DATEIEN.md und docs/PHASEN.md aktuell');
+run(['tools/inbox-test.mjs'], 'Eingang: verschlüsseln und öffnen (inbox-test)');
 run(['tools/import-check.mjs', 'docs/beispiele/Beispielstunde.kk.json', 'docs/beispiele/Beispiel-Quiz.json', '--streng'], 'Beispielstunde ohne Fehler und Hinweise');
 
 // 7. Abgleich-Tests

@@ -5,7 +5,9 @@
 import * as store from './store.js';
 import * as timetable from './timetable.js';
 import * as lessons from './lessons.js';
-import { esc, icon, todayISO } from './ui.js';
+import { esc, icon, todayISO, confirmDialog, toast } from './ui.js';
+import * as inbox from './inbox.js';
+import * as importer from './importer.js';
 
 const pad = n => String(n).padStart(2, '0');
 const isoOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -58,9 +60,33 @@ export function openCount() {
   }
   return open;
 }
+// Eingang (seit 2.63.0, js/inbox.js): vorbereitete Stunden und Fragensätze, ganz oben
+function inboxHtml() {
+  const it = inbox.list(); if (!it.length) return '';
+  const when = x => new Date(x.at).toLocaleString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return `<section class="td-inbox"><h2 class="td-h2">${icon('download', 18)} Neu für dich</h2><ol class="td-list">${it.map(x => {
+    const nl = x.files.filter(f => inbox.isLessons(f.text)).length, nd = x.files.length - nl;
+    return `<li class="td-slot planned"><div class="td-main"><h3>${esc(x.title)}</h3><p class="td-les muted">${[nl ? `${nl} Stunden-Datei${nl === 1 ? '' : 'en'}` : '', nd ? `${nd} weitere Datei${nd === 1 ? '' : 'en'} (z. B. Fragensätze)` : ''].filter(Boolean).join(' · ') || 'leer'} · eingegangen ${esc(when(x))}</p></div>
+      <div class="td-act">${x.broken ? '' : `<button type="button" class="btn primary sm" data-a="inbox-take" data-id="${esc(x.id)}">${icon('check', 14)} Ansehen und übernehmen</button>`}<button type="button" class="btn ghost sm" data-a="inbox-drop" data-id="${esc(x.id)}">${icon('trash', 14)} Verwerfen</button></div></li>`; }).join('')}</ol></section>`;
+}
+// Nacheinander: erst Fragensätze usw., dann Stunden – jeweils der gewohnte Import-Dialog mit Vorschau
+async function takeInbox(id) {
+  const x = inbox.list().find(y => y.id === id); if (!x) return;
+  const files = [...x.files.filter(f => !inbox.isLessons(f.text)), ...x.files.filter(f => inbox.isLessons(f.text))];
+  for (const f of files) {
+    const done = await new Promise(res => {
+      let ok = false; const fin = () => { ok = true; };
+      const d = inbox.isLessons(f.text) ? lessons.openImport(f.text, fin) : importer.open({ text: f.text, onDone: fin });
+      if (!d?.el) return res(false);
+      d.el.addEventListener('close', () => setTimeout(() => res(ok), 50));
+    });
+    if (!done) return toast('Nicht alles übernommen – der Eintrag bleibt unter „Neu für dich“.', { kind: 'warn' });
+  }
+  await inbox.remove(id).catch(() => {});
+}
 export function body() {
   const t = store.get().timetable, now = Date.now(), today = new Date();
-  if (!t?.rows?.length) return `<div class="today-body"><div class="card ls-empty"><p><b>Noch kein Stundenplan.</b> Trag deinen Stundenplan einmal ein – dann steht hier jeden Morgen, was ansteht: deine Stunden mit „Stunde starten“ oder „Stunde planen“.</p>
+  if (!t?.rows?.length) return `<div class="today-body">${inboxHtml()}<div class="card ls-empty"><p><b>Noch kein Stundenplan.</b> Trag deinen Stundenplan einmal ein – dann steht hier jeden Morgen, was ansteht: deine Stunden mit „Stunde starten“ oder „Stunde planen“.</p>
       <button type="button" class="btn primary sm" data-a="tt">${icon('clock', 14)} Stundenplan eintragen</button></div>${toolsHtml()}</div>`;
   const iso = isoOf(today), slots = timetable.lessonsOn(today.getTime());
   const rest = slots.filter(r => now < r.end), hero = rest[0] || null, others = slots.filter(r => r !== hero);
@@ -68,6 +94,7 @@ export function body() {
   const inTt = new Set(slots.map(r => lessonOf(r, iso)?.id).filter(Boolean));
   const extra = (store.get().lessons?.list || []).filter(l => l.date === iso && !inTt.has(l.id));
   return `<div class="today-body">
+    ${inboxHtml()}
     ${hero ? `<p class="td-kicker">${now >= hero.start - 5 * 60000 ? 'Jetzt' : 'Als Nächstes'}</p><ol class="td-list td-hero">${slotHtml(hero, iso, now, true, true)}</ol>` : ''}
     ${toolsHtml()}
     ${others.length ? `<h2 class="td-h2">${hero ? 'Weitere Stunden heute' : 'Heute'}</h2><ol class="td-list">${others.map(r => slotHtml(r, iso, now, true)).join('')}</ol>` : ''}
@@ -104,6 +131,8 @@ function extraHtml(l) {
 export function click(b) {
   const a = b.dataset.a;
   if (a === 'tt') { timetable.editDialog(); return true; }
+  if (a === 'inbox-take') { takeInbox(b.dataset.id); return true; }
+  if (a === 'inbox-drop') { confirmDialog('Verwerfen', 'Diesen Eintrag löschen, ohne ihn zu übernehmen?', 'Verwerfen').then(ok => ok && inbox.remove(b.dataset.id).catch(e => toast(e.message, { kind: 'warn' }))); return true; }
   if (a === 'td-wk') { const d = Number(b.dataset.d); weekOff = d ? Math.max(0, Math.min(30, weekOff + d)) : 0; return 'redraw'; }
   if (a === 'folder') { const l = lessons.byId(b.dataset.id); if (l) window.open(lessons.folderUrl(l), '_blank', 'noopener'); return true; }
   if (a === 'flip') { lessons.flip(lessons.byId(b.dataset.id)); return true; }

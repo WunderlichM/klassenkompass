@@ -2,6 +2,12 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.63.0
+
+- **Eingang „Neu für dich“ unter Heute (`js/inbox.js`):** Vorbereitete Stunden und Fragensätze (z. B. von Claude) kommen verschlüsselt ins Konto und stehen oben unter „Heute“ – mit „Ansehen und übernehmen“ (der gewohnte Import-Dialog mit Vorschau und Hinweisen, erst Fragensätze, dann Stunden) oder „Verwerfen“. Kein Datei-Herunterladen und Hochladen mehr. Die App erzeugt dafür einmal ein Schlüsselpaar: der öffentliche Teil liegt in `public.inbox_keys`, der private nur im verschlüsselten Stand (Datenstand 37, `inboxKey`). Der Server sieht nur Verschlüsseltes. Einlegen: `tools/eingang.mjs` (siehe Kopf der Datei); Datenbank: `supabase/setup.sql`, Abschnitt „Eingang“.
+- **Ruhige Updates:** Während einer Stunde (Folien, Quiz, Jeopardy, Timer, Kamera, offener Dialog) erscheint kein Hinweis auf eine neue Version, er kommt erst danach. Liegt beim Öffnen schon eine neue Version bereit, lädt die App sie gleich selbst (nicht mit App-Sperre und nicht nach einem Direktlink).
+- `tools/inbox-test.mjs` (in `tools/check.mjs`): verschlüsseln und öffnen ohne Netz.
+
 ## Neu in 2.62.0
 
 - **Heute: großer Knopf „Stunde starten“** bei der nächsten Stunde.
