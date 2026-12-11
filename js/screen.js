@@ -125,7 +125,7 @@ export function mount(el) {
   raf = requestAnimationFrame(tick);
   account.watchRemote(true);
   const lsT = setInterval(lessons.clockTick, 2000);   // Stunde: nach der Uhr weiterblättern (seit 2.42.0)
-  return () => { quiz.background(false); clearInterval(lsT); off(); cancelAnimationFrame(raf); keepAwake(false); offView(); account.watchRemote(false); delaycam.closeAll(); document.removeEventListener('keydown', onDocKey); el.onclick = el.onchange = el.onpointerdown = el.onkeydown = el.oncontextmenu = null; root = null; };
+  return () => { document.body.classList.remove('presenter-on'); quiz.background(false); clearInterval(lsT); off(); cancelAnimationFrame(raf); keepAwake(false); offView(); account.watchRemote(false); delaycam.closeAll(); document.removeEventListener('keydown', onDocKey); el.onclick = el.onchange = el.onpointerdown = el.onkeydown = el.oncontextmenu = null; root = null; };
 }
 
 // Direktlink (seit 2.35.0): #/bildschirm?vorlage=Name[&ansicht=gross][&start=1] – siehe js/links.js
@@ -182,6 +182,7 @@ function draw() {
   if (!root) return;
   const s = scr(), presenting = document.body.classList.contains('presenting');
   if (presenterOn()) { drawPresenter(s); return; }
+  document.body.classList.remove('presenter-on');
   const shell = shellHtml(s, presenting), stage = root.querySelector('#stage');
   quiz.background(s.widgets.some(w => w.type === 'quizw'));   // Handy-Abgleich fürs Quiz-Objekt (seit 2.48.0)
   if (shell === shellKey && stage) { patchStage(stage, s); delaycam.adopt(root, s.widgets); images.hydrate(stage); fit(); updateLive(clockNow(), false); return; }
@@ -284,8 +285,8 @@ function presenterHtml(s) {
     <div class="pr-head">${head}</div>
     <button type="button" class="pr-pv" data-act="pr-next" aria-label="Weiter">${s.widgets.length ? noWid(previewHtml(s.widgets, { width: pw, bg: s.background })) : `<div class="pr-empty" style="width:${pw}px;height:${Math.round(pw * 9 / 16)}px">Bildschirm leer</div>`}</button>
     ${n ? `<div class="pr-nav">
-      <button type="button" class="btn pr-btn" data-act="pr-prev" ${i ? '' : 'disabled'}>${icon('back', 22)} Zurück</button>
-      <button type="button" class="btn primary pr-btn" data-act="pr-next">Weiter ${icon('forward', 22)}</button></div>
+      <button type="button" class="btn pr-btn" data-act="pr-prev" ${i ? '' : 'disabled'}>${icon('back', 30)}<span>Zurück</span></button>
+      <button type="button" class="btn primary pr-btn" data-act="pr-next"><span>Weiter</span>${icon('forward', 34)}</button></div>
     <div class="pr-coming">${nextName ? `<span class="pr-mini">${nextPv}</span><span><small>Als Nächstes</small><b>${esc(nextName)}</b></span>` : '<span><small>Als Nächstes</small><b>Ende der Stunde</b></span>'}</div>` : ''}
     ${tm ? `<div class="pr-card pr-timer ${run ? 'run' : ''}" data-wid="${esc(tm.id)}">
       <span class="pr-time" data-live="time">${mm(timerRemaining(tm, clockNow()))}</span>
@@ -302,6 +303,7 @@ function presenterHtml(s) {
     ${today.length ? `<div class="pr-card pr-list"><p class="pr-lab">Heute</p>${today.map(x => `<button type="button" class="pr-ph" data-act="pr-start" data-id="${esc(x.id)}"><span>${esc(x.start || '')}</span>${esc(x.title || 'Stunde')}<small>${x.phases.length} Phasen</small></button>`).join('')}</div>` : ''}
     <div class="pr-foot">
       ${l ? `<button type="button" class="btn ghost sm" data-act="pr-end">${icon('x', 15)} Stunde beenden</button>` : ''}
+      ${window.__kkUpdate ? `<button type="button" class="btn primary sm" data-act="pr-update">Neue Version laden</button>` : ''}
       <button type="button" class="btn ghost sm" data-act="pr-off">${icon('layers', 15)} Objekte zeigen</button>
     </div>
   </section>`;
@@ -312,21 +314,26 @@ function drawPresenter(s) {
   if (h === presKey && root.querySelector('.presenter')) { updateLive(clockNow(), false); return; }
   const open = !!root.querySelector('.pr-list[open]'), y = scrollY;
   presKey = h; shellKey = ''; wHtml.clear();
+  document.body.classList.add('presenter-on');   // seit 2.57.2 Vollbild: ohne Kopfzeile, Leiste und Fußzeile
   root.innerHTML = h;
   if (open) root.querySelector('details.pr-list')?.setAttribute('open', '');
   images.hydrate(root);
   updateLive(clockNow(), false);
   if (scrollY !== y) scrollTo(0, y);
 }
+// Vollbild (Android, Tablet): beim ersten Tippen; iPhone kennt es für Seiten nicht – dort reicht die Ansicht ohne Leisten
+function presFull() { const d = document.documentElement; if (!document.fullscreenElement && d.requestFullscreen) d.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); }
 async function presenterAct(act, b) {
   const s = scr(), now = clockNow();
+  if (act !== 'pr-off' && act !== 'pr-exitfull') presFull();
   switch (act) {
     case 'pr-prev': stepAny(-1); return true;
     case 'pr-next': if (!stepAny(1)) toast('Keine Stunde läuft – unten eine Stunde von heute wählen.'); return true;
     case 'pr-go': { const i = Number(b.dataset.i); if (s.lesson) lessons.go(i); return true; }
     case 'pr-start': { const l = lessons.byId(b.dataset.id); if (l) lessons.show(l, 0, { from: 'start' }); return true; }
     case 'pr-end': store.update(x => { delete x.screen.lesson; }); return true;
-    case 'pr-off': setPresenter(false); return true;
+    case 'pr-off': if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); setPresenter(false); return true;
+    case 'pr-update': window.__kkUpdate?.(); return true;
     case 'pr-on': setPresenter(true); return true;
     case 'pr-plus': { const tm = s.widgets.find(isTimer); if (tm) patch(tm.id, x => { x.durationMs += 60000; if (x.endsAt !== null) x.endsAt += 60000; else x.remainingMs = (x.remainingMs > 0 ? x.remainingMs : x.durationMs - 60000) + 60000; }); return true; }
     case 'pr-mic': {

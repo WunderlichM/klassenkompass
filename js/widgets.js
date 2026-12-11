@@ -52,6 +52,18 @@ const lines = (v, max = 12, len = 80) => String(v ?? '').split(/\n/).map(l => l.
 // an Komma, Semikolon und „·“ geteilt – außer innerhalb von Klammern
 const matItems = v => lines(v, 12, 160).flatMap(l => l.split(/[,;·](?![^(]*\))/).map(x => x.trim()).filter(Boolean)).slice(0, 12);
 // Auftragskarte füllen (seit 2.39.0): größte Schrift, bei der alles hineinpasst (Halbierungssuche, 10–72 px)
+// Dienste im Folien-Design (seit 2.57.2, Lehrkraft 11.12.2026: „nicht scrollbar, so sehen es nicht alle“):
+// Schrift so groß wie möglich, aber alle Dienste und Namen ohne Scrollen sichtbar
+function fitDuty(el) {
+  const body = el.querySelector('.w-body'), t = body?.querySelector('.dt'); if (!t || !body.clientHeight) return;
+  const key = body.clientWidth + 'x' + body.clientHeight + ':' + t.textContent.length;
+  if (t.dataset.fit === key) return;
+  const k = parseFloat(getComputedStyle(el).getPropertyValue('--sl-k')) || 1, over = () => body.scrollHeight > body.clientHeight + 1 || t.scrollWidth > t.clientWidth + 1;
+  let lo = 12, hi = 30 * k;
+  t.style.fontSize = hi + 'px';
+  if (over()) { while (hi - lo > 0.5) { const mid = (lo + hi) / 2; t.style.fontSize = mid + 'px'; if (over()) hi = mid; else lo = mid; } t.style.fontSize = lo + 'px'; }
+  t.dataset.fit = key;
+}
 function fitTask(box) {
   const key = box.clientWidth + 'x' + box.clientHeight + ':' + box.textContent.length + ':' + box.childElementCount;
   if (box.closest('.stack') && !document.body.classList.contains('presenting')) { box.style.fontSize = ''; box.dataset.fit = ''; return; }   // Handy: Höhe richtet sich nach dem Inhalt
@@ -876,6 +888,7 @@ function agendaAuto(w, a) {
 }
 export function live(w, el, q, now, { withSound, muted, st }) {
   if (w.type === 'task') { const b = q('tk'); if (b) fitTask(b); return; }
+  if (w.type === 'duty') { if (el.classList.contains('sl-look')) fitDuty(el); return; }
   if (w.type === 'pick') {
     const o = q('pkout'); if (!o) return;
     fitRoles(o);

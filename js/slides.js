@@ -69,7 +69,7 @@ export function html(w) {
     const alts = arr(w.alts), ai = alts.length > 1 ? Math.max(0, Math.min(alts.length - 1, Number(w.alt) || 0)) : 0, A = ai ? alts[ai] : null;
     const its = A ? arr(A.items) : items, hint = A ? A.hint : w.hint;
     const bar = alts.length > 1 ? `<div class="w-ctrl sl-altbar"><button class="round-btn" data-act="sl-alt-back" aria-label="Vorherige Abschlussform" title="Vorherige Abschlussform" ${Number.isInteger(w.altPrev) ? '' : 'disabled'}>${icon('back', 18)}</button><span class="sl-altname">${esc(alts[ai].name || '')}</span><button class="round-btn" data-act="sl-alt-step" aria-label="Nächste Form" title="Nächste Form (der Reihe nach)">${icon('forward', 18)}</button><button class="btn primary ci-go" data-act="sl-alt-next">${icon('dice', 17)} Zufall</button></div>` : '';
-    body = `<div class="sl-two">${its.slice(0, 2).map((it, i) => `<figure class="sl-card"><span class="sl-no">${i + 1}</span>${it.t ? `<figcaption>${esc(it.t)}</figcaption>` : ''}${pic(it.img)}</figure>`).join('')}</div>${hint || bar ? `<div class="sl-hintrow">${hint ? `<p class="sl-hint">${esc(hint)}</p>` : '<span></span>'}${bar}</div>` : ''}`;
+    body = `<div class="sl-two ${its.length === 1 ? 'one' : ''}">${its.slice(0, 2).map((it, i) => `<figure class="sl-card">${its.length > 1 ? `<span class="sl-no">${i + 1}</span>` : ''}${it.t ? `<figcaption>${esc(it.t)}</figcaption>` : ''}${pic(it.img)}</figure>`).join('')}</div>${hint || bar ? `<div class="sl-hintrow">${hint ? `<p class="sl-hint">${esc(hint)}</p>` : '<span></span>'}${bar}</div>` : ''}`;
   } else {
     const imgs = items.filter(i => i.img), text = items.filter(i => i.t);
     // Bildfolge (POTM 08): gleich viele Bilder und Zeilen (2–4) → nummerierte Bilder mit Unterschrift

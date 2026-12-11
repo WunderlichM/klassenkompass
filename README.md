@@ -4,6 +4,12 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.57.2
+
+- **Dienste ohne Scrollen:** In „Aufräumen + Dienste“ ist der Timer flacher, die Dienste-Karte höher. Je Dienst steht der Name klein darüber, die Kinder nebeneinander; die Schrift passt sich an, sodass alle Namen ohne Scrollen zu sehen sind.
+- **Abschluss in Technik:** nach dem Kartenquiz nur noch eine Karte „In die Arbeitsübersicht eintragen“ (tischweise, nur Geprüftes) mit eigener Zeichnung des Aushangs – ohne zusätzliche Reflexionsfrage.
+- **Fernbedienung im Vollbild:** ohne Kopfzeile, Leiste und Fußzeile (Android: echtes Vollbild beim ersten Tippen); Zurück und Weiter als große Flächen unten im Daumenbereich, größere Timer-Knöpfe.
+
 ## Neu in 2.57.1
 
 - **Abschluss je Fach:** In Technik zuerst die Arbeitsübersicht, in anderen Fächern (z. B. Informatik) zuerst die eigenen Fragen der Stunde.

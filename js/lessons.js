@@ -199,8 +199,9 @@ function buildPhase0(l, idx, now) {
       Object.assign(ws[0], { x: 0, y: 0, width: 1280, height: 720 });
       if (duty) {
         ws[0].ovr = 520;
-        ws.push({ ...tm, ov: true, x: 760, y: 106, width: 500, height: 230 });
-        ws.push({ id: uid(), label: 'Dienste', ...createWidget('duty'), src: l.gid, ...look('Dienste', 'allg'), ov: true, x: 760, y: 352, width: 500, height: 348 });
+        // seit 2.57.2: Timer flacher, Dienste höher – alle Namen ohne Scrollen (Lehrkraft 11.12.2026)
+        ws.push({ ...tm, ov: true, x: 760, y: 106, width: 500, height: 186 });
+        ws.push({ id: uid(), label: 'Dienste', ...createWidget('duty'), src: l.gid, ...look('Dienste', 'allg'), ov: true, x: 760, y: 304, width: 500, height: 404 });
       } else { ws[0].ovt = 280; ws.push({ ...tm, ov: true, x: 990, y: 106, width: 270, height: 260 }); }
     } else {
       // seit 2.55.1 auch Pause, Check-in usw.: Folie über den ganzen Bildschirm, Timer klein oben rechts darüber
@@ -214,7 +215,9 @@ function buildPhase0(l, idx, now) {
 // Abschlussformen ohne Inhalt der Stunde (seit 2.56.0, Lehrkraft 10.12.2026: „wie beim Check-in wechseln oder randomisieren“)
 const AF = (name, a, b, hint, ia, ib) => ({ name, hint, items: [{ t: a, img: 'potm:' + ia }, { t: b, img: 'potm:' + ib }] });
 // Standard seit 2.57.0 (Lehrkraft 11.12.2026): erst das Quiz, danach den Fortschritt in die Arbeitsübersicht eintragen
-const AF_AUE = AF('Arbeitsübersicht', 'Was hast du heute geschafft?', 'In die Arbeitsübersicht eintragen', 'Ordner raus · eintragen · Ordner in die Box', 'ziel_berg', 'ordner');
+// seit 2.57.2 ohne Reflexionsfrage – die Wiederholung leistet das Quiz davor (Lehrkraft 11.12.2026)
+// eine Karte: tischweise eintragen (gemeinsamer Aushang der Klasse, Technik-AGENTS „Rückblick und Plan“)
+const AF_AUE = { name: 'Arbeitsübersicht', hint: 'Tischweise · nur Geprüftes eintragen', items: [{ t: 'In die Arbeitsübersicht eintragen', img: 'potm:arbeitsuebersicht' }] };
 const ABSCHLUSS_FORMS = [
 // seit 2.57.0 passt jedes Bild zu seiner Frage (Rückmeldung 11.12.2026): Skala zu „1 bis 5“, Glühbirne zu Idee/Lösung, Kreislauf zu „nächstes Mal“
   AF('Blitzlicht', 'Ein Wort zur Stunde', 'Was nimmst du mit?', 'Reihum · „Weiter“ erlaubt', 'abschluss_halbkreis', 'fragen_erfinden'),
@@ -244,11 +247,11 @@ export function phaseImgs(l, p) {
   return DEF_IMGS[p.kind] || [];
 }
 const IMG_WORDS = [[/faser|maserung/i, 'schleifen_maserung'], [/laubsäge|aussägen|sägen/i, 'laubsaege_1'], [/raspel|feile|feilen|bug\b/i, 'bug_feilen_zeichnung'], [/schleifpapier|schleifen/i, 'schleifpapier_foto'], [/katamaran/i, 'katamaran'],
-  [/box|kiste/i, 'box'], [/ordner|blatt|blätter|arbeitsblatt/i, 'ordner'], [/mäppchen|stifte/i, 'maeppchen'], [/lineal|messen/i, 'lineal'], [/dübel/i, 'duebel_offen_verdeckt'],
+  [/box|kiste/i, 'box'], [/arbeitsübersicht/i, 'arbeitsuebersicht'], [/ordner|blatt|blätter|arbeitsblatt/i, 'ordner'], [/mäppchen|stifte/i, 'maeppchen'], [/lineal|messen/i, 'lineal'], [/dübel/i, 'duebel_offen_verdeckt'],
   [/aufräum|abkehr|kehren|wegräum|tische/i, 'agenda_aufraeumen'], [/gäste|besuch/i, 'hand'], [/vorführ|zeigen|zuschau/i, 'agenda_vortrag'], [/frage|melden/i, 'agenda_fragen'],
   [/quiz/i, 'quizkarte'], [/wiederhol/i, 'agenda_wiederholung'], [/werkstatt|arbeit/i, 'agenda_arbeitsphasewerkstatt'], [/pause/i, 'pause'], [/ziel/i, 'ziel_berg']];
 // Bild zu einer Abschlussfrage: Stichwort im Text, sonst Fragezeichen (1. Karte) bzw. Idee (2. Karte)
-const ABS_WORDS = [[/arbeitsübersicht|eintrag|ordner/i, 'ordner'], [/geschafft|erreicht|ziel|stolz/i, 'ziel_berg'], [/1 bis 5|skala|wie gut|wie lief/i, 'gesicht_werkzeug'],
+const ABS_WORDS = [[/arbeitsübersicht|eintrag/i, 'arbeitsuebersicht'], [/ordner/i, 'ordner'], [/geschafft|erreicht|ziel|stolz/i, 'ziel_berg'], [/1 bis 5|skala|wie gut|wie lief/i, 'gesicht_werkzeug'],
   [/nächstes mal|besser|verbesser/i, 'agenda_wiederholung'], [/tipp|lösung|gelöst|idee|gelernt|mitnehm/i, 'fragen_erfinden'], [/erklär|partner|zu zweit/i, 'agenda_abschluss'], [/problem|schwierig|warum|wieso/i, 'agenda_fragen']];
 function abschlussImg(t, i) {
   const w = imgsByWords(t).map(x => x.slice(5)), m = ABS_WORDS.find(([re]) => re.test(t));
