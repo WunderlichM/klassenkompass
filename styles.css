@@ -3330,3 +3330,4 @@ body.presenting .probe-badge { bottom: 4px; opacity: .55; }
 .td-warn li { display: flex; gap: 6px; align-items: baseline; }
 [data-theme="dark"] .td-warn { background: #3a2c14; color: #f1c27a; }
 .td-inbox .td-slot { border-left-color: #7a2e8e; } .td-inbox .td-h2 { display: flex; gap: 8px; align-items: center; }
+.td-inbox .td-slot { grid-template-columns: minmax(0, 1fr) auto; } @media (max-width: 700px) { .td-inbox .td-slot { grid-template-columns: 1fr; } }
