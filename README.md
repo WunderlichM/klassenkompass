@@ -4,6 +4,10 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.60.1
+
+- **Heute (`js/today.js`):** Unter dem heutigen Tag stehen nur noch die kommenden Schultage – ab morgen bis zum selben Wochentag der nächsten Woche (einschließlich), z. B. Dienstag bis nächsten Dienstag. Vergangene Tage entfallen. „Nächste Woche“ blättert um sieben Tage weiter, „Ab morgen“ springt zurück.
+
 ## Neu in 2.60.0
 
 - **Stundenplan: Gruppenwechsel (`js/timetable.js`, `js/store.js`, `styles.css`):** Jede Stunde im Stundenplan kann unter „Gruppenwechsel …“ bis zu sechs Wechsel haben: „ab Datum → Lerngruppe“. Ab diesem Tag gilt die andere Lerngruppe – in der Leiste „Jetzt“, in Heute (auch der Wochenansicht), beim Planen und Verknüpfen von Stunden. Gedacht für rotierende Gruppen (Projekt Technik, Sport mit Schwimmen). `lessonsOn()` setzt `gid` je Tag über `gidOn(r, date)`. Neuer Datenstand 35 (`timetable.rows[].rot`).
