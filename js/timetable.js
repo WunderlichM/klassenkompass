@@ -2,7 +2,8 @@
 // oder als Nächstes kommt, zeigt das in der Leiste „Jetzt“ unter der Kopfzeile und wechselt auf Wunsch von selbst zur
 // Lerngruppe und zum passenden Bereich (Technik und Informatik: Bildschirm mit der Vorlage „… 1 …“ des Tages, Sport: Teams).
 // Gespeichert in store.timetable (mit Konto auf allen Geräten gleich):
-//   times: [{ n, from: 'HH:MM', to: 'HH:MM' }]  rows: [{ id, day 1–5, a, b (Stunde von–bis), subject, cls, gid, area }]
+//   times: [{ n, from: 'HH:MM', to: 'HH:MM' }]  rows: [{ id, day 1–5, a, b (Stunde von–bis), subject, cls, gid, area, rot? }]
+//   rot: [{ from: 'YYYY-MM-DD', gid }] – Gruppenwechsel: ab diesem Tag gilt die andere Lerngruppe (rotierende Gruppen, seit 2.60.0)
 //   free: Text mit unterrichtsfreien Tagen   mode: 'auto' | 'hint'
 import * as store from './store.js';
 import * as groups from './groups.js';
@@ -79,13 +80,22 @@ export function freeRanges(text) {
 }
 const isFree = (d, ranges) => { const t = new Date(d); t.setHours(0, 0, 0, 0); return ranges.some(([a, b]) => t.getTime() >= a && t.getTime() <= b); };
 
+// ---------- Gruppenwechsel ----------
+const isoOf = d => { const x = new Date(d); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`; };
+export function gidOn(r, date = Date.now()) {
+  const iso = isoOf(date); let gid = r.gid;
+  (r.rot || []).forEach(x => { if (x.from <= iso) gid = x.gid; });
+  return gid;
+}
+export const dmy = iso => iso.split('-').reverse().join('.');
+
 // ---------- Welche Stunde ist jetzt? ----------
 // Stunden eines Tages mit Beginn und Ende (ms), sortiert
 export function lessonsOn(date, t = tt()) {
   const day = new Date(date).getDay();
   if (day < 1 || day > 5 || isFree(date, freeRanges(t.free))) return [];
   const T = new Map(t.times.map(x => [x.n, x]));
-  return t.rows.filter(r => r.day === day && T.has(r.a) && T.has(r.b)).map(r => ({ ...r, start: at(date, T.get(r.a).from), end: at(date, T.get(r.b).to) })).sort((x, y) => x.start - y.start);
+  return t.rows.filter(r => r.day === day && T.has(r.a) && T.has(r.b)).map(r => ({ ...r, gid: gidOn(r, date), start: at(date, T.get(r.a).from), end: at(date, T.get(r.b).to) })).sort((x, y) => x.start - y.start);
 }
 export function nowNext(now = Date.now()) {
   const list = lessonsOn(now);
@@ -167,7 +177,7 @@ export function start(el, h = {}) {
   bar = el; hooks = h;
   bar.onclick = e => {
     const b = e.target.closest('[data-nb]'); if (!b) return;
-    const r = tt().rows.find(x => x.id === bar.dataset.rid);
+    const r = nowNext().list.find(x => x.id === bar.dataset.rid);
     if (b.dataset.nb === 'edit') editDialog();
     else if (b.dataset.nb === 'go' && r) go(nowNext().cur?.id === r.id || nowNext().next?.id === r.id ? { ...r } : r);
     else if (b.dataset.nb === 'tpl' && r) { const tpl = (store.get().screen.layouts || []).find(l => l.name === b.dataset.name); go(r, { tpl }); }
@@ -187,8 +197,12 @@ export function editDialog() {
   const keyOf = r => `${r.day}|${r.a}|${norm(r.subject)}|${norm(r.cls)}`;
   const prev = new Map(t.rows.map(r => [keyOf(r), r]));
   const preview = rows => rows.length ? `<table class="tt-table"><thead><tr><th>Tag</th><th>Std.</th><th>Fach</th><th>Lerngruppe</th><th>Bereich</th></tr></thead><tbody>${rows.map((r, i) => {
-    const old = prev.get(keyOf(r)), gid = old?.gid ?? guessGroup(r, list);
-    return `<tr><td>${DAYS[r.day]}</td><td>${r.a}${r.b > r.a ? '–' + r.b : ''}</td><td>${esc(r.subject)}${r.cls ? ` <span class="muted">(${esc(r.cls)})</span>` : ''}</td><td><select class="select sm" name="g${i}">${gOpts(gid)}</select></td><td><select class="select sm" name="ar${i}">${aOpts(old?.area)}</select></td></tr>`;
+    const old = prev.get(keyOf(r)), gid = old?.gid ?? guessGroup(r, list), rot = old?.rot || [];
+    const slots = [...rot, ...Array(Math.max(1, 3 - rot.length)).fill({ from: '', gid: '' })].slice(0, 6);
+    return `<tr><td>${DAYS[r.day]}</td><td>${r.a}${r.b > r.a ? '–' + r.b : ''}</td><td>${esc(r.subject)}${r.cls ? ` <span class="muted">(${esc(r.cls)})</span>` : ''}</td><td><select class="select sm" name="g${i}">${gOpts(gid)}</select>
+      <details class="tt-rot" ${rot.length ? 'open' : ''}><summary>${rot.length ? `Gruppenwechsel (${rot.length})` : 'Gruppenwechsel …'}</summary>
+      <p class="muted small-text">Ab dem Datum gilt die andere Lerngruppe, z. B. für rotierende Gruppen. Leeres Datum = kein Wechsel.</p>
+      ${slots.map((x, k) => `<div class="tt-rot-row"><span>ab</span><input type="date" class="input sm" name="rd${i}_${k}" value="${esc(x.from)}"><select class="select sm" name="rg${i}_${k}">${gOpts(x.gid)}</select></div>`).join('')}</details></td><td><select class="select sm" name="ar${i}">${aOpts(old?.area)}</select></td></tr>`;
   }).join('')}</tbody></table>` : '<p class="muted small-text">Noch kein Unterricht eingetragen.</p>';
   let rows = t.rows.map(r => ({ ...r }));
   dialog({ title: 'Stundenplan', wide: true, body: `
@@ -210,7 +224,8 @@ export function editDialog() {
       if (rows.length && !times.length) throw new Error('Bitte die Stundenzeiten eintragen, z. B. „1. 7:45-8:35“.');
       const missing = rows.filter(r => !times.some(x => x.n === r.a) || !times.some(x => x.n === r.b));
       if (missing.length) throw new Error(`Für ${missing.map(r => `${DAYS[r.day]} ${r.a}${r.b > r.a ? '–' + r.b : ''}`).join(', ')} fehlen Stundenzeiten.`);
-      const out = rows.map((r, i) => ({ id: prev.get(keyOf(r))?.id || uid(), ...r, gid: String(fd.get('g' + i) || ''), area: String(fd.get('ar' + i) || '') }));
+      const rotOf = i => [0, 1, 2, 3, 4, 5].map(k => ({ from: String(fd.get(`rd${i}_${k}`) || ''), gid: String(fd.get(`rg${i}_${k}`) || '') })).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.from)).sort((x, y) => x.from.localeCompare(y.from));
+      const out = rows.map((r, i) => { const rot = rotOf(i); const { rot: _, ...rest } = r; return { id: prev.get(keyOf(r))?.id || uid(), ...rest, gid: String(fd.get('g' + i) || ''), area: String(fd.get('ar' + i) || ''), ...(rot.length ? { rot } : {}) }; });
       store.update(s => { s.timetable = { times, rows: out, free: String(fd.get('free') || '').trim().slice(0, 600), mode: fd.get('mode') === 'auto' ? 'auto' : 'hint' }; });
       lastCur = undefined; quiet = true; tick();   // nach dem Speichern nicht sofort wegspringen
       toast(out.length ? `Stundenplan gespeichert (${out.length} Einträge).` : 'Stundenplan geleert.');

@@ -3293,3 +3293,10 @@ body.presenter-on .toast { bottom: auto; top: calc(10px + env(safe-area-inset-to
 .td-dayh { margin: 8px 0 6px; font-size: 1rem; } .td-dayh small { color: var(--accent); font-weight: 700; margin-left: 4px; }
 .fl-teams { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .fl-teams li { padding: 10px 12px; border-radius: 12px; background: var(--g-bg); color: var(--g-ink); border: 2px solid var(--g-border); display: flex; flex-direction: column; gap: 4px; font-size: 1.05rem; line-height: 1.4; }
+/* 2.60.0 Gruppenwechsel im Stundenplan */
+.tt-rot { margin-top: 4px; font-size: .85em; }
+.tt-rot summary { cursor: pointer; color: var(--muted, #667); }
+.tt-rot-row { display: flex; gap: 6px; align-items: center; margin-top: 4px; flex-wrap: wrap; }
+.tt-rot-row input[type=date] { width: auto; min-width: 9.5em; }
+.tt-rot-row select { width: auto; flex: 1; min-width: 10em; }
+.tt-rot-row { flex-wrap: nowrap; }
