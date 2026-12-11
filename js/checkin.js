@@ -58,7 +58,7 @@ const MATERIAL = [
 // Große Gruppe (seit 2.57.3, Lehrkraft 11.12.2026: „bei so vielen Schülern … nur kurz mit Daumen hoch und runter oder mit Fingern zeigen“):
 // alle antworten gleichzeitig ohne Worte, dauert unter einer Minute
 const THUMB = 'Daumen hoch, zur Seite oder runter – alle gleichzeitig.', FING = 'Zeig 1 bis 5 Finger – alle gleichzeitig.', SILENT = 'Ohne Worte, kurz umschauen.';
-const G = (id, q, how, emo) => ({ id: 'g-' + id, kind: 'gross', q, how, note: SILENT, emo });
+const G = (id, q, how) => ({ id: 'g-' + id, kind: 'gross', q, how, note: SILENT, img: how === THUMB ? 'daumen' : 'finger' });   // seit 2.57.5 mit Bild statt Emoji (Lehrkraft 11.12.2026)
 const GROSS = [
   G('daumen-heute', 'Wie geht es dir heute?', THUMB, '👍'), G('finger-fit', 'Wie fit bist du heute?', FING, '🖐️'), G('daumen-bereit', 'Bereit für heute?', THUMB, '🚦'),
   G('finger-schlaf', 'Wie gut hast du geschlafen?', FING, '😴'), G('finger-akku', 'Wie voll ist dein Akku?', FING, '🔋'), G('daumen-woche', 'Wie läuft deine Woche?', THUMB, '📅'),

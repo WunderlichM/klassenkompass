@@ -76,8 +76,18 @@ function fitTask(box) {
   let lo = sl ? L * .56 : 10, hi = L;
   while (hi - lo > 0.5) { const mid = (lo + hi) / 2; box.style.fontSize = mid + 'px'; if (over()) hi = mid; else lo = mid; }
   box.style.fontSize = lo + 'px';
+  // seit 2.57.5: Passt die Materialspalte nicht (Material, Hilfe), werden die Materialkarten kleiner, notfalls auch die Hilfe
+  if (sl) {
+    const side = box.querySelector(':scope > .tk-side'), mat = side?.querySelector('.tk-mat');
+    if (side) {
+      const parts = [mat, ...side.querySelectorAll('.tk-help, .tk-side h4')].filter(Boolean);
+      parts.forEach(e => { e.style.zoom = ''; });
+      const o = () => side.scrollHeight > side.clientHeight + 1;
+      for (let z = 0.95; o() && z >= 0.55; z -= 0.05) (z > 0.75 && mat ? [mat] : parts).forEach(e => { e.style.zoom = z.toFixed(2); });
+    }
+    return;
+  }
   // Danach darf jede Spalte für sich noch wachsen (bis 1,6-fach), damit die kürzere Spalte nicht halb leer bleibt
-  if (sl) return;
   for (const col of box.querySelectorAll(':scope > .tk-main, :scope > .tk-side')) {
     const o = () => col.scrollHeight > col.clientHeight + 1 || col.scrollWidth > col.clientWidth + 1 || box.scrollHeight > box.clientHeight + 1;
     let a = 1, b = 1.6; col.style.fontSize = '';

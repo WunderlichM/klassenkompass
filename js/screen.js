@@ -801,7 +801,8 @@ function updateLive(now, withSound) {
         if (sec <= 3 && sec >= 1 && len >= 5000 && st.stage !== 'finished' && lastCount.get(w.id) !== cdKey) { lastCount.set(w.id, cdKey); if (!muted) play(tones.countdown, vol); }
         if (st.stage === 'finished') { patch(w.id, x => { x.elapsedMs = ivTotal(x); x.startedAt = null; }); }
       } else lastPhase.set(w.id, st.phase);
-    } else if (extra.TYPES.includes(w.type)) extra.live(w, el, q, now, { withSound, muted });
+    } else if (w.type === 'lgw') lgw.live(el);
+    else if (extra.TYPES.includes(w.type)) extra.live(w, el, q, now, { withSound, muted });
   }
 }
 function setText(el, t) { if (el && el.textContent !== t) el.textContent = t; }

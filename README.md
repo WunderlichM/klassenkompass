@@ -4,6 +4,18 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.57.5
+
+- **Sitzordnung im Raum:** Das Objekt „Lerngruppe“ (Phase „Gruppen einteilen“) zeigt jetzt auch den festen Sitzplan im Raumplan mit den Gruppentischen (Ansicht „Sitzplan“). Platz antippen = fehlt heute. Namen im dunklen Design gut lesbar.
+- **Timer überall an derselben Stelle:** oben rechts, etwas flacher. Darunter Dienste, Zufallszahl oder Ruhezeichen.
+- **Arbeitsphase:** Material und Hilfe passen immer ganz auf die Folie, die Materialkarten werden bei Bedarf kleiner.
+- **Zwischenstopp:** Ruhezeichen-Knopf direkt auf der Folie, Bild „Halbkreis“.
+- **Werkstück heute:** Bild auch im Vollbild ganz sichtbar, Arbeitsfolge besser lesbar. Neue Zeichnungen: Tischbohrmaschine, Daumen, Finger.
+- **Check-in für große Gruppen:** mit Bild (Daumen bzw. Finger).
+- **Abschluss:** Bilder passen ganz in die Kästchen.
+- **Projekt Technik:** Stunden ohne Lerngruppe im Stundenplan lassen sich planen. Für Projekt Technik standardmäßig Ankommen, Check-in, Projektarbeit mit Timer, Aufräumen.
+- **Handy:** Kopf von „Heute“ nicht mehr nach rechts verschoben.
+
 ## Neu in 2.57.4
 
 - **Fernbedienung aufs Wichtigste reduziert:** oben Phase („3/20 · danach: …“) und Vorschau, darunter der Timer (Zeit antippen = Start/Pause, −1 und +1 Minute); Zurück und Weiter stehen fest unten und bleiben immer an derselben Stelle. „Handy als Mikrofon“ erscheint nur, wenn am Beamer ein Objekt mit Mikrofon offen ist (Lautstärke-Ampel, Ruhe-Welt, Arbeitsform) – es blendet nichts Neues mehr ein. Ohne Stunde: die Stunden von heute zum Starten.

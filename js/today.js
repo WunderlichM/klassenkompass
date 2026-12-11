@@ -12,7 +12,8 @@ const isoOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate(
 const hmOf = ms => { const d = new Date(ms); return `${d.getHours()}:${pad(d.getMinutes())}`; };
 const dayLabel = d => d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
 const sum = l => l.phases.reduce((a, p) => a + (p.min || 0), 0);
-const lessonOf = (r, iso) => (r.gid ? store.get().lessons?.list?.find(l => l.gid === r.gid && l.date === iso) || null : null);
+// ohne Lerngruppe (z. B. Projekt Technik, seit 2.57.5): Stunde ohne Lerngruppe am selben Tag zur selben Anfangszeit
+const lessonOf = (r, iso) => store.get().lessons?.list?.find(l => l.date === iso && (r.gid ? l.gid === r.gid : !l.gid && l.start === hmOf(r.start).padStart(5, '0'))) || null;
 
 function slotHtml(r, iso, now, big) {
   const l = lessonOf(r, iso), area = timetable.areaOf(r), sport = area === 'gruppen' && !l;
@@ -25,7 +26,7 @@ function slotHtml(r, iso, now, big) {
     act = `<button type="button" class="btn ${big ? 'primary' : 'ghost'} sm" data-a="start" data-id="${esc(l.id)}">${icon('play', 14)} Stunde starten</button><button type="button" class="btn ghost sm" data-a="edit" data-id="${esc(l.id)}">${icon('edit', 14)} Bearbeiten</button>`;
   } else {
     info = `<p class="td-les muted">${sport ? 'Sport – Gruppen, Teams und Hallenpläne' : tpls.length ? `${tpls.length} Bildschirm-Vorlage${tpls.length === 1 ? '' : 'n'} für heute` : 'Noch nicht geplant'}</p>`;
-    act = `${big && (sport || tpls.length) ? `<button type="button" class="btn primary sm" data-a="go" data-rid="${esc(r.id)}">${icon('play', 14)} ${sport ? 'Gruppen öffnen' : 'Vorlage öffnen'}</button>` : ''}${r.gid ? `<button type="button" class="btn ${sport || tpls.length ? 'ghost' : 'primary'} sm" data-a="plan" data-gid="${esc(r.gid)}" data-date="${iso}" data-start="${hmOf(r.start).padStart(5, '0')}">${icon('plus', 14)} Stunde planen</button>` : ''}`;
+    act = `${big && (sport || tpls.length) ? `<button type="button" class="btn primary sm" data-a="go" data-rid="${esc(r.id)}">${icon('play', 14)} ${sport ? 'Gruppen öffnen' : 'Vorlage öffnen'}</button>` : ''}${r.gid || !sport ? `<button type="button" class="btn ${sport || tpls.length ? 'ghost' : 'primary'} sm" data-a="plan" data-subject="${esc(r.subject || '')}" data-gid="${esc(r.gid || '')}" data-date="${iso}" data-start="${hmOf(r.start).padStart(5, '0')}">${icon('plus', 14)} Stunde planen</button>` : ''}`;
   }
   return `<li class="td-slot ${big ? state : ''} ${l ? 'planned' : sport ? 'other' : 'open'}">
     <div class="td-time"><b>${l && /^\d{1,2}:\d{2}$/.test(l.start || '') ? l.start.replace(/^0/, '') : hmOf(r.start)}</b><span>${hmOf(r.end)}</span><small>${r.a}.${r.b > r.a ? '–' + r.b + '.' : ''} Std.</small></div>
@@ -83,7 +84,7 @@ export function click(b) {
   if (a === 'tt') { timetable.editDialog(); return true; }
   if (a === 'start') { const l = lessons.byId(b.dataset.id); if (l) lessons.present(l); return true; }
   if (a === 'edit') { lessons.edit(b.dataset.id); return true; }
-  if (a === 'plan') { lessons.plan({ gid: b.dataset.gid, date: b.dataset.date, start: b.dataset.start }); return true; }
+  if (a === 'plan') { lessons.plan({ gid: b.dataset.gid, date: b.dataset.date, start: b.dataset.start, subject: b.dataset.subject }); return true; }
   if (a === 'go') { const r = timetable.lessonsOn(Date.now()).find(x => x.id === b.dataset.rid); if (r) timetable.go(r); return true; }
   return false;
 }

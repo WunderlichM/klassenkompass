@@ -294,6 +294,14 @@ function roomPickerHtml(g) {
     <label class="check room-def" title="Mit diesem Raum öffnet die Sitzordnung von ${esc(g.name)}"><input type="checkbox" id="room-def" ${isDef ? 'checked' : ''} ${!cur && isDef ? 'disabled' : ''}> <span>Standardraum für „${esc(g.name)}“</span></label>
   </div>`;
 }
+// Fester Sitzplan einer Lerngruppe im Raum für den Bildschirm (Objekt „Lerngruppe“, Ansicht „Sitzplan“, seit 2.57.5):
+// immer Blick von hinten (wie die Klasse), Abwesende grau. null = kein fester Sitzplan.
+export function planHtml(g) {
+  const c = groups.seatView(g), d = stdOf(c); if (!d) return null;
+  const id = groups.seatView(g).room || '', r = id ? rooms.byId(id) : null, was = flip;
+  flip = false;
+  try { return r ? roomIn(c, d, groups.absent(g.id), r, d.layout).html : room(c, d, groups.absent(g.id)); } finally { flip = was; }
+}
 function seatHtml(g) {
   if (rooms.editor.id && rooms.byId(rooms.editor.id)) return `<div class="work-grid">${rooms.editorHtml()}<aside class="side no-print">${rooms.editorSide()}</aside></div>`;
   const c = groups.seatView(g), off = groups.absent(g.id), present = groups.presentCount(g), mode = modeFor(g), d = mode === 'std' ? stdOf(c) : null;

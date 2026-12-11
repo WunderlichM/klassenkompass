@@ -163,14 +163,17 @@ function buildPhase0(l, idx, now) {
   const task = (fields, heads) => ({ id: uid(), label: titleOf(p), type: 'task', ...fields, ...(heads ? { heads } : {}), ...look(titleOf(p)), x: 20, y: 20, width: 860, height: 680 });
   if (p.kind === 'quiz' && p.set) { ws.push({ id: uid(), ...(boardOf(p) ? { label: 'Jeopardy', type: 'jeow' } : { label: 'Quiz', type: 'quizw' }), x: 20, y: 20, width: 1240, height: 680 }); return ws; }   // Jeopardy seit 2.52.0
   if (p.kind === 'gruppen') { ws.push({ id: uid(), label: 'Lerngruppe', ...lgwCreate(p.view, l.gid), x: 20, y: 20, width: 1240, height: 680 }); return ws; }   // seit 2.52.0
-  if (K.slide) { ws.push(slideWidget(l, p)); return ws; }
+  if (K.slide) { ws.push(slideWidget(l, p)); return stopSignal(p, ws, false); }
   switch (p.kind) {
     // seit 2.50.0 immer das Objekt Check-in (mit Bild, Zufall und Auswahl nach Kategorie); Text und Bilder der Phase stehen darin, bis „Zufall“ wechselt
     case 'checkin': {
       const ci = (p.imgs || []).filter(images.knownImg);
       const fixed = String(p.must || '').trim() || ci.length ? { rows: textLines(p.must).slice(0, 8), imgs: ci.slice(0, 2), hint: textLines(p.extra).join(' ').slice(0, 200) } : null;
       const c = createWidget('checkin'); if (fixed) { c.fixed = fixed; c.cur = ''; c.used = []; }
-      if (/daumen|finger|große gruppe/i.test(`${p.must || ''} ${p.extra || ''}`)) c.mode = 'gross';   // seit 2.57.3: „Zufall“ zieht dann nur Check-ins für große Gruppen
+      if (/daumen|finger|große gruppe/i.test(`${p.must || ''} ${p.extra || ''}`)) {
+        c.mode = 'gross';   // seit 2.57.3: „Zufall“ zieht dann nur Check-ins für große Gruppen
+        if (c.fixed && !c.fixed.imgs.length) c.fixed.imgs = [/daumen/i.test(`${p.must || ''} ${p.extra || ''}`) ? 'potm:daumen' : 'potm:finger'];   // seit 2.57.5 mit Bild
+      }
       ws.push({ id: uid(), label: 'Check-in', ...c, ...look(titleOf(p), 'allg'), x: 20, y: 20, width: 860, height: 680 }); break;
     }
     case 'arbeit': ws.push(task({ must: p.must, extra: p.extra, material: p.material, help: p.help })); break;
@@ -203,17 +206,26 @@ function buildPhase0(l, idx, now) {
       if (duty || rng) {
         ws[0].ovr = 520;
         // seit 2.57.2: Timer flacher, Dienste höher – alle Namen ohne Scrollen (Lehrkraft 11.12.2026)
-        ws.push({ ...tm, ov: true, x: 760, y: 106, width: 500, height: 186 });
-        if (duty) ws.push({ id: uid(), label: 'Dienste', ...createWidget('duty'), src: l.gid, ...look('Dienste', 'allg'), ov: true, x: 760, y: 304, width: 500, height: 404 });
-        else { const a = Math.min(+rng[1], +rng[2]), b = Math.max(+rng[1], +rng[2]); ws.push({ id: uid(), label: 'Reihenfolge', ...createWidget('pick'), what: 'number', lo: a, hi: Math.min(b, a + 998), noRepeat: true, ...look('Wer ist dran?', 'allg'), ov: true, x: 760, y: 304, width: 500, height: 404 }); }
-      } else { ws[0].ovt = 280; ws.push({ ...tm, ov: true, x: 990, y: 106, width: 270, height: 260 }); }
+        ws.push({ ...tm, ...TIMER_AT });
+        if (duty) ws.push({ id: uid(), label: 'Dienste', ...createWidget('duty'), src: l.gid, ...look('Dienste', 'allg'), ov: true, x: 760, y: 326, width: 500, height: 382 });
+        else { const a = Math.min(+rng[1], +rng[2]), b = Math.max(+rng[1], +rng[2]); ws.push({ id: uid(), label: 'Reihenfolge', ...createWidget('pick'), what: 'number', lo: a, hi: Math.min(b, a + 998), noRepeat: true, ...look('Wer ist dran?', 'allg'), ov: true, x: 760, y: 326, width: 500, height: 382 }); }
+      } else { ws[0].ovt = 226; ws.push({ ...tm, ...TIMER_AT }); }   // seit 2.57.5 flacher: Platz für Material und Hilfe darunter
     } else {
       // seit 2.55.1 auch Pause, Check-in usw.: Folie über den ganzen Bildschirm, Timer klein oben rechts darüber
       Object.assign(ws[0], { x: 0, y: 0, width: 1280, height: 720, ovr: 290 });
-      ws.push({ ...tm, ov: true, x: 990, y: 106, width: 270, height: 260 });
+      ws.push({ ...tm, ...TIMER_AT });
     }
   } else if (ws[0].type === 'task') Object.assign(ws[0], { x: 0, y: 0, width: 1280, height: 720 });
   else ws[0].width = 1240;
+  return stopSignal(p, ws, hasTimer);
+}
+// seit 2.57.5 überall gleich: der Timer sitzt auf jeder Folie an derselben Stelle oben rechts (Lehrkraft 11.12.2026)
+const TIMER_AT = { ov: true, x: 990, y: 100, width: 270, height: 214 };
+// seit 2.57.5: beim Zwischenstopp der Ruhezeichen-Knopf rechts auf der Folie (Lehrkraft 11.12.2026: „so kann ich das immer benutzen“)
+function stopSignal(p, ws, hasTimer) {
+  if (!/zwischenstopp/i.test(p.title || '') || ws.some(w => w.ov && w.type !== 'timer')) return ws;
+  if (ws[0].type === 'slide' && !ws[0].ovr) Object.assign(ws[0], { x: 0, y: 0, width: 1280, height: 720, ovr: 290 });
+  ws.push({ id: uid(), label: 'Ruhezeichen', ...createWidget('signal'), look: 'sl', fam: 'allg', band: 'Ruhezeichen', ov: true, x: 990, y: hasTimer ? 326 : TIMER_AT.y, width: 270, height: 214 });
   return ws;
 }
 // Abschlussformen ohne Inhalt der Stunde (seit 2.56.0, Lehrkraft 10.12.2026: „wie beim Check-in wechseln oder randomisieren“)
@@ -246,11 +258,12 @@ export function phaseImgs(l, p) {
   if (own.some(Boolean)) return own;
   if (p.kind === 'werkstueck') { const w = werkOf(p.title, l.title, groupName(l)); return w ? [w.img] : []; }
   if (p.kind === 'text' && /ziel/i.test(p.title || '')) return ['potm:ziel_berg'];
+  if (/zwischenstopp/i.test(p.title || '') && /halbkreis/i.test(p.must || '')) return ['potm:abschluss_halbkreis'];   // seit 2.57.5
   // seit 2.55.0 (Rückmeldung 10.12.2026: Glühbirne „nichtssagend“): Bild nach Stichwörtern aus Titel und Text
   if (['text', 'frage', 'bild'].includes(p.kind)) { const m = imgsByWords(p.title, p.must); if (m.length) return m.slice(0, K.imgs || 1); }
   return DEF_IMGS[p.kind] || [];
 }
-const IMG_WORDS = [[/faser|maserung/i, 'schleifen_maserung'], [/laubsäge|aussägen|sägen/i, 'laubsaege_1'], [/raspel|feile|feilen|bug\b/i, 'bug_feilen_zeichnung'], [/schleifpapier|schleifen/i, 'schleifpapier_foto'], [/katamaran/i, 'katamaran'],
+const IMG_WORDS = [[/bohren|bohrmaschine/i, 'bohren'], [/faser|maserung/i, 'schleifen_maserung'], [/laubsäge|aussägen|sägen/i, 'laubsaege_1'], [/raspel|feile|feilen|bug\b/i, 'bug_feilen_zeichnung'], [/schleifpapier|schleifen/i, 'schleifpapier_foto'], [/katamaran/i, 'katamaran'],
   [/box|kiste/i, 'box'], [/arbeitsübersicht/i, 'arbeitsuebersicht'], [/ordner|blatt|blätter|arbeitsblatt/i, 'ordner'], [/mäppchen|stifte/i, 'maeppchen'], [/lineal|messen/i, 'lineal'], [/dübel/i, 'duebel_offen_verdeckt'],
   [/aufräum|abkehr|kehren|wegräum|tische/i, 'agenda_aufraeumen'], [/gäste|besuch/i, 'hand'], [/vorführ|zeigen|zuschau/i, 'agenda_vortrag'], [/frage|melden/i, 'agenda_fragen'],
   [/quiz/i, 'quizkarte'], [/roboter/i, 'roboter'], [/wiederhol/i, 'agenda_wiederholung'], [/werkstatt|arbeit/i, 'agenda_arbeitsphasewerkstatt'], [/pause/i, 'pause'], [/ziel/i, 'ziel_berg']];
@@ -463,13 +476,13 @@ function weekHtml(all) {
   const cols = days.map(d => {
     const iso = isoOf(d), slots = timetable.lessonsOn(d.getTime()), used = new Set();
     const cards = slots.map(r => {
-      const l = r.gid ? all.find(x => x.date === iso && x.gid === r.gid) : null; if (l) used.add(l.id);
+      const l = all.find(x => x.date === iso && (r.gid ? x.gid === r.gid : !x.gid && x.start === hmOf(r.start))); if (l) used.add(l.id);
       const sport = timetable.areaOf(r) === 'gruppen' && !l;
       if (!l && !sport && iso >= today) open++;
       return `<div class="wk-slot ${l ? 'planned' : sport ? 'other' : 'open'}" ${l ? `data-id="${esc(l.id)}"` : ''}>
         <span class="wk-time">${r.a}.${r.b > r.a ? '–' + r.b + '.' : ''} · ${hmOf(r.start)}</span><b class="wk-what">${esc(timetable.labelOf(r))}</b>
         ${l ? `<button type="button" class="wk-les" data-a="edit" title="Bearbeiten">${esc(l.title || 'Stunde')}<small>${l.phases.length} Phasen · ${sum(l)} Min.</small></button><button type="button" class="icon-btn xs wk-play" data-a="present" title="Stunde starten">${icon('play', 13)}</button>`
-          : r.gid ? `<button type="button" class="link wk-plan" data-a="plan" data-date="${iso}" data-gid="${esc(r.gid)}" data-start="${hmOf(r.start)}">${icon('plus', 13)} planen</button>` : '<small class="muted">keine Lerngruppe zugeordnet</small>'}
+          : `<button type="button" class="link wk-plan" data-a="plan" data-date="${iso}" data-gid="${esc(r.gid || '')}" data-subject="${esc(r.subject || '')}" data-start="${hmOf(r.start)}">${icon('plus', 13)} planen</button>`}
       </div>`;
     }).join('');
     const extra = all.filter(x => x.date === iso && !used.has(x.id)).map(l => `<div class="wk-slot planned" data-id="${esc(l.id)}"><span class="wk-time">${l.start ? esc(l.start) : 'ohne Zeit'}</span><b class="wk-what">${esc(groupName(l) || 'ohne Lerngruppe')}</b><button type="button" class="wk-les" data-a="edit">${esc(l.title || 'Stunde')}<small>${l.phases.length} Phasen · ${sum(l)} Min.</small></button><button type="button" class="icon-btn xs wk-play" data-a="present" title="Stunde starten">${icon('play', 13)}</button></div>`).join('');
@@ -484,8 +497,15 @@ function weekHtml(all) {
 function prevOf(l) { return data().list.filter(x => x.gid && x.gid === l.gid && x.id !== l.id && x.date && (!l.date || x.date < l.date)).sort((a, b) => b.date.localeCompare(a.date))[0] || null; }
 // Vorgabe für eine neue Stunde
 function blank(o = {}) {
-  const g = o.gid ? groups.list().find(x => x.id === o.gid) : groups.active(), date = o.date || todayISO();
+  // seit 2.57.5: aus einer Stunde im Stundenplan ohne Lerngruppe (subject gesetzt) auch ohne Lerngruppe
+  const g = o.gid ? groups.list().find(x => x.id === o.gid) : o.subject ? null : groups.active(), date = o.date || todayISO();
   const ph = k => newPhase(k);
+  // Projekt Technik (Lehrkraft 11.12.2026): immer Ankommen, Check-in, Arbeitsphase mit Timer, Aufräumen
+  if (/projekt/i.test(o.subject || '')) {
+    const phases = ['ankommen', 'checkin', 'arbeit', 'aufraeumen'].map(ph), a = phases[2];
+    a.title = 'Projektarbeit'; a.min = Math.max(10, 45 - phases.reduce((n, p) => n + (p === a ? 0 : p.min || 0), 0));
+    return { id: uid(), date, gid: '', title: o.subject, start: o.start || '', follow: true, phases };
+  }
   return { id: uid(), date, gid: g?.id || '', title: '', start: o.start || startFromTimetable(date, g?.id), follow: true,
     phases: ['ankommen', 'angebot', 'checkin', 'vorarbeit', 'arbeit', 'aufraeumen', 'quiz', 'abschluss'].map(ph) };
 }
@@ -532,7 +552,7 @@ function drawEditor() {
         return id && !images.knownImg(id) ? `<span class="ph-img missing" title="Dieses Bild gibt es in der App nicht: ${esc(id)}"><small>fehlt</small><button type="button" class="icon-btn xs" data-p="img-del" data-k="${k}" aria-label="Bild entfernen">${icon('x', 12)}</button></span>` : id ? `<span class="ph-img"><img data-img="${esc(id)}" alt=""><small>${lab}</small><button type="button" class="icon-btn xs" data-p="img-del" data-k="${k}" aria-label="Bild entfernen">${icon('x', 12)}</button></span>` : `<button type="button" class="ph-img add" data-p="img" data-k="${k}">${icon('plus', 14)}<small>${lab}</small></button>`; }).join('')}<span class="muted small-text">Bild aus Datei – transparente PNG bleiben transparent</span></div>` : ''}
       ${p.kind === 'wiederholung' ? `<label class="field ph-inline">Richtige Antwort<select class="select sm" data-f="sol"><option value="-1">– keine (ohne Aufdecken) –</option>${[0, 1, 2, 3].map(i => `<option value="${i}" ${p.sol === i ? 'selected' : ''}>${'ABCD'[i]}</option>`).join('')}</select><small class="muted">Der erste Klick deckt sie auf, der nächste blättert weiter.</small></label>` : ''}
       ${p.kind === 'werkstueck' ? `<label class="field ph-inline">Heute bei Schritt<select class="select sm" data-f="cur"><option value="-1">– noch keiner –</option>${String(p.must || '').split('\n').filter(x => x.trim()).map((x, i) => `<option value="${i}" ${p.cur === i ? 'selected' : ''}>${i + 1}. ${esc(x.trim().slice(0, 40))}</option>`).join('')}</select><small class="muted">Davor: erledigt, dieser: heute, danach: offen.</small></label>` : ''}
-      ${p.kind === 'gruppen' ? `<label class="field ph-inline">Ansicht<select class="select sm" data-f="view"><option value="tische" ${p.view !== 'teams' ? 'selected' : ''}>Gruppentische</option><option value="teams" ${p.view === 'teams' ? 'selected' : ''}>Teams (z. B. vor Jeopardy)</option></select></label><p class="muted small-text">Zeigt die Lerngruppe der Stunde. Namen antippen = fehlt heute; Tische und Teams passen sich an.</p>` : ''}
+      ${p.kind === 'gruppen' ? `<label class="field ph-inline">Ansicht<select class="select sm" data-f="view"><option value="plan" ${p.view === 'plan' ? 'selected' : ''}>Fester Sitzplan im Raum</option><option value="tische" ${!p.view || p.view === 'tische' ? 'selected' : ''}>Gruppentische (gemischt)</option><option value="teams" ${p.view === 'teams' ? 'selected' : ''}>Teams (z. B. vor Jeopardy)</option></select></label><p class="muted small-text">Zeigt die Lerngruppe der Stunde. Namen antippen = fehlt heute; Tische und Teams passen sich an.</p>` : ''}
       ${KINDS[p.kind]?.slide ? `<label class="field ph-inline">Link <small class="muted">(z. B. Video in Google Drive – auf der Folie als Knopf „Öffnen“)</small><input class="input sm" type="url" data-f="url" value="${esc(p.url || '')}" placeholder="https://drive.google.com/file/d/…"></label>` : ''}
       ${p.kind === 'text' ? `<label class="check"><input type="checkbox" data-f="build" ${p.cur >= 0 ? 'checked' : ''}> Bilder Stück für Stück einblenden (stiller Impuls)</label>` : ''}${p.kind === 'bild' ? `<label class="check"><input type="checkbox" data-f="grid" ${p.grid ? 'checked' : ''}> Kariert wie ein Tafelbild</label> <label class="check"><input type="checkbox" data-f="build" ${p.cur >= 0 ? 'checked' : ''}> Stück für Stück einblenden (stiller Impuls)</label><small class="muted">Bilder als Ebenen gleicher Größe (transparente PNG): jeder Klick legt das nächste darüber, danach erscheint der Text.</small>` : ''}
       ${longLines(p)}
@@ -628,7 +648,7 @@ async function onClick(e) {
     case 'new': editing = blank(); return drawEditor();
     case 'tab': tab = b.dataset.tab; try { localStorage.setItem(VIEW_KEY, tab); } catch {} history.replaceState(null, '', tab === 'heute' ? '#/heute' : '#/stunden'); return draw();
     case 'wk': week = b.dataset.d === '0' ? 0 : week + Number(b.dataset.d); return draw();
-    case 'plan': editing = blank({ date: b.dataset.date, gid: b.dataset.gid, start: b.dataset.start }); drawEditor(); scrollTo(0, 0); return;
+    case 'plan': editing = blank({ date: b.dataset.date, gid: b.dataset.gid, start: b.dataset.start, subject: b.dataset.subject }); drawEditor(); scrollTo(0, 0); return;
     case 'tt': return timetable.editDialog();
     case 'edit': if (l) { editing = structuredClone(l); drawEditor(); scrollTo(0, 0); } return;
     case 'present': if (l) present(l); return;
