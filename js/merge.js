@@ -6,7 +6,8 @@
 // Rein (ohne Browser), damit tools/merge-test.mjs es prüfen kann.
 
 export const DEVICE_PATHS = ['schema', 'welcomed', 'active', 'technik.activeId', 'sport.activeId', 'sport.activeHall', 'quiz.activeClassId', 'quiz.activeSetId'];
-const LOCAL_WINS = p => DEVICE_PATHS.includes(p) || p === 'screen' || p.startsWith('screen.') || p.startsWith('screen[');
+// „Heute nicht da“ (absent, seit 2.61.0): auf beiden Geräten gleichzeitig anders gesetzt – ohne Rückfrage, dieses Gerät gilt
+const LOCAL_WINS = p => DEVICE_PATHS.includes(p) || p === 'screen' || p.startsWith('screen.') || p.startsWith('screen[') || p === 'absent' || p.startsWith('absent.');
 
 const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);

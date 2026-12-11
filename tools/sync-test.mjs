@@ -137,6 +137,17 @@ else {
     const ok = a.technik.classes[0].name === '7a' && a.sport.groups[0].name === 'Sport 8' && b.technik.classes[0].name === '7a';
     return { check: ok, why: `${a.technik.classes[0].name} / ${a.sport.groups[0].name}` };
   }));
+  // 5) „Heute nicht da“ (seit 2.61.0): am Handy gesetzt, erscheint am Beamer; gleichzeitig auf beiden Geräten → kein Dialog
+  results.push(await scenario('Abwesenheit am Handy, dann auf beiden Geräten', 0, async ({ pc, phone }) => {
+    const day = `new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())`;
+    await edit(phone, `const g = s.technik.classes[0]; s.absent = { [g.id]: { d: ${day}, ids: [g.students[0].id] } };`);
+    await phone.call('sync'); await pc.call('sync');
+    const a = (await pc.call('state')).result, g = a.technik.classes[0], seen = a.absent?.[g.id]?.ids?.includes(g.students[0].id);
+    await edit(pc, `const g = s.technik.classes[0]; s.absent[g.id].ids.push(g.students[1].id);`);
+    await edit(phone, `const g = s.technik.classes[0]; s.absent[g.id].ids.push(g.students[2].id);`);
+    await phone.call('sync'); await pc.call('sync'); await phone.call('sync');
+    return { check: !!seen, why: seen ? 'am Beamer angekommen' : 'am Beamer nicht angekommen' };
+  }));
   // 4) Echter Konflikt: dieselbe Lerngruppe auf beiden Geräten unterschiedlich umbenannt → Dialog muss kommen
   results.push(await scenario('Dieselbe Lerngruppe verschieden umbenannt (echter Konflikt)', 1, async ({ pc, phone }) => {
     await edit(pc, `s.technik.classes[0].name = '7a';`);

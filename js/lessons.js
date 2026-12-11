@@ -13,7 +13,7 @@ import { clockNow } from './clock.js';
 import { esc, icon, dialog, confirmDialog, toast, todayISO, enterPresenting, palStyle } from './ui.js';
 import * as todayView from './today.js';
 import { create as createWidget } from './widgets.js';
-import { looseJson } from './importformat.js';
+import { KINDS, readLessons, checkLessons } from './lessonformat.js';
 import * as slides from './slides.js';
 import * as links from './links.js';
 import { MUSTER, GROUPS } from './muster.js';
@@ -25,30 +25,8 @@ import { create as lgwCreate } from './lgwidget.js';
 import * as exporter from './export.js';
 import * as hall from './hall.js';
 
-// Phasenarten: Name, Folienart (Farbe wie in der POTM: info blau, allg grün, auftrag terrakotta), Felder, Standardminuten, Timer
-export const KINDS = {
-  ankommen: { label: 'Ankommen', fam: 'allg', fields: { must: 'Schritte' }, block: 'ankommen', min: 3, timer: 'none', imgs: 2, slide: true },
-  angebot: { label: 'Heute im Angebot', fam: 'allg', fields: {}, min: 2, timer: 'none', slide: true },
-  checkin: { label: 'Check-in', fam: 'allg', fields: { must: 'Frage (leer = Check-in zufällig; Entweder – oder: Zeilen „A …“ und „B …“)', extra: 'Hinweis, z. B. „Reihum ein Satz“' }, min: 3, timer: 'none', imgs: 2 },
-  text: { label: 'Impuls / Erklärung', fam: 'info', fields: { must: 'Text (eine Zeile je Punkt)' }, min: 5, timer: 'none', imgs: 2, slide: true },
-  vorarbeit: { label: 'Vor der praktischen Arbeit', fam: 'allg', fields: { must: 'Schritte' }, block: 'vorarbeit', min: 3, timer: 'none', imgs: 3, slide: true },
-  arbeit: { label: 'Arbeitsphase', fam: 'auftrag', fields: { must: 'Pflicht', extra: 'Zusatz', material: 'Material und Werkzeug', help: 'Hilfe' }, min: 30, timer: 'egg' },
-  kurztest: { label: 'Kurztest', fam: 'auftrag', fields: { must: 'Auftrag' }, min: 15, timer: 'circle' },
-  vortrag: { label: 'Vortrag', fam: 'auftrag', fields: { must: 'Auftrag', extra: 'Zufallszahl für die Reihenfolge, z. B. „1–12“ (optional)' }, min: 5, timer: 'circle' },
-  aufraeumen: { label: 'Aufräumen + Dienste', fam: 'allg', fields: { must: 'Aufräumen', extra: 'Dienste' }, block: 'aufraeumen', min: 15, timer: 'circle' },
-  gruppen: { label: 'Gruppen einteilen', fam: 'allg', fields: {}, min: 3, timer: 'none' },   // seit 2.52.0: Objekt Lerngruppe (Tische bzw. Teams, fehlt heute)
-  quiz: { label: 'Kartenquiz / Jeopardy', fam: 'allg', fields: {}, min: 8, timer: 'none', slide: true },
-  abschluss: { label: 'Abschluss', fam: 'allg', fields: { must: 'Eigene Reflexionsfragen, optional (eine Zeile je Karte) – am Beamer zuerst immer „Arbeitsübersicht eintragen“, die Fragen mit dem Pfeil', extra: 'Antwortform, z. B. „Erst still denken – dann Finger zeigen.“' }, min: 5, timer: 'none', imgs: 2, slide: true },
-  pause: { label: 'Pause', fam: 'info', fields: { must: 'Hinweis (optional, kurz)' }, min: 15, timer: 'circle', imgs: 1 },
-  // Bildfolien der POTM (seit 2.43.0) – ganze Bühne wie die Folie, ohne Timer und Ablauf
-  wiederholung: { label: 'Wiederholung A–D', fam: 'allg', fields: { must: 'Frage', extra: 'Antworten A–D (eine Zeile je Karte)' }, min: 5, timer: 'none', imgs: 4, slide: true },
-  werkstueck: { label: 'Werkstück heute', fam: 'info', fields: { must: 'Arbeitsfolge (eine Zeile je Schritt)', extra: 'Maße und Hinweise (unter dem Bild)' }, min: 3, timer: 'none', imgs: 1, slide: true },
-  bild: { label: 'Erklärbild / Tafelbild / Bildfolge', fam: 'info', fields: { must: 'Text (optional; je Bild eine Zeile = Bildfolge)' }, min: 5, timer: 'none', imgs: 4, slide: true },
-  // seit 2.45.0: Frage mit Lösung per Klick (POTM 17 Wiederholung, 19 Abschluss – Methode)
-  // seit 2.58.0 für Sport: Spiel oder Station mit Hallenplan und Regeln als Folie (Lehrkraft 11.12.2026)
-  spiel: { label: 'Spiel / Station (Hallenplan)', fam: 'auftrag', fields: { must: 'Ablauf und Regeln in Stichpunkten (leer = Regeln des Hallenplans)', extra: 'Variation oder Hinweis (optional)' }, min: 10, timer: 'circle' },
-  frage: { label: 'Frage mit Lösung', fam: 'allg', fields: { must: 'Fragen (Lösung in eigener Zeile mit → davor)', extra: 'Antwortform, z. B. „Erst still denken – dann Finger zeigen.“' }, min: 5, timer: 'none', imgs: 4, slide: true },
-};
+// Phasenarten (KINDS) stehen seit 2.61.0 in js/lessonformat.js – ohne Browser lesbar für tools/import-check.mjs
+export { KINDS };
 // Reihenfolge der Knöpfe „Phase hinzufügen“ (wie der Ablauf einer Stunde)
 // Quiz-Phase als Text mit Fragenzahl (AGENTS: die Fragenzahl steht immer dabei), seit 2.51.0 auch je Abschnitt
 const boardOf = p => { const name = String(p.set || '').trim().toLowerCase(); return name ? (store.get().quiz.boards || []).find(b => b.title.trim().toLowerCase() === name) || null : null; };
@@ -769,20 +747,8 @@ function blocksDialog() {
 // { "lessons": [ { "date": "2026-12-17", "group": "6ab", "title": "…", "start": "07:45", "follow": true,
 //   "phases": [ { "kind": "arbeit", "title": "…", "min": 40, "must": "…\n…", "extra": "…", "material": "…", "help": "…" } ] } ] }
 export function parseLessons(text) {
-  const raw = looseJson(text), arr = Array.isArray(raw) ? raw : Array.isArray(raw?.lessons) ? raw.lessons : raw?.phases ? [raw] : null;
-  if (!arr?.length) throw new Error('Keine Stunden gefunden („lessons“: [ … ]).');
-  const list = groups.list(), norm = s => String(s || '').toLocaleLowerCase('de').trim();
-  return arr.slice(0, 60).map((x, i) => {
-    if (!Array.isArray(x?.phases) || !x.phases.length) throw new Error(`Stunde ${i + 1}: „phases“ fehlt.`);
-    x.phases.forEach((p, k) => { if (!KINDS[p?.kind]) throw new Error(`Stunde ${i + 1}, Phase ${k + 1}: unbekannte Art „${p?.kind}“ (erlaubt: ${Object.keys(KINDS).join(', ')}).`); });
-    const gn = norm(x.group ?? x.gruppe), g = gn ? list.find(y => norm(y.name) === gn) || list.find(y => norm(y.name).includes(gn)) : null;
-    const join = v => (Array.isArray(v) ? v.join('\n') : v);
-    return { id: uid(), date: String(x.date || ''), gid: g?.id || '', title: x.title, start: String(x.start || '').replace(/^(\d):/, '0$1:'), follow: x.follow !== false, _group: x.group || '',
-      phases: x.phases.map(p => ({ ...p, id: uid(), min: p.min ?? KINDS[p.kind].min, must: join(p.must), extra: join(p.extra), material: join(p.material), help: join(p.help),
-        // Bilder als data:-URL oder Kennung; „sol“ als Buchstabe A–D, „cur“ als Nummer des Schritts (ab 1)
-        imgs: (Array.isArray(p.imgs) ? p.imgs : p.img ? [p.img] : []).slice(0, KINDS[p.kind].imgs || 0).map(v => String(v || '')),
-        sol: typeof p.sol === 'string' ? 'ABCD'.indexOf(p.sol.trim().toUpperCase()) : p.sol ?? -1, cur: Number.isFinite(Number(p.cur)) && p.cur !== null && p.cur !== '' ? Number(p.cur) - 1 : -1 })) };
-  });
+  const { lessons } = readLessons(text, { groups: groups.list() });
+  return lessons.map(({ _gid, ...l }) => ({ ...l, id: uid(), gid: _gid, phases: l.phases.map(p => ({ ...p, id: uid() })) }));
 }
 // Import-Link (seit 2.44.0): #/stunden?import=<JSON mit „lessons“, deflate-raw gepackt, base64url> – erzeugt mit
 // tools/stunden-link.py (z. B. von Claude zu einer Stundenplanung). Öffnet den Import mit Vorschau; nichts wird ohne Klick übernommen.
@@ -797,12 +763,15 @@ export async function openLink(p) {
     importDialog(JSON.stringify(JSON.parse(text), null, 1));
   } catch { toast('Der Import-Link ist unvollständig oder beschädigt.', { kind: 'warn' }); }
 }
+// Für den Probelauf (tools/probe-run.mjs): Import-Dialog mit Text öffnen
+export function openImport(text = '') { editing = null; draw(); importDialog(text); }
 function importDialog(text = '') {
   dialog({ title: 'Stunden importieren', wide: true, submit: 'Importieren', body: `<p class="muted small-text">JSON mit „lessons“ einfügen oder eine Datei wählen (Format in docs/IMPORT.md, Bilder als data:-URL). Gleiche Lerngruppe und gleiches Datum: die vorhandene Stunde wird ersetzt.</p>
     <p><label class="btn ghost sm">${icon('upload', 14)} Datei wählen …<input type="file" accept=".json,application/json,text/plain" data-file hidden></label></p>
     <textarea class="input mono" name="t" rows="12" placeholder='{ "lessons": [ { "date": "2026-12-17", "group": "6ab", "title": "Bug fertig formen", "start": "07:45", "phases": [ { "kind": "arbeit", "min": 40, "must": "…" } ] } ] }'>${esc(text)}</textarea><p class="muted small-text" data-prev></p>`,
     onOpen: el => { const ta = el.querySelector('[name=t]'), pv = el.querySelector('[data-prev]');
-      el.querySelector('[data-file]').onchange = async e => { const f = e.target.files?.[0]; if (!f) return; ta.value = await f.text(); ta.dispatchEvent(new Event('input')); }; const upd = () => { if (!ta.value.trim()) { pv.textContent = ''; return; } try { const ls = parseLessons(ta.value); pv.textContent = ls.map(l => `${dateLabel(l.date)} · ${l.title || 'Stunde'} · ${l.phases.length} Phasen${l.gid ? '' : l._group ? ` · Lerngruppe „${l._group}“ nicht gefunden` : ''}`).join(' | '); } catch (e) { pv.textContent = '⚠ ' + e.message; } }; ta.addEventListener('input', upd); upd(); },
+      el.querySelector('[data-file]').onchange = async e => { const f = e.target.files?.[0]; if (!f) return; ta.value = await f.text(); ta.dispatchEvent(new Event('input')); }; const upd = () => { if (!ta.value.trim()) { pv.textContent = ''; return; } try { const ls = parseLessons(ta.value); const q = store.get().quiz, w = checkLessons(ta.value, { groups: groups.list(), sets: q.sets.map(t => t.title), boards: (q.boards || []).map(b => b.title), knownImg: images.knownImg }).warnings;   // seit 2.61.0 mit Hinweisen (js/lessonformat.js)
+        pv.innerHTML = esc(ls.map(l => `${dateLabel(l.date)} · ${l.title || 'Stunde'} · ${l.phases.length} Phasen`).join(' | ')) + (w.length ? `<span class="imp-warn">${w.slice(0, 8).map(m => '<br>⚠ ' + esc(m.replace(/^Stunde 1( \(„[^“]*“\))?, /, ''))).join('')}${w.length > 8 ? `<br>… und ${w.length - 8} weitere Hinweise` : ''}</span>` : ''); } catch (e) { pv.textContent = '⚠ ' + e.message; } }; ta.addEventListener('input', upd); upd(); },
     onSubmit: async fd => {
       const raw = parseLessons(String(fd.get('t') || ''));
       for (const l of raw) for (const p of l.phases) p.imgs = await Promise.all(p.imgs.map(v => (images.DATA_RE.test(v) ? images.fromDataUrl(v).catch(() => '') : v)));

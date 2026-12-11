@@ -4,9 +4,12 @@ import { GEAR, gearSize, scaleOf } from './hallgear.js';
 import { MARKS, fromOldFloor, geo } from './hallfloor.js';
 import { animalName } from './animals.js';
 import { FORM_IDS, bandOf, normRules } from './hallplan.js';
+import { PROBE } from './probe.js';
 
-const KEY = 'klassenkompass.v1', ENC_KEY = 'klassenkompass.v1.enc';
-export const SCHEMA = 35;   // 35 = Gruppenwechsel im Stundenplan (timetable.rows[].rot, 2.60.0) – ältere Fassungen würden ihn beim Speichern verwerfen; 34 = eigene Bilder-Skalen für den Check-in (ci9, 2.59.0) – ältere Fassungen würden sie beim Speichern verwerfen; // 34 = eigene Bilder-Skalen für den Check-in (ci9, 2.59.0) – ältere Fassungen würden sie beim Speichern verwerfen; 33 = Phase „Spiel / Station“ mit Hallenplan in den Stunden (spiel, hall) für Sport (2.58.0) – ältere Fassungen würden sie beim Speichern verwerfen; 32 = Objekte Jeopardy und Lerngruppe im Bildschirm (jeow, lgw) und Phase „Gruppen einteilen“ (gruppen, view) (2.52.0) – ältere Fassungen würden es beim Speichern verwerfen; 31 = Quiz in Abschnitten (part, pausierte Durchgänge), Differenzierung je Fragensatz, Antworten mischen (2.51.0) – ältere Fassungen würden das beim Speichern verwerfen; 30 = feste Einteilung der Dienste (who, 2.50.0) – ältere Fassungen würden sie beim Speichern verwerfen; 29 29 = bis zu 2000 Stunden statt 300 (2.49.1) – ältere Fassungen würden überzählige beim Speichern löschen; 28 = Bilder der PowerPoint-Vorlage in Phasen (potm:…, 2.49.0) – ältere Fassungen würden sie beim Speichern löschen; 27 = Objekt Quiz im Bildschirm (quizw, 2.48.0); 26 = Phasen-Vorlagen der Stunden (lessons.patterns) und Phase „Frage mit Lösung“ (2.45.0); 25 = Bildphasen der Stunden (Wiederholung A–D, Werkstück heute, Erklär-/Tafelbild, Bilder im Abschluss) und Objekt Folie (slide) (2.43.0); 24 = Bereich Stunden (lessons) und Phase auf dem Bildschirm (screen.lesson) (2.42.0); 23 = Stundenplan (timetable), Objekt Delay-Cam, Ei-Timer bei Arbeitsaufträgen (2.41.0) – ältere Fassungen würden beides beim Speichern löschen; 22 = Objekt Check-in (2.40.0) – ältere Fassungen würden es beim Speichern löschen; 21 = bis zu 100 Bildschirm-Vorlagen (2.38.0); 20 = bis zu 40 Bildschirm-Vorlagen statt 12 (2.36.0) – ältere Fassungen würden überzählige beim Speichern löschen; 19 = Ruhe-Welt wird beim Abgleich nicht mehr aussortiert (2.31.8) – ältere Fassungen würden sie beim Speichern löschen; 18 = Favoriten des Bildschirms (screen.favs, 2.31.1); 17 = Ordnungsdienste je Lerngruppe mit Wechsel (duties, 2.31.0); 16 = Tier-Sammelalbum des Ei-Timers je Lerngruppe (screen.album, 2.30.0); 2 = Lerngruppen, Fach, Themen und Phasen der Hallenpläne (2.0.0); 3 = eigene Themenliste der Hallenpläne (2.1.0); 4 = Spielregeln je Hallenplan (2.2.0); 5 = weitere Bildschirm-Objekte, Vorlagen und Quiz-Differenzierung (2.5.0); 6 = Standardsitzplan (2.6.0); 7 = Raumplaner (2.7.0); 8 = Räume oben wählbar, Organisationsformen je Raum, Standardraum je Klasse (2.8.0); 9 = weitere Raumteile: Bildschirm, Tafel mit Beamer, Glastür, Tisch ohne Plätze (2.9.0); 10 = Tischart je Raum (room.tables, 2.9.2); 11 = Seite der Stühle je Tisch (side, 2.9.3); 12 = eigene Sporthallen (sport.gyms), Halle je Hallenplan und Standardhalle je Lerngruppe (2.10.0); 13 = gemeinsame Einteilung für Sitzordnung „Gemischt“ und Teams im Sportteil (2.12.0); 14 = Jeopardy: Spielbretter und laufendes Spiel im Quiz (2.20.0); 15 = Jeopardy-Ergebnisse (quiz.jresults) und Objekt Lautstärke-Ampel (2.25.0)
+// Probelauf (seit 2.61.0, js/probe.js): eigener Speicher nur für diesen Tab, die echten Daten bleiben unberührt
+const KEY = PROBE ? 'klassenkompass.probe' : 'klassenkompass.v1', ENC_KEY = 'klassenkompass.v1.enc';
+const box = () => (PROBE ? sessionStorage : localStorage);
+export const SCHEMA = 36;   // 36 = „Heute nicht da“ im Stand (absent, 2.61.0) – gilt damit auf allen Geräten; 35 = Gruppenwechsel im Stundenplan (timetable.rows[].rot, 2.60.0) – ältere Fassungen würden ihn beim Speichern verwerfen; 34 = eigene Bilder-Skalen für den Check-in (ci9, 2.59.0) – ältere Fassungen würden sie beim Speichern verwerfen; // 34 = eigene Bilder-Skalen für den Check-in (ci9, 2.59.0) – ältere Fassungen würden sie beim Speichern verwerfen; 33 = Phase „Spiel / Station“ mit Hallenplan in den Stunden (spiel, hall) für Sport (2.58.0) – ältere Fassungen würden sie beim Speichern verwerfen; 32 = Objekte Jeopardy und Lerngruppe im Bildschirm (jeow, lgw) und Phase „Gruppen einteilen“ (gruppen, view) (2.52.0) – ältere Fassungen würden es beim Speichern verwerfen; 31 = Quiz in Abschnitten (part, pausierte Durchgänge), Differenzierung je Fragensatz, Antworten mischen (2.51.0) – ältere Fassungen würden das beim Speichern verwerfen; 30 = feste Einteilung der Dienste (who, 2.50.0) – ältere Fassungen würden sie beim Speichern verwerfen; 29 29 = bis zu 2000 Stunden statt 300 (2.49.1) – ältere Fassungen würden überzählige beim Speichern löschen; 28 = Bilder der PowerPoint-Vorlage in Phasen (potm:…, 2.49.0) – ältere Fassungen würden sie beim Speichern löschen; 27 = Objekt Quiz im Bildschirm (quizw, 2.48.0); 26 = Phasen-Vorlagen der Stunden (lessons.patterns) und Phase „Frage mit Lösung“ (2.45.0); 25 = Bildphasen der Stunden (Wiederholung A–D, Werkstück heute, Erklär-/Tafelbild, Bilder im Abschluss) und Objekt Folie (slide) (2.43.0); 24 = Bereich Stunden (lessons) und Phase auf dem Bildschirm (screen.lesson) (2.42.0); 23 = Stundenplan (timetable), Objekt Delay-Cam, Ei-Timer bei Arbeitsaufträgen (2.41.0) – ältere Fassungen würden beides beim Speichern löschen; 22 = Objekt Check-in (2.40.0) – ältere Fassungen würden es beim Speichern löschen; 21 = bis zu 100 Bildschirm-Vorlagen (2.38.0); 20 = bis zu 40 Bildschirm-Vorlagen statt 12 (2.36.0) – ältere Fassungen würden überzählige beim Speichern löschen; 19 = Ruhe-Welt wird beim Abgleich nicht mehr aussortiert (2.31.8) – ältere Fassungen würden sie beim Speichern löschen; 18 = Favoriten des Bildschirms (screen.favs, 2.31.1); 17 = Ordnungsdienste je Lerngruppe mit Wechsel (duties, 2.31.0); 16 = Tier-Sammelalbum des Ei-Timers je Lerngruppe (screen.album, 2.30.0); 2 = Lerngruppen, Fach, Themen und Phasen der Hallenpläne (2.0.0); 3 = eigene Themenliste der Hallenpläne (2.1.0); 4 = Spielregeln je Hallenplan (2.2.0); 5 = weitere Bildschirm-Objekte, Vorlagen und Quiz-Differenzierung (2.5.0); 6 = Standardsitzplan (2.6.0); 7 = Raumplaner (2.7.0); 8 = Räume oben wählbar, Organisationsformen je Raum, Standardraum je Klasse (2.8.0); 9 = weitere Raumteile: Bildschirm, Tafel mit Beamer, Glastür, Tisch ohne Plätze (2.9.0); 10 = Tischart je Raum (room.tables, 2.9.2); 11 = Seite der Stühle je Tisch (side, 2.9.3); 12 = eigene Sporthallen (sport.gyms), Halle je Hallenplan und Standardhalle je Lerngruppe (2.10.0); 13 = gemeinsame Einteilung für Sitzordnung „Gemischt“ und Teams im Sportteil (2.12.0); 14 = Jeopardy: Spielbretter und laufendes Spiel im Quiz (2.20.0); 15 = Jeopardy-Ergebnisse (quiz.jresults) und Objekt Lautstärke-Ampel (2.25.0)
 export const SCREEN_W = 1280, SCREEN_H = 720, SCREEN_W_WIDE = 1680;
 // Bühnenbreite je Format: 16:9 (1280 × 720) oder 21:9 für Ultrawide-Bildschirme (1680 × 720)
 export const stageW = s => (s?.format === 'wide' ? SCREEN_W_WIDE : SCREEN_W);
@@ -80,10 +83,11 @@ let saveTimer = null, lastError = null;
 
 export function load() {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = box().getItem(KEY);
     const data = raw ? JSON.parse(raw) : null; checkNewer(data);
     state = data ? normalize(data) : freshState();
   } catch { state = freshState(); }
+  if (PROBE) state.welcomed = true;   // Probelauf: ohne Einführung
   return state;
 }
 // ---------- Verschlüsselte Ablage (App-Sperre, js/lock.js) ----------
@@ -105,6 +109,7 @@ export async function loadEncrypted(c) {
 }
 // Verschlüsselung ein- (Objekt mit encrypt/decrypt) oder ausschalten (null); schreibt den Stand sofort im neuen Format
 export async function setCipher(c) {
+  if (PROBE) return;   // Probelauf: nie in die echte (verschlüsselte) Ablage schreiben
   await saving;
   cipher = c;
   if (c) await flush();
@@ -126,15 +131,16 @@ function scheduleSave() {
 }
 export function saveNow() {
   clearTimeout(saveTimer);
+  if (follower || !state) return;   // seit 2.61.0: Ein anderer Tab steuert – dieser schreibt nichts (js/tabs.js)
   if (newer) { lastError = NEWER_MSG; return; }
   if (cipher) { flush(); return; }
-  try { localStorage.setItem(KEY, JSON.stringify(state)); lastError = null; }
+  try { box().setItem(KEY, JSON.stringify(state)); lastError = null; }
   catch (e) { lastError = 'Speichern nicht möglich (Speicher voll oder privates Fenster). Sichere deine Daten über „Daten exportieren“.'; }
 }
 // Verschlüsselt speichern; mehrere Aufrufe kurz hintereinander werden zu einem zusammengefasst
 export function flush() {
   clearTimeout(saveTimer);
-  if (!cipher || newer) { saveNow(); return Promise.resolve(); }
+  if (!cipher || newer || follower) { saveNow(); return Promise.resolve(); }
   if (pending) return saving;
   pending = true;
   saving = saving.then(async () => {
@@ -155,23 +161,71 @@ addEventListener('visibilitychange', () => { if (document.visibilityState === 'h
 //   oft schon veraltet (verschlüsselt gespeichert = verzögert), sonst springt die Folie auf eine frühere zurück.
 // - Was aus einem anderen Tab kommt, gilt dort nicht als eigene Änderung (fromOtherTab, account.js): Der andere Tab
 //   schickt den übernommenen Stand also nicht noch einmal ans Konto zurück.
-let external = false, screenHere = 0;
+// Seit 2.61.0 steuert ohnehin nur ein Tab (js/tabs.js): Die anderen zeigen „In einem anderen Tab aktiv“, schreiben
+// nichts und übernehmen hier nur den Stand des steuernden Tabs (auch dessen Bildschirm).
+let external = false, screenHere = 0, follower = false;
 export const fromOtherTab = () => external;
 export function screenOpen(on) { screenHere = Math.max(0, screenHere + (on ? 1 : -1)); }
+export const isFollower = () => follower;
+export function setFollower(on) { follower = !!on; }
 addEventListener('storage', async e => {
-  if (!e.newValue) return;
+  if (!e.newValue || PROBE) return;
   try {
     let data;
     if (cipher && e.key === ENC_KEY) data = JSON.parse(await cipher.decrypt(JSON.parse(e.newValue)));
     else if (!cipher && e.key === KEY) data = JSON.parse(e.newValue);
     else return;
     if (checkNewer(data)) return;
-    if (screenHere && state?.screen) data.screen = state.screen;
+    if (screenHere && !follower && state?.screen) data.screen = state.screen;
     state = normalize(data);
     external = true;
     try { listeners.forEach(fn => fn(state)); } finally { external = false; }
   } catch {}
 });
+
+// ---------- „Heute nicht da“ (seit 2.61.0) ----------
+// Vorher nur im Arbeitsspeicher des Geräts (galt also nur auf einem Gerät und bis zum Neuladen). Jetzt im Stand:
+// absent[Kennung der Lerngruppe oder Quiz-Klasse] = { d: Datum, ids: [Kennungen der Kinder] }. Mit Konto gilt es damit auf
+// allen Geräten (Beamer und Handy). Es gilt nur am Tag, an dem es gesetzt wurde – am nächsten Tag ist es weg.
+export function dayISO(now = new Date()) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
+    return ['year', 'month', 'day'].map(t => parts.find(p => p.type === t).value).join('-');
+  } catch { return now.toISOString().slice(0, 10); }
+}
+export function normAbsent(raw, today = dayISO()) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [k, v] of Object.entries(raw).slice(0, 300)) {
+    if (!k || k.length > 80 || v?.d !== today || !Array.isArray(v.ids)) continue;
+    const ids = [...new Set(v.ids.map(x => String(x).slice(0, 80)))].slice(0, 200);
+    if (ids.length) out[k] = { d: today, ids };
+  }
+  return out;
+}
+// Wie ein Set (has, add, delete, size, Durchlaufen) – aber jede Änderung wird gespeichert und abgeglichen
+export function absentSet(id) {
+  const cur = () => { const a = state?.absent?.[id]; return a && a.d === dayISO() ? a.ids : []; };
+  const write = (sid, on) => {
+    sid = String(sid);
+    if (cur().includes(sid) === on) return;
+    update(s => {
+      s.absent ||= {};
+      const d = dayISO(), ids = new Set(s.absent[id]?.d === d ? s.absent[id].ids : []);
+      on ? ids.add(sid) : ids.delete(sid);
+      if (ids.size) s.absent[id] = { d, ids: [...ids] }; else delete s.absent[id];
+    });
+  };
+  return {
+    has: x => cur().includes(String(x)),
+    add(x) { write(x, true); return this; },
+    delete(x) { const had = cur().includes(String(x)); write(x, false); return had; },
+    clear() { if (cur().length) update(s => { delete s.absent?.[id]; }); },
+    get size() { return cur().length; },
+    forEach(fn) { cur().forEach(x => fn(x, x, this)); },
+    [Symbol.iterator]() { return cur().slice()[Symbol.iterator](); },
+  };
+}
 
 export function replaceState(next) { state = normalize(next); saveNow(); listeners.forEach(fn => fn(state)); }
 
@@ -556,7 +610,7 @@ export function normalize(raw) {
   return { schema: SCHEMA, active,
     technik: { classes, activeId: classes.some(c => c.id === raw.technik?.activeId) ? raw.technik.activeId : classes[0]?.id ?? null, rooms },
     sport: { groups, activeId: groups.some(g => g.id === raw.sport?.activeId) ? raw.sport.activeId : groups[0]?.id ?? null, ...hallPart(raw.sport, gyms) },
-    quiz: normQuiz(raw.quiz), screen: normScreen(raw.screen, Number(raw.schema) || 0), duties: normDuties(raw.duties, new Set([...classes, ...groups].map(x => x.id))), timetable: normTimetable(raw.timetable), lessons: normLessons(raw.lessons), ci9: normCi9(raw.ci9), welcomed: !!raw.welcomed };
+    quiz: normQuiz(raw.quiz), screen: normScreen(raw.screen, Number(raw.schema) || 0), duties: normDuties(raw.duties, new Set([...classes, ...groups].map(x => x.id))), timetable: normTimetable(raw.timetable), lessons: normLessons(raw.lessons), ci9: normCi9(raw.ci9), absent: normAbsent(raw.absent), welcomed: !!raw.welcomed };
 }
 
 // Eigene Bilder-Skalen für den Check-in (seit 2.59.0): Bild im Konto (verschlüsselt), Frage, Stufen (5 oder 9)

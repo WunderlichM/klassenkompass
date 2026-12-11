@@ -3313,3 +3313,14 @@ body.presenter-on .toast { bottom: auto; top: calc(10px + env(safe-area-inset-to
   .stage-wrap:not(.stack) .widget.sl-look.timer.egg .egg-wrap .time { font-size: max(16px, min(15.5cqw, calc((100cqh - 26px) * .58))); }
 }
 .stage-wrap:not(.stack) .widget.sl-look.timer.egg .w-body { gap: 0; padding-top: 4px; padding-bottom: 4px; }
+
+/* 2.61.0: Nur ein Tab steuert (js/tabs.js) – Hinweis über allem in den anderen Tabs */
+.tab-gate { position: fixed; inset: 0; z-index: 950; }
+.tab-gate .lock-card .btn { width: 100%; }
+body.tab-away .nowbar, body.tab-away .float-nav { display: none !important; }
+/* 2.61.0: Probelauf (js/probe.js) – deutlich sichtbar, damit niemand ihn mit dem echten Stand verwechselt */
+.probe-badge { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 960; display: flex; gap: 10px; align-items: center; padding: 6px 14px; border-radius: 999px; background: #7a2e8e; color: #fff; font-size: 13px; box-shadow: 0 4px 14px rgba(0,0,0,.25); pointer-events: auto; }
+.probe-badge span { opacity: .85; }
+.probe-badge a { color: #fff; font-weight: 600; text-decoration: underline; }
+body.presenting .probe-badge { bottom: 4px; opacity: .55; }
+.imp-warn { color: #9a6a00; } @media screen { [data-theme="dark"] .imp-warn { color: #e8b84a; } }

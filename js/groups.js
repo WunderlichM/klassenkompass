@@ -7,7 +7,6 @@ import { uid, mixGroups, rebalance, rulesKept, TABLE_LAYOUTS } from './engine.js
 import { esc, icon, dialog, confirmDialog, toast } from './ui.js';
 
 export const SUBJECTS = store.SUBJECTS;
-const absentById = new Map(); // „Heute nicht da“: gilt bis zum nächsten Öffnen, gemeinsam für alle Bereiche
 export const viewOf = new Map(); // Ansicht in Gruppen je Lerngruppe: 'sitz' oder 'teams' (gilt bis zur nächsten Auswahl der Lerngruppe)
 // Sport-Lerngruppe: nach dem Fach, unter dem sie in der Auswahl steht (Groß-/Kleinschreibung egal). Nicht nach dem Sportteil:
 // Den haben auch Technik-Gruppen, und ältere Sportteile ohne Fach bekommen beim Laden „Sport“.
@@ -37,7 +36,8 @@ export const byId = (id, s = store.get()) => build(s, id);
 export function active(s = store.get()) {
   return build(s, s.active) || build(s, s.technik.activeId) || build(s, s.sport.activeId) || list(s)[0] || null;
 }
-export function absent(id) { if (!absentById.has(id)) absentById.set(id, new Set()); return absentById.get(id); }
+// „Heute nicht da“: gemeinsam für alle Bereiche; seit 2.61.0 gespeichert und auf allen Geräten gleich (store.absentSet), gilt bis Tagesende
+export const absent = id => store.absentSet(id);
 export const presentCount = g => g.students.filter(p => !absent(g.id).has(p.id)).length;
 
 // Standardwerte, solange ein Teil noch nicht gespeichert ist (nur lesen, nichts anlegen)

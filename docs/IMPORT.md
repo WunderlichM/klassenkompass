@@ -152,6 +152,8 @@ Die verschlüsselte Sicherung („Daten exportieren“) und ältere unverschlüs
 
 ## Stunden (`lessons`, seit 2.42.0)
 
+**Vorab prüfen (seit 2.61.0):** `node tools/import-check.mjs Stunde.kk.json [Fragensätze.json]` – nennt Fehler und Hinweise (Tippfehler in Feldern, unbekannte Bilder, fehlender Fragensatz, „Stück für Stück“). Folien ansehen ohne echte Daten: `node tools/probe-run.mjs Stunde.kk.json [Fragensätze.json] --aus Ordner` (Probelauf mit Bildschirmfotos) oder im Browser `…/klassenkompass/?probe=1`.
+
 Import im Bereich **Stunden → Importieren** (JSON einfügen oder seit 2.44.0 **Datei wählen**, z. B. `Stunde.kk.json` aus dem Stundenordner). Gleiche Lerngruppe und gleiches Datum ersetzen die vorhandene Stunde.
 
 **Import-Link (seit 2.44.0):** `#/stunden?import=<JSON, deflate-raw gepackt, base64url>` öffnet den Import mit Vorschau; übernommen wird erst mit „Importieren“. Erzeugen mit `python3 tools/stunden-link.py stunde.json` (gibt den fertigen Link aus). Bilder passen nicht in einen Link – das Skript entfernt sie; Stunden mit Bildern als Datei importieren.
@@ -179,7 +181,7 @@ Import im Bereich **Stunden → Importieren** (JSON einfügen oder seit 2.44.0 *
   - `wiederholung` (Wiederholung A–D): `must` Frage, `extra` Antworten A–D (eine Zeile je Karte), `imgs` bis zu vier Bilder (A–D), `sol` richtige Antwort als Buchstabe (`"B"`) – der erste Klick deckt sie auf.
   - `werkstueck` (Werkstück heute): `must` Arbeitsfolge (eine Zeile je Schritt), `imgs` ein Bild des Werkstücks, `cur` heutiger Schritt ab 1 (davor erledigt, danach offen).
   - `bild` (Erklärbild / Tafelbild): `title`, `must` Text (optional), `imgs` ein oder zwei Bilder, `grid: true` = kariert wie ein Tafelbild.
-    Seit 2.51.0 **stiller Impuls Stück für Stück**: `cur: 0` – die Bilder liegen als Ebenen gleicher Größe übereinander (transparente PNG), jeder Klick legt das nächste darüber, danach erscheint `must` (z. B. „Was ist das?\nWas weißt du darüber?“). PNG und WebP bleiben beim Import transparent.
+    Seit 2.51.0 **stiller Impuls Stück für Stück**: `"build": true` (seit 2.61.0; gleichwertig `cur: 1` – `cur` zählt im Import ab 1, **`cur: 0` schaltet es aus**; bis 2.60 stand hier fälschlich `cur: 0`) – die Bilder liegen als Ebenen gleicher Größe übereinander (transparente PNG), jeder Klick legt das nächste darüber, danach erscheint `must` (z. B. „Was ist das?\nWas weißt du darüber?“). PNG und WebP bleiben beim Import transparent.
   - `pause` (seit 2.51.0 als Folie): großes Bild, „Weiter um … Uhr“ aus Beginn und Minuten; `must` optional ein kurzer Hinweis, `imgs` ein eigenes Bild.
   - `abschluss`: `must` zwei Fragen (je Karte eine Zeile), `imgs` optional ein Bild je Karte.
   - Seit 2.52.2 darf jede Folien-Phase `url` haben (nur `https://…`, z. B. ein Video in Google Drive): Auf der Folie erscheint ein Knopf „▶ Video öffnen“ bzw. „Öffnen“, der den Link in einem neuen Tab öffnet.

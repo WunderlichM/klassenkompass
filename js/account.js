@@ -4,12 +4,13 @@
 import * as store from './store.js';
 import { merge3, keepCalm, DEVICE_PATHS } from './merge.js';
 import { SUPABASE_URL, SUPABASE_KEY, ALLOWED_DOMAIN } from './config.js';
+import { PROBE } from './probe.js';
 export { ALLOWED_DOMAIN };
 export const NOT_ALLOWED = 'E-Mail-Adresse nicht berechtigt.';
 // Darf mit dieser Adresse ein neues Konto angelegt werden?
 export const allowedEmail = email => !ALLOWED_DOMAIN || String(email).trim().toLowerCase().endsWith('@' + ALLOWED_DOMAIN.toLowerCase());
 
-export const enabled = !!(SUPABASE_URL && SUPABASE_KEY);
+export const enabled = !!(SUPABASE_URL && SUPABASE_KEY) && !PROBE;   // Probelauf (2.61.0): ohne Konto
 const SESSION_KEY = 'klassenkompass.account', DB = 'klassenkompass-account', OS = 'keys';
 const ITER = 250000;
 
@@ -122,7 +123,7 @@ export async function init({ conflict, changed }) {
   onConflict = conflict; onChange = changed || onChange;
   if (!enabled) return;
   store.subscribe(() => {
-    if (applying || !loggedIn() || store.fromOtherTab()) return;   // seit 2.60.2: Stand aus einem anderen Tab nicht zurückschicken
+    if (applying || !loggedIn() || store.fromOtherTab() || store.isFollower()) return;   // seit 2.60.2: Stand aus einem anderen Tab nicht zurückschicken; seit 2.61.0 gleicht nur der steuernde Tab ab
     dirty = true; meta.dirty = true; saveMeta();
     if (watching) fastQueue();
     clearTimeout(timer); timer = setTimeout(syncNow, watching ? 80 : 1500);
@@ -300,7 +301,7 @@ async function fastSend() {
   if (rt?.joined) rt.send('broadcast', { type: 'broadcast', event: 's', payload: { ...p, from: deviceId } });
 }
 async function fastReceive(p) {
-  if (!p.iv || !loggedIn()) return;
+  if (!p.iv || !loggedIn() || store.isFollower()) return;
   let d; try { d = await decrypt(p); } catch { return; }
   if (!d?.screen || (d.base || 0) < (meta.version || 0)) return;          // veraltet
   const last = fastLast.get(p.from) || 0; if (d.seq <= last) return; fastLast.set(p.from, d.seq);
@@ -391,7 +392,7 @@ function apply(data, version) {
 let again = false;
 export async function syncNow() {
   if (busy) { again = true; return; }
-  if (!enabled || !loggedIn() || state === 'conflict' || state === 'login') return;
+  if (!enabled || !loggedIn() || state === 'conflict' || state === 'login' || store.isFollower()) return;
   if (!navigator.onLine) { set('offline'); return; }
   busy = true;
   try {

@@ -3,6 +3,7 @@
 // nach dem Neuladen oder der automatischen Sperre muss das Passwort erneut eingegeben werden.
 import * as store from './store.js';
 import { esc, icon, logo } from './ui.js';
+import { PROBE } from './probe.js';
 
 const CFG = 'klassenkompass.lock', ITER = 600000, CHECK = 'klassenkompass-lock-ok';
 export const MINUTES = [[5, '5 Minuten'], [10, '10 Minuten'], [15, '15 Minuten'], [30, '30 Minuten'], [60, '1 Stunde'], [0, 'Nie (nur „Jetzt sperren“)']];
@@ -11,7 +12,7 @@ const enc = new TextEncoder(), dec = new TextDecoder();
 const b64 = buf => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
 const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 
-const readCfg = () => { try { const c = JSON.parse(localStorage.getItem(CFG)); return c && c.v === 1 && c.salt && c.check ? c : null; } catch { return null; } };
+const readCfg = () => { if (PROBE) return null; try { const c = JSON.parse(localStorage.getItem(CFG)); return c && c.v === 1 && c.salt && c.check ? c : null; } catch { return null; } };
 export const enabled = () => !!readCfg();
 export const minutes = () => readCfg()?.minutes ?? 15;
 
@@ -49,6 +50,7 @@ const checkPw = (pw, pw2) => {
 
 // ---------- Einrichten, ändern, ausschalten ----------
 export async function setup(password, password2, mins) {
+  if (PROBE) throw new Error('Im Probelauf gibt es keine App-Sperre.');
   checkPw(password, password2);
   const { cfg, c } = await newCfg(password, mins);
   localStorage.setItem(CFG, JSON.stringify(cfg));   // zuerst die Einstellung: bricht etwas ab, findet der nächste Start den Klartext und verschlüsselt ihn

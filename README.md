@@ -4,6 +4,16 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.61.0
+
+- **„Heute nicht da“ gilt auf allen Geräten:** Wer fehlt, wird jetzt gespeichert und mit dem Konto abgeglichen, also auf Beamer und Handy gleich (Lerngruppen, Teams, Gruppen einteilen, Jeopardy, Quiz-Klassen). Es gilt bis zum Ende des Tages. Neuer Datenstand 36 (`absent`, `store.absentSet()`).
+- **Nur ein Tab steuert (`js/tabs.js`):** Ist die App in mehreren Tabs oder Fenstern desselben Browsers offen, steuert der zuletzt geöffnete. Die anderen zeigen „In einem anderen Tab aktiv“ mit „Hier weiterarbeiten“, speichern nichts und gleichen nichts ab. Damit können sich zwei Tabs nicht mehr gegenseitig Folien zurückschicken.
+- **Probelauf (`?probe=1`, `js/probe.js`):** z. B. `…/klassenkompass/?probe=1#/heute`. Beispieldaten in einem eigenen Speicher nur für diesen Tab, ohne Konto, ohne App-Sperre. Nichts landet in den echten Daten, auch keine Quiz-Ergebnisse. Unten steht „Probelauf · nichts wird gespeichert · Beenden“.
+- **Stunden prüfen ohne App:** `node tools/import-check.mjs Stunde.kk.json [Quiz.json]` prüft jetzt auch Stunden: Datum, Beginn, Phasenarten, unbekannte Felder (Tippfehler), Bilder (`potm:`-Namen), Längen und – mit der Quiz-Datei dazu – ob der Fragensatz der Quiz-Phase existiert. Dieselben Hinweise zeigt der Import-Dialog der App. Regeln in `js/lessonformat.js` (Phasenarten `KINDS` stehen jetzt dort).
+- **Folien automatisch durchklicken:** `node tools/probe-run.mjs Stunde.kk.json [Quiz.json] --aus Ordner` öffnet den Probelauf, importiert, zeigt jede Phase groß und macht Bildschirmfotos in 1920 × 1080 und 2560 × 1080; meldet Fehler der Seite und Folien, die über den Bildschirm ragen.
+- **Korrektur „Stück für Stück“:** In `docs/IMPORT.md` stand `cur: 0` – das schaltet es aber aus (`cur` zählt im Import ab 1). Neu und eindeutig: `"build": true`. Der Check warnt bei `cur: 0`.
+- **Import übernimmt `folder` und `size`** einer Stunde (wurden bisher beim Import übergangen).
+
 ## Neu in 2.60.4
 
 - **Ei-Timer füllt seinen Platz:** In breiten Objekten stehen Ei und Zeit nebeneinander und sind groß. In der Arbeitsphase einer Stunde reicht der Ei-Timer über die ganze Materialspalte.

@@ -21,10 +21,12 @@ import * as timetable from './timetable.js';
 import * as lessons from './lessons.js';
 import * as more from './more.js';
 import * as offline from './offline.js';
+import * as tabs from './tabs.js';
+import { PROBE, exitUrl } from './probe.js';
 import { hooks } from './ui.js';
 import { MUSIC_MODES, musicMode, musicSupported, setMusicMode, testMusic } from './sound.js';
 
-export const VERSION = '2.60.4';
+export const VERSION = '2.61.0';
 // Bereiche (seit 2.0.0 nach Werkzeugen statt nach Fächern)
 // Seit 2.57.0 nur drei Punkte: Stunden (Heute · Woche · Liste), Bildschirm und Mehr – Lerngruppen, Quiz und Sport liegen unter „Mehr“
 const ROUTES = { '': { mod: gruppen, title: 'Lerngruppen', theme: '#c4501e', cls: 't-technik', nav: 'mehr' },   // seit 2.57.0 unter „Mehr“
@@ -433,6 +435,40 @@ const startedWithLink = location.hash.includes('?');   // Direktlink (z. B. aus 
 // Startseite (seit 2.44.0, seit 2.46.0 immer): ohne Adresse „Heute“
 if (!/^#\/?./.test(location.hash)) history.replaceState(null, '', location.pathname + location.search + '#/heute');
 navigate();
+// ---------- Nur ein Tab steuert (seit 2.61.0, js/tabs.js) ----------
+// Wird dieser Tab zum Zuschauer: Ansicht abbauen (Timer, Töne, Kamera aus) und den Hinweis zeigen.
+tabs.start(on => {
+  const g = document.getElementById('tab-gate');
+  if (on) { if (g) { g.remove(); document.body.classList.remove('tab-away'); navigate(); account.syncNow(); } return; }
+  if (g) return;
+  document.querySelectorAll('dialog[open]').forEach(d => { try { d.close(); } catch {} });
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  unmount?.(); unmount = null;
+  document.getElementById('view').innerHTML = '';
+  document.body.classList.remove('presenting'); document.body.classList.add('tab-away');
+  const el = document.createElement('div'); el.id = 'tab-gate'; el.className = 'lock-screen tab-gate';
+  el.innerHTML = `<div class="lock-card"><span class="logo">${logo(34)}</span><h1>In einem anderen Tab aktiv</h1>
+    <p class="muted">KlassenKompass ist in einem anderen Tab oder Fenster geöffnet. Damit sich Folien und Daten nicht gegenseitig überschreiben, steuert immer nur einer.</p>
+    <button type="button" class="btn primary" data-t="take">${icon('screen', 16)} Hier weiterarbeiten</button>
+    <p class="muted small-text">Den anderen Tab kannst du dann schließen – oder dort wieder weitermachen.</p></div>`;
+  el.querySelector('[data-t=take]').onclick = () => tabs.takeOver();
+  document.body.appendChild(el);
+});
+// ---------- Probelauf (seit 2.61.0, js/probe.js): sichtbar markiert, mit Ausgang ----------
+if (PROBE) {
+  const b = document.createElement('div'); b.className = 'probe-badge no-print';
+  b.innerHTML = `<b>Probelauf</b><span>nichts wird gespeichert</span><a href="${esc(exitUrl())}">Beenden</a>`;
+  document.body.appendChild(b); document.body.classList.add('probe');
+  // Griffe für automatische Tests (tools/probe-run.mjs) – nur im Probelauf
+  window.__kkProbe = {
+    version: VERSION,
+    importLessons: text => { location.hash = '#/stunden'; setTimeout(() => lessons.openImport(text), 50); },
+    importData: text => importer.open({ text }),
+    lessons: () => store.get().lessons?.list || [],
+    present: (id, i = 0) => { const l = lessons.byId(id); if (l) lessons.present(l, i); return !!l; },
+    state: () => store.get(),
+  };
+}
 // seit 2.50.0 nur mit Konto: Ohne Anmeldung liegt die Anmeldeseite über der App (offline geht es mit gespeicherter Anmeldung weiter)
 if (!account.enabled || devNoGate()) { toured = true; tour(); } else if (gateNeeded()) showGate();
 // Stundenplan (seit 2.41.0): Leiste „Jetzt“ und auf Wunsch automatischer Wechsel zur laufenden Stunde

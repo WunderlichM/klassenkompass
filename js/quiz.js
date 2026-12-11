@@ -49,9 +49,8 @@ function partOf(t) {
 }
 const present = s => s.students.filter(x => !s.absent?.includes(x.id));
 const autoDone = new Set();
-// „Fehlt heute“ vor dem Start – gilt nur bis zum nächsten Öffnen der App und wird nicht gespeichert
-const absentByClass = new Map();
-const absentFor = id => { if (!absentByClass.has(id)) absentByClass.set(id, new Set()); return absentByClass.get(id); };
+// „Fehlt heute“ vor dem Start – seit 2.61.0 gespeichert und auf allen Geräten gleich, gilt bis Tagesende (store.absentSet)
+const absentFor = id => store.absentSet(id);
 const optLabel = (q, i) => q.options[i] ? `${LETTERS[i]} · ${q.options[i]}` : LETTERS[i];
 
 // ---------- Differenzierung (seit 2.5.0): alles abschaltbar, Standard wie bisher ----------
