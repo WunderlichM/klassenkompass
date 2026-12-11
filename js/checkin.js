@@ -4,6 +4,7 @@
 // „Skala und Fragen-Check-in abwechseln“). Bilder: eigene Zeichnungen aus KWS (06 Bilder/00 Übergreifend/Check-in), als WebP in checkin/.
 // js/widgets.js bindet das Objekt ein (Darstellung, Knöpfe, Einstellungen).
 
+import * as store from './store.js';
 export const KINDS = {
   skala: { name: 'Stimmungsbild', short: 'Stimmung', hint: 'Skala 1–5 mit Bild' },
   material: { name: 'Mit Material', short: 'Material', hint: 'Tierkarten, Klammerkarten' },
@@ -11,6 +12,7 @@ export const KINDS = {
   frage: { name: 'Offene Frage', short: 'Frage', hint: 'reihum ein Satz' },
   gross: { name: 'Große Gruppe', short: 'Große Gruppe', hint: 'Daumen oder Finger, alle gleichzeitig' },
   eigen: { name: 'Eigene', short: 'Eigene', hint: 'aus den Einstellungen' },
+  neun: { name: '9er-Skala (eigene Bilder)', short: '9er-Skala', hint: 'Bild mit Stufen, Zahl zeigen' },   // seit 2.59.0
 };
 // Auswahl in den Einstellungen bzw. über die Knöpfe am Objekt
 export const MODES = {
@@ -23,6 +25,7 @@ export const MODES = {
   fragen: 'Fragen (Entweder – oder und offen)',
   gross: 'Große Gruppe: Daumen, Finger, Entweder – oder',
   eigen: 'Nur eigene',
+  neun: 'Nur 9er-Skalen (eigene Bilder)',
 };
 export const FACH = { alle: 'Technik- und Informatikfragen', technik: 'nur Technikfragen', informatik: 'nur Informatikfragen', keine: 'keine Fachfragen' };
 
@@ -186,6 +189,7 @@ export const ALL = [
   ...OFFEN.map(([q0, img]) => { const [fach, q] = fachOf(q0); return { id: 'f-' + slug(q), kind: 'frage', q, img: img || '', emo: img ? '' : emoQ(q), fach, how: OPEN_HOW, note: OPEN_NOTE }; }),
 ];
 export const imgUrl = name => `checkin/${name}.webp`;
+export const isOwnImg = name => /^img_[0-9a-f]{20}$/.test(name || '');   // Bild im Konto (9er-Skalen, seit 2.59.0)
 export const IMAGES = [...new Set(ALL.flatMap(c => [c.img, c.imgA, c.imgB]).filter(Boolean))].map(imgUrl);
 
 // Eigene Check-ins aus den Einstellungen: je Zeile einer; „Frage | A | B“ oder „A oder B?“ ergibt Entweder – oder
@@ -204,14 +208,16 @@ export function ownList(text) {
 const modeOf = w => (MODES[w.mode] ? w.mode : 'wechsel');
 const fachOk = (w, c) => !c.fach || (w.fach || 'alle') === 'alle' || w.fach === c.fach;
 // Alle Check-ins, die zur Einstellung passen (ohne Wechsel-Logik)
+// Eigene Bilder-Skalen aus dem Konto (seit 2.59.0, Lehrkraft 11.12.2026): Bild mit 9 (bzw. n) Stufen
+export const neunList = () => (store.get().ci9 || []).map(x => ({ id: 'n-' + x.id, kind: 'neun', q: x.q || 'Wie fühlst du dich heute?', img: x.img, how: `Zeig deine Zahl von 1 bis ${x.n || 9} – alle gleichzeitig.`, note: FREE }));
 export function pool(w, kinds) {
-  const m = modeOf(w), own = ownList(w.own);
-  const want = kinds || (m === 'alle' || m === 'wechsel' ? ['skala', 'material', 'gross', 'eo', 'frage', 'eigen'] : m === 'fragen' ? ['eo', 'frage', 'eigen'] : m === 'gross' ? ['gross', 'eo'] : [m]);
+  const m = modeOf(w), own = [...ownList(w.own), ...neunList()];
+  const want = kinds || (m === 'alle' || m === 'wechsel' ? ['skala', 'neun', 'material', 'gross', 'eo', 'frage', 'eigen'] : m === 'fragen' ? ['eo', 'frage', 'eigen'] : m === 'gross' ? ['gross', 'eo'] : [m]);
   const noMat = m === 'wechsel' && !kinds;   // Material nur, wenn ausdrücklich gewählt (Karten müssen bereitliegen)
   return [...ALL, ...own].filter(c => want.includes(c.kind) && fachOk(w, c) && !(noMat && c.kind === 'material'));
 }
-export const byId = (w, id) => ALL.find(c => c.id === id) || ownList(w.own).find(c => c.id === id) || null;
-const sideOf = c => (c.kind === 'skala' || c.kind === 'material' || c.kind === 'gross' ? 'stimmung' : 'frage');
+export const byId = (w, id) => ALL.find(c => c.id === id) || ownList(w.own).find(c => c.id === id) || neunList().find(c => c.id === id) || null;
+const sideOf = c => (c.kind === 'skala' || c.kind === 'material' || c.kind === 'gross' || c.kind === 'neun' ? 'stimmung' : 'frage');
 
 // Nächster Check-in: zufällig, bei „abwechselnd“ von der anderen Seite als zuletzt, ohne Wiederholung, bis alle dran waren
 export function next(w) {

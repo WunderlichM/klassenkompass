@@ -173,7 +173,8 @@ function buildPhase0(l, idx, now) {
       const ci = (p.imgs || []).filter(images.knownImg);
       const fixed = String(p.must || '').trim() || ci.length ? { rows: textLines(p.must).slice(0, 8), imgs: ci.slice(0, 2), hint: textLines(p.extra).join(' ').slice(0, 200) } : null;
       const c = createWidget('checkin'); if (fixed) { c.fixed = fixed; c.cur = ''; c.used = []; }
-      if (/daumen|finger|große gruppe/i.test(`${p.must || ''} ${p.extra || ''}`)) {
+      if (/9er|neuner/i.test(`${p.title || ''} ${p.must || ''} ${p.extra || ''}`) && (store.get().ci9 || []).length) { c.mode = 'neun'; if (!String(p.must || '').trim() || /^\s*9er/i.test(p.must)) { const xs = store.get().ci9; c.fixed = null; c.cur = 'n-' + xs[Math.floor(Math.random() * xs.length)].id; c.used = []; } }   // seit 2.59.0
+      else if (/daumen|finger|große gruppe/i.test(`${p.must || ''} ${p.extra || ''}`)) {
         c.mode = 'gross';   // seit 2.57.3: „Zufall“ zieht dann nur Check-ins für große Gruppen
         if (c.fixed && !c.fixed.imgs.length) c.fixed.imgs = [/daumen/i.test(`${p.must || ''} ${p.extra || ''}`) ? 'potm:daumen' : 'potm:finger'];   // seit 2.57.5 mit Bild
       }

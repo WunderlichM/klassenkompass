@@ -777,8 +777,8 @@ export function html(w, { ctrl }) {
     }
     case 'checkin': {
       const c = checkin.byId(w, w.cur), m = checkin.MODES[w.mode] ? w.mode : 'wechsel', st = checkin.left(w);
-      const chips = `<div class="pk-modes ci-modes no-present" role="group" aria-label="Welche Check-ins?">${CI_CHIPS.map(([k, l]) => `<button class="${k === m ? 'on' : ''}" data-act="x-ci-mode" data-mode="${k}" aria-pressed="${k === m}" title="${esc(checkin.MODES[k])}"><span>${l}</span></button>`).join('')}</div>`;
-      const img = (n, cls = 'ci-img', emo = '') => n ? `<img class="${cls}" src="${checkin.imgUrl(n)}" alt="" draggable="false">` : emo ? `<span class="${cls} ci-emo" aria-hidden="true">${emo}</span>` : '';
+      const chips = `<div class="pk-modes ci-modes no-present" role="group" aria-label="Welche Check-ins?">${(checkin.neunList().length ? [...CI_CHIPS.slice(0, 3), ['neun', '9er-Skala'], ...CI_CHIPS.slice(3)] : CI_CHIPS).map(([k, l]) => `<button class="${k === m ? 'on' : ''}" data-act="x-ci-mode" data-mode="${k}" aria-pressed="${k === m}" title="${esc(checkin.MODES[k])}"><span>${l}</span></button>`).join('')}</div>`;
+      const img = (n, cls = 'ci-img', emo = '') => n ? (checkin.isOwnImg(n) ? images.imgTag(n, cls) : `<img class="${cls}" src="${checkin.imgUrl(n)}" alt="" draggable="false">`) : emo ? `<span class="${cls} ci-emo" aria-hidden="true">${emo}</span>` : '';
       let card;
       // Check-in aus einer Stunde bzw. Musterfolie (seit 2.50.0): Frage, Bilder der Vorlage und Hinweis, bis „Zufall“ wechselt
       const fx = !c && w.fixed && typeof w.fixed === 'object' ? w.fixed : null;
@@ -1285,14 +1285,38 @@ export function settings(w, { durField, readDur, toneFields, readTone }) {
           <div class="field"><span>Check-in wählen</span><button type="button" class="btn ghost" data-ci-rand>${icon('dice', 16)} Zufällig aus der Kategorie</button></div></div>
           <input type="hidden" name="ci_pick" value=""><div class="ci-tiles" data-ci-tiles></div>
           <p class="muted small-text" data-ci-chosen>Antippen wählt den Check-in; „Speichern“ zeigt ihn.</p></div>
+        <details class="ci9-manage"><summary><b>9er-Skalen mit eigenen Bildern</b> <span class="muted" data-ci9-n></span></summary>
+          <p class="muted small-text">Die Bilder bleiben privat in deinem Konto (verschlüsselt) und sind auf allen deinen Geräten da – nicht öffentlich in der App.</p>
+          <ul class="ci9-list" data-ci9-list></ul>
+          <label class="btn ghost sm ci9-add">${icon('plus', 14)} Bild hinzufügen<input type="file" accept="image/*" multiple hidden data-ci9-add></label></details>
         <label class="check"><input type="checkbox" name="ci_reset"> Gezogene zurücksetzen (alle wieder neu)</label>
         <p class="muted small-text">„Abwechselnd“ folgt der Regel aus der Planung: Stimmungsbild (Skala 1–5) und Fragen-Check-in wechseln sich ab. Check-ins mit Material (Tierkarten, Klammerkarten) kommen nur, wenn „Mit Material“ oder „Alle“ gewählt ist. Die Knöpfe oben am Objekt stellen die Auswahl schnell um.</p>`,
         onOpen: el => {
           const cat = el.querySelector('[name=ci_cat]'), box = el.querySelector('[data-ci-tiles]'), pick = el.querySelector('[name=ci_pick]'), info = el.querySelector('[data-ci-chosen]');
-          const thumb = c => { const n = c.img || c.imgA; return n ? `<img src="${checkin.imgUrl(n)}" alt="">` : `<span class="ci-emo">${c.emo || [c.emoA, c.emoB].filter(Boolean).join('') || '💬'}</span>`; };
+          const thumb = c => { const n = c.img || c.imgA; return n ? (checkin.isOwnImg(n) ? images.imgTag(n) : `<img src="${checkin.imgUrl(n)}" alt="">`) : `<span class="ci-emo">${c.emo || [c.emoA, c.emoB].filter(Boolean).join('') || '💬'}</span>`; };
           const choose = id => { pick.value = id; box.querySelectorAll('[data-ci-id]').forEach(b => b.classList.toggle('on', b.dataset.ciId === id)); const c = checkin.byId(w, id); info.textContent = c ? `Gewählt: ${c.q}${c.a ? ` – ${c.a} oder ${c.b}` : ''}` : ''; };
-          const fill = () => { const list = checkin.pool({ ...w, fach: 'alle' }, [cat.value]); box.innerHTML = list.map(c => `<button type="button" class="ci-tile" data-ci-id="${esc(c.id)}" title="${esc(c.q)}">${thumb(c)}<small>${esc(c.a ? `${c.a} / ${c.b}` : c.q)}</small></button>`).join(''); if (pick.value) choose(pick.value); };
+          const fill = () => { const list = checkin.pool({ ...w, fach: 'alle' }, [cat.value]); box.innerHTML = list.map(c => `<button type="button" class="ci-tile" data-ci-id="${esc(c.id)}" title="${esc(c.q)}">${thumb(c)}<small>${esc(c.a ? `${c.a} / ${c.b}` : c.q)}</small></button>`).join(''); images.hydrate(box); if (pick.value) choose(pick.value); };
           cat.onchange = fill; fill();
+          // 9er-Skalen verwalten (seit 2.59.0): Bild hinzufügen, Frage, Stufen, löschen – sofort im Konto
+          const l9 = el.querySelector('[data-ci9-list]'), n9 = el.querySelector('[data-ci9-n]');
+          const draw9 = () => { const xs = store.get().ci9 || []; n9.textContent = xs.length ? `(${xs.length})` : '';
+            l9.innerHTML = xs.map(x => `<li data-ci9="${esc(x.id)}">${images.imgTag(x.img, 'ci9-thumb')}<input class="input sm" data-ci9-q maxlength="120" value="${esc(x.q)}" placeholder="Frage, z. B. Welches Schaf bist du heute?"><select class="select sm" data-ci9-n>${[5, 9].map(k => `<option value="${k}" ${k === x.n ? 'selected' : ''}>1–${k}</option>`).join('')}</select><button type="button" class="icon-btn sm" data-ci9-del title="Entfernen">${icon('trash', 14)}</button></li>`).join('');
+            images.hydrate(l9); };
+          const upd9 = (id, fn) => store.update(st => { const x = (st.ci9 ||= []).find(y => y.id === id); if (x) fn(x, st); });
+          draw9();
+          l9.onchange = e => { const li = e.target.closest('[data-ci9]'); if (!li) return; const v = e.target.value;
+            if (e.target.matches('[data-ci9-q]')) upd9(li.dataset.ci9, x => { x.q = v.trim().slice(0, 120); });
+            if (e.target.matches('[data-ci9-n]')) upd9(li.dataset.ci9, x => { x.n = Number(v) === 5 ? 5 : 9; });
+            fill(); };
+          l9.onclick = e => { const b = e.target.closest('[data-ci9-del]'); if (!b) return; const id = b.closest('[data-ci9]').dataset.ci9;
+            store.update(st => { st.ci9 = (st.ci9 || []).filter(y => y.id !== id); }); draw9(); fill(); };
+          el.querySelector('[data-ci9-add]').onchange = async e => {
+            for (const f of [...e.target.files].slice(0, 20)) {
+              try { const r = await images.addKeep(f, 1000); store.update(st => { (st.ci9 ||= []).push({ id: uid(), img: r.id, q: '', n: 9 }); }); }
+              catch (err) { toast(err.message, { kind: 'warn' }); }
+            }
+            e.target.value = ''; draw9(); fill();
+          };
           box.onclick = e => { const b = e.target.closest('[data-ci-id]'); if (b) choose(b.dataset.ciId); };
           el.querySelector('[data-ci-rand]').onclick = () => { const list = checkin.pool({ ...w, fach: 'alle' }, [cat.value]).filter(c => c.id !== w.cur && c.id !== pick.value); if (!list.length) return; const c = list[Math.floor(Math.random() * list.length)]; choose(c.id); box.querySelector(`[data-ci-id="${CSS.escape(c.id)}"]`)?.scrollIntoView({ block: 'nearest' }); };
         },

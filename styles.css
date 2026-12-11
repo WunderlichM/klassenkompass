@@ -3274,3 +3274,10 @@ body.presenter-on .toast { bottom: auto; top: calc(10px + env(safe-area-inset-to
 .hl-pick { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .fl-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 18px; }
 .fl-head { margin: 0 0 6px; display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+/* 2.59.0 – 9er-Skalen mit eigenen Bildern */
+.ci9-manage { margin: 10px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+.ci9-manage summary { cursor: pointer; }
+.ci9-list { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ci9-list li { display: grid; grid-template-columns: 56px 1fr auto auto; gap: 8px; align-items: center; }
+.ci9-thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; background: #fff; }
+.ci-kind-neun .ci-img { object-fit: contain; max-height: 60cqh; padding: .6cqh .8cqw; }

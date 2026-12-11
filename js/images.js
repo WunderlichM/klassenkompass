@@ -130,7 +130,7 @@ export function lessonIdsIn(state) {
   return [...ids].filter(x => ID_RE.test(x));
 }
 // Alles, was die App an Bildern braucht (Quiz, Hallenpläne, Stunden) – für Sicherung, Konto-Abgleich und Aufräumen
-export const usedIds = state => [...new Set([...idsIn(state?.quiz), ...hallIdsIn(state?.sport), ...lessonIdsIn(state)])];
+export const usedIds = state => [...new Set([...idsIn(state?.quiz), ...hallIdsIn(state?.sport), ...lessonIdsIn(state), ...(state?.ci9 || []).map(x => x.img).filter(x => ID_RE.test(x))])];   // ci9 seit 2.59.0
 
 // Import/Export mit Bildern (seit 2.21.0): Bild als data:-URL in der Datei ↔ Kennung auf dem Gerät.
 // Beim Import wird wie beim Hochladen verkleinert (längste Seite 1280 px); gleiche Bilder ergeben dieselbe Kennung.
