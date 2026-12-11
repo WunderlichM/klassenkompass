@@ -261,6 +261,7 @@ export function phaseImgs(l, p) {
   // Bilder der Vorlage, die es in der App nicht gibt (z. B. vertippter Name), fallen weg – sonst bleibt ein leerer Platz (seit 2.51.0)
   const K = KINDS[p.kind] || {}, own = (p.imgs || []).slice(0, K.imgs || 0).map(v => (images.knownImg(v) ? v : ''));
   if (own.some(Boolean)) return own;
+  if (groups.isSport(groups.list().find(x => x.id === l.gid)) && ['text', 'frage', 'bild', 'pause'].includes(p.kind)) return [];   // seit 2.58.0: Sport ohne Bilder aus der Technik-Vorlage
   if (p.kind === 'werkstueck') { const w = werkOf(p.title, l.title, groupName(l)); return w ? [w.img] : []; }
   if (p.kind === 'text' && /ziel/i.test(p.title || '')) return ['potm:ziel_berg'];
   if (/zwischenstopp/i.test(p.title || '') && /halbkreis/i.test(p.must || '')) return ['potm:abschluss_halbkreis'];   // seit 2.57.5
@@ -337,13 +338,16 @@ export function show(l, idx, { from, big = false } = {}) {
 // z. B. auf dem Handy in der Halle; nichts ändert sich am Bildschirm
 export function flip(l) {
   if (!l) return;
-  const s0 = hm(l.start), w = Math.max(280, Math.min(900, innerWidth - 72));
-  let t = 0;
-  const rows = l.phases.map((p, i) => { const at = s0 !== null ? fmtHM(s0 + t) : ''; t += p.min || 0;
-    let pv = ''; try { pv = previewHtml(buildPhase(l, i), { width: w }); } catch { pv = ''; }
-    return `<li class="fl-item"><p class="fl-head"><b>${at ? esc(at) + ' · ' : ''}${esc(titleOf(p))}</b><span class="muted">${p.min || 0} Min.</span></p>${pv}</li>`; }).join('');
-  dialog({ title: `Ablauf: ${l.title || 'Stunde'}`, wide: true, submit: null, cancel: 'Schließen', body: `<ol class="fl-list">${rows}</ol>`,
-    onOpen: el => { images.hydrate(el); el.querySelectorAll('.hall-mini').forEach(hall.hydrateSvg); } });
+  const s0 = hm(l.start);
+  dialog({ title: `Ablauf: ${l.title || 'Stunde'}`, wide: true, submit: null, cancel: 'Schließen', body: '<ol class="fl-list"></ol>',
+    onOpen: el => {
+      const list = el.querySelector('.fl-list'), w = Math.max(260, Math.min(900, (list.clientWidth || innerWidth - 72) - 4));
+      let t = 0;
+      list.innerHTML = l.phases.map((p, i) => { const at = s0 !== null ? fmtHM(s0 + t) : ''; t += p.min || 0;
+        let pv = ''; try { pv = previewHtml(buildPhase(l, i), { width: w }); } catch { pv = ''; }
+        return `<li class="fl-item"><p class="fl-head"><b>${at ? esc(at) + ' · ' : ''}${esc(titleOf(p))}</b><span class="muted">${p.min || 0} Min.</span></p>${pv}</li>`; }).join('');
+      images.hydrate(el); el.querySelectorAll('.hall-mini').forEach(hall.hydrateSvg);
+    } });
 }
 export function present(l, idx) {
   // Seit 2.46.2 ohne Sprung nach der Uhr: Beginn mit der ersten Phase, eine schon laufende Stunde geht an ihrer Stelle weiter

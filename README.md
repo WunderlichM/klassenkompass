@@ -4,6 +4,10 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.58.1
+
+- Ablauf passt in jede Fensterbreite. Sport-Folien ohne Bilder aus der Technik-Vorlage.
+
 ## Neu in 2.58.0
 
 - **Sport-Stunden als Ablauf:** neue Phase „Spiel / Station (Hallenplan)“. Die Folie zeigt den Hallenplan groß, daneben Ablauf und Regeln in Stichpunkten (ohne eigene Stichpunkte die Regeln des Hallenplans) und unten die Variation. Timer wie überall oben rechts.
