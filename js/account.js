@@ -122,7 +122,7 @@ export async function init({ conflict, changed }) {
   onConflict = conflict; onChange = changed || onChange;
   if (!enabled) return;
   store.subscribe(() => {
-    if (applying || !loggedIn()) return;
+    if (applying || !loggedIn() || store.fromOtherTab()) return;   // seit 2.60.2: Stand aus einem anderen Tab nicht zurückschicken
     dirty = true; meta.dirty = true; saveMeta();
     if (watching) fastQueue();
     clearTimeout(timer); timer = setTimeout(syncNow, watching ? 80 : 1500);

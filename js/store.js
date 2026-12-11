@@ -150,6 +150,14 @@ export function flush() {
 addEventListener('pagehide', saveNow);
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveNow(); });
 // Andere geöffnete Tabs desselben Geräts übernehmen Änderungen
+// Seit 2.60.2 (Lehrkraft 11.12.2026: „beim Weiterschalten springt es vor und wieder zurück“):
+// - Ein Tab, in dem gerade der Bildschirm läuft, behält seinen eigenen Bildschirm. Der Stand aus dem anderen Tab ist
+//   oft schon veraltet (verschlüsselt gespeichert = verzögert), sonst springt die Folie auf eine frühere zurück.
+// - Was aus einem anderen Tab kommt, gilt dort nicht als eigene Änderung (fromOtherTab, account.js): Der andere Tab
+//   schickt den übernommenen Stand also nicht noch einmal ans Konto zurück.
+let external = false, screenHere = 0;
+export const fromOtherTab = () => external;
+export function screenOpen(on) { screenHere = Math.max(0, screenHere + (on ? 1 : -1)); }
 addEventListener('storage', async e => {
   if (!e.newValue) return;
   try {
@@ -158,8 +166,10 @@ addEventListener('storage', async e => {
     else if (!cipher && e.key === KEY) data = JSON.parse(e.newValue);
     else return;
     if (checkNewer(data)) return;
+    if (screenHere && state?.screen) data.screen = state.screen;
     state = normalize(data);
-    listeners.forEach(fn => fn(state));
+    external = true;
+    try { listeners.forEach(fn => fn(state)); } finally { external = false; }
   } catch {}
 });
 

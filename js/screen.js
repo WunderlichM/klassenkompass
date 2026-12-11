@@ -124,8 +124,9 @@ export function mount(el) {
   draw();
   raf = requestAnimationFrame(tick);
   account.watchRemote(true);
+  store.screenOpen(true);   // seit 2.60.2: andere Tabs überschreiben den laufenden Bildschirm nicht
   const lsT = setInterval(lessons.clockTick, 2000);   // Stunde: nach der Uhr weiterblättern (seit 2.42.0)
-  return () => { document.body.classList.remove('presenter-on'); quiz.background(false); clearInterval(lsT); off(); cancelAnimationFrame(raf); keepAwake(false); offView(); account.watchRemote(false); delaycam.closeAll(); document.removeEventListener('keydown', onDocKey); el.onclick = el.onchange = el.onpointerdown = el.onkeydown = el.oncontextmenu = null; root = null; };
+  return () => { store.screenOpen(false); document.body.classList.remove('presenter-on'); quiz.background(false); clearInterval(lsT); off(); cancelAnimationFrame(raf); keepAwake(false); offView(); account.watchRemote(false); delaycam.closeAll(); document.removeEventListener('keydown', onDocKey); el.onclick = el.onchange = el.onpointerdown = el.onkeydown = el.oncontextmenu = null; root = null; };
 }
 
 // Direktlink (seit 2.35.0): #/bildschirm?vorlage=Name[&ansicht=gross][&start=1] – siehe js/links.js
