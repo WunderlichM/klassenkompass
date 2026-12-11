@@ -2,6 +2,11 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.66.0
+
+- **Timer größer:** Am Bildschirm und auf den Folien nutzen alle Timer ihr Objekt fast ganz (kein Platz mehr für versteckte Knöpfe, „Bereit“ und „läuft“ nur noch, wenn die Zeit abgelaufen ist). Ei-Timer: Ei und Zeit deutlich größer, Digital-Timer: Zahl so groß wie möglich.
+- **Kreis-Timer neu gestaltet:** dicker Ring mit runden Enden, 60 Striche wie bei einer Uhr (alle 5 Min. länger), große Zeit in der Mitte. Die Restzeit läuft jetzt **im Uhrzeigersinn** ab: Die Kante mit dem Knopf wandert wie ein Uhrzeiger. In den letzten 10 Sekunden pulsiert der Ring.
+
 ## Neu in 2.65.1
 
 - **Leere Quiz werden nicht mehr gespeichert:** Ein Durchgang ohne eine einzige Antwort wird verworfen statt als Ergebnis gespeichert, auch wenn er durch ein neues Quiz, „als beendet markieren“ oder einen späteren Abschnitt beendet wird. Schon gespeicherte Ergebnisse ohne Antworten verschwinden beim nächsten Öffnen des Quiz.
