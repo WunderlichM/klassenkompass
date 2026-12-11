@@ -4,6 +4,16 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.57.4
+
+- **Fernbedienung aufs Wichtigste reduziert:** oben Phase („3/20 · danach: …“) und Vorschau, darunter der Timer (Zeit antippen = Start/Pause, −1 und +1 Minute); Zurück und Weiter stehen fest unten und bleiben immer an derselben Stelle. „Handy als Mikrofon“ erscheint nur, wenn am Beamer ein Objekt mit Mikrofon offen ist (Lautstärke-Ampel, Ruhe-Welt, Arbeitsform) – es blendet nichts Neues mehr ein. Ohne Stunde: die Stunden von heute zum Starten.
+
+## Neu in 2.57.3
+
+- **Check-in für große Gruppen:** neuer Bereich „Große Gruppe“ (Daumen hoch/runter, 1–5 Finger, Entweder – oder) – alle antworten gleichzeitig ohne Worte. Steht in einer Check-in-Phase „Daumen“ oder „Finger“, zieht „Zufall“ nur noch aus diesem Bereich.
+- **Vortrag mit Zufallszahl:** Im Feld „Zufallszahl“ einer Vortragsphase z. B. „1–12“ eintragen – rechts unter dem Timer erscheint „Wer ist dran?“ mit „Zahl ziehen“ ohne Wiederholung.
+- Neue Zeichnung „Roboter“ (z. B. für das Mensch-Roboter-Spiel als Puffer).
+
 ## Neu in 2.57.2
 
 - **Dienste ohne Scrollen:** In „Aufräumen + Dienste“ ist der Timer flacher, die Dienste-Karte höher. Je Dienst steht der Name klein darüber, die Kinder nebeneinander; die Schrift passt sich an, sodass alle Namen ohne Scrollen zu sehen sind.

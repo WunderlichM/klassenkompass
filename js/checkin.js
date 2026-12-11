@@ -9,6 +9,7 @@ export const KINDS = {
   material: { name: 'Mit Material', short: 'Material', hint: 'Tierkarten, Klammerkarten' },
   eo: { name: 'Entweder – oder', short: 'Entweder–oder', hint: '1 Finger = A, 2 Finger = B' },
   frage: { name: 'Offene Frage', short: 'Frage', hint: 'reihum ein Satz' },
+  gross: { name: 'Große Gruppe', short: 'Große Gruppe', hint: 'Daumen oder Finger, alle gleichzeitig' },
   eigen: { name: 'Eigene', short: 'Eigene', hint: 'aus den Einstellungen' },
 };
 // Auswahl in den Einstellungen bzw. über die Knöpfe am Objekt
@@ -20,6 +21,7 @@ export const MODES = {
   eo: 'Nur Entweder – oder',
   frage: 'Nur offene Fragen',
   fragen: 'Fragen (Entweder – oder und offen)',
+  gross: 'Große Gruppe: Daumen, Finger, Entweder – oder',
   eigen: 'Nur eigene',
 };
 export const FACH = { alle: 'Technik- und Informatikfragen', technik: 'nur Technikfragen', informatik: 'nur Informatikfragen', keine: 'keine Fachfragen' };
@@ -52,6 +54,16 @@ const MATERIAL = [
   { id: 'm-tierkarten', kind: 'material', q: 'Welches Tier bist du heute?', img: 'tierkarten', how: 'Nimm dir eine Karte.', note: 'Alle zeigen ihr Tier. ' + FREE, mat: 'Tierkarten (Druckvorlage im Check-in-Ordner)' },
   { id: 'm-wetter', kind: 'material', q: 'Wie ist dein Wetter heute?', img: 'wetter', how: 'Klemme die Klammer an deine Zahl.', note: 'Alle zeigen gleichzeitig. ' + FREE, mat: 'Wetter-Klammerkarten und Klammern' },
   { id: 'm-akku', kind: 'material', q: 'Wie voll ist dein Akku?', img: 'akku', how: 'Klemme die Klammer an deine Zahl.', note: 'Alle zeigen gleichzeitig. ' + FREE, mat: 'Akku-Klammerkarten und Klammern' },
+];
+// Große Gruppe (seit 2.57.3, Lehrkraft 11.12.2026: „bei so vielen Schülern … nur kurz mit Daumen hoch und runter oder mit Fingern zeigen“):
+// alle antworten gleichzeitig ohne Worte, dauert unter einer Minute
+const THUMB = 'Daumen hoch, zur Seite oder runter – alle gleichzeitig.', FING = 'Zeig 1 bis 5 Finger – alle gleichzeitig.', SILENT = 'Ohne Worte, kurz umschauen.';
+const G = (id, q, how, emo) => ({ id: 'g-' + id, kind: 'gross', q, how, note: SILENT, emo });
+const GROSS = [
+  G('daumen-heute', 'Wie geht es dir heute?', THUMB, '👍'), G('finger-fit', 'Wie fit bist du heute?', FING, '🖐️'), G('daumen-bereit', 'Bereit für heute?', THUMB, '🚦'),
+  G('finger-schlaf', 'Wie gut hast du geschlafen?', FING, '😴'), G('finger-akku', 'Wie voll ist dein Akku?', FING, '🔋'), G('daumen-woche', 'Wie läuft deine Woche?', THUMB, '📅'),
+  G('finger-vortrag', 'Wie bereit bist du für deinen Vortrag?', FING, '🎤'), G('daumen-wetter', 'Magst du das Wetter heute?', THUMB, '🌦️'), G('finger-hunger', 'Wie hungrig bist du gerade?', FING, '🍎'),
+  G('daumen-pc', 'Läuft dein Computer?', THUMB, '💻'), G('finger-thema', 'Wie viel weißt du schon zum Thema?', FING, '📚'), G('daumen-ferien', 'Freust du dich auf die Ferien?', THUMB, '🎄'),
 ];
 // Entweder – oder: [Frage, A, B, Bild A, Bild B] – Bild A ohne Bild B = ein Bild für beide
 const EO = [
@@ -169,7 +181,7 @@ const fachOf = q => { const m = /^(Technik|Informatik):\s*/.exec(q); return m ? 
 const slug = t => t.toLocaleLowerCase('de').replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
 
 export const ALL = [
-  ...SKALEN, ...MATERIAL,
+  ...SKALEN, ...MATERIAL, ...GROSS,
   ...EO.map(([q0, a, b, ia, ib]) => { const [fach, q] = fachOf(q0); return { id: 'e-' + slug(a + ' ' + b), kind: 'eo', q, a, b, imgA: ib ? ia : '', imgB: ib || '', img: ia && !ib ? ia : '', emoA: ib ? '' : EMO[a] || '🅰️', emoB: ib ? '' : EMO[b] || '🅱️', fach, how: EO_HOW, note: FREE }; }),
   ...OFFEN.map(([q0, img]) => { const [fach, q] = fachOf(q0); return { id: 'f-' + slug(q), kind: 'frage', q, img: img || '', emo: img ? '' : emoQ(q), fach, how: OPEN_HOW, note: OPEN_NOTE }; }),
 ];
@@ -194,12 +206,12 @@ const fachOk = (w, c) => !c.fach || (w.fach || 'alle') === 'alle' || w.fach === 
 // Alle Check-ins, die zur Einstellung passen (ohne Wechsel-Logik)
 export function pool(w, kinds) {
   const m = modeOf(w), own = ownList(w.own);
-  const want = kinds || (m === 'alle' || m === 'wechsel' ? ['skala', 'material', 'eo', 'frage', 'eigen'] : m === 'fragen' ? ['eo', 'frage', 'eigen'] : [m]);
+  const want = kinds || (m === 'alle' || m === 'wechsel' ? ['skala', 'material', 'gross', 'eo', 'frage', 'eigen'] : m === 'fragen' ? ['eo', 'frage', 'eigen'] : m === 'gross' ? ['gross', 'eo'] : [m]);
   const noMat = m === 'wechsel' && !kinds;   // Material nur, wenn ausdrücklich gewählt (Karten müssen bereitliegen)
   return [...ALL, ...own].filter(c => want.includes(c.kind) && fachOk(w, c) && !(noMat && c.kind === 'material'));
 }
 export const byId = (w, id) => ALL.find(c => c.id === id) || ownList(w.own).find(c => c.id === id) || null;
-const sideOf = c => (c.kind === 'skala' || c.kind === 'material' ? 'stimmung' : 'frage');
+const sideOf = c => (c.kind === 'skala' || c.kind === 'material' || c.kind === 'gross' ? 'stimmung' : 'frage');
 
 // Nächster Check-in: zufällig, bei „abwechselnd“ von der anderen Seite als zuletzt, ohne Wiederholung, bis alle dran waren
 export function next(w) {

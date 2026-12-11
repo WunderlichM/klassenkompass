@@ -263,48 +263,31 @@ const presenterOn = () => !area && !!root && isPhone() && !presOff;
 function setPresenter(on) { presOff = !on; try { localStorage.setItem(PRES_KEY, on ? 'on' : 'off'); } catch {} shellKey = ''; draw(); }
 let nextCache = { key: '', html: '' };
 const noWid = h => h.replace(/data-wid="/g, 'data-pwid="').replace(/data-act="/g, 'data-pact="');
+// seit 2.57.4 aufs Wichtigste reduziert (Lehrkraft 11.12.2026): Zurück/Weiter immer an derselben Stelle unten,
+// Timer einfach (Zeit antippen = Start/Pause, −1/+1 Min.), „Handy als Mikrofon“ nur, wenn ein Objekt am Beamer ein Mikrofon nutzt
 function presenterHtml(s) {
   const cur = s.lesson, l = cur && lessons.byId(cur.id), q = !l && tplSeq();
-  const pw = Math.min(560, Math.max(240, innerWidth - 28)), mm = ms => { const t = Math.ceil(ms / 1000); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+  const pw = Math.min(560, Math.max(240, innerWidth - 24)), mm = ms => { const t = Math.ceil(ms / 1000); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
   const n = l ? l.phases.length : q ? q.list.length : 0, i = l ? cur.idx : q ? q.idx : 0;
   const name = l ? lessons.phaseTitle(l.phases[i]) : q ? q.list[i].name : '';
   const nextName = l ? (l.phases[i + 1] ? lessons.phaseTitle(l.phases[i + 1]) : '') : q ? (q.list[i + 1]?.name || '') : '';
-  let nextPv = '';
-  if (nextName) {
-    const key = l ? `${l.id}|${i + 1}|${l.size || ''}|${JSON.stringify(l.phases[i + 1])}` : `t|${q.list[i + 1].name}`;
-    if (nextCache.key !== key) nextCache = { key, html: noWid(previewHtml(l ? lessons.buildPhase(l, i + 1) : q.list[i + 1].widgets, { width: 132, bg: l ? 'paper' : q.list[i + 1].background })) };
-    nextPv = nextCache.html;
-  }
-  const tm = s.widgets.find(isTimer), mics = s.widgets.filter(extra.isMicWidget), micOn = extra.phoneMic.on();
-  const run = tm && tm.endsAt !== null;
-  const head = l ? `<p class="eyebrow">${esc(l.title || 'Stunde')}</p><h1>${esc(name)}</h1><p class="pr-pos">Phase ${i + 1} von ${n}${l.phases[i].min ? ` · ${l.phases[i].min} Min.` : ''}</p>`
-    : q ? `<p class="eyebrow">Vorlagen der Stunde</p><h1>${esc(name)}</h1><p class="pr-pos">${i + 1} von ${n}</p>`
-    : `<p class="eyebrow">Bildschirm</p><h1>Keine Stunde läuft</h1>`;
+  const tm = s.widgets.find(isTimer), mics = s.widgets.filter(extra.isMicWidget), micOn = extra.phoneMic.on(), run = tm && tm.endsAt !== null;
   const today = !l && !q ? lessons.onDay() : [];
   return `<section class="page screen presenter">
-    <div class="pr-head">${head}</div>
-    <button type="button" class="pr-pv" data-act="pr-next" aria-label="Weiter">${s.widgets.length ? noWid(previewHtml(s.widgets, { width: pw, bg: s.background })) : `<div class="pr-empty" style="width:${pw}px;height:${Math.round(pw * 9 / 16)}px">Bildschirm leer</div>`}</button>
-    ${n ? `<div class="pr-nav">
-      <button type="button" class="btn pr-btn" data-act="pr-prev" ${i ? '' : 'disabled'}>${icon('back', 30)}<span>Zurück</span></button>
-      <button type="button" class="btn primary pr-btn" data-act="pr-next"><span>Weiter</span>${icon('forward', 34)}</button></div>
-    <div class="pr-coming">${nextName ? `<span class="pr-mini">${nextPv}</span><span><small>Als Nächstes</small><b>${esc(nextName)}</b></span>` : '<span><small>Als Nächstes</small><b>Ende der Stunde</b></span>'}</div>` : ''}
-    ${tm ? `<div class="pr-card pr-timer ${run ? 'run' : ''}" data-wid="${esc(tm.id)}">
-      <span class="pr-time" data-live="time">${mm(timerRemaining(tm, clockNow()))}</span>
-      <div class="pr-row">
-        <button type="button" class="btn ${run ? '' : 'primary'}" data-act="toggle">${icon(run ? 'pause' : 'play', 18)} ${run ? 'Pause' : 'Start'}</button>
-        <button type="button" class="btn ghost" data-act="pr-plus">+1 Min.</button>
-        <button type="button" class="btn ghost" data-act="reset" aria-label="Zurücksetzen">${icon('reset', 18)}</button>
-      </div></div>` : ''}
-    <div class="pr-card pr-mic ${micOn ? 'on' : ''}">
-      <button type="button" class="btn ${micOn ? 'primary' : 'ghost'}" data-act="pr-mic" aria-pressed="${micOn}">${icon('mic', 18)} ${micOn ? 'Mikrofon an – beenden' : 'Handy als Mikrofon'}</button>
-      <small>${micOn ? 'Das Handy misst die Lautstärke für die Ampel am Beamer. Bildschirm anlassen.' : mics.length ? 'Die Ampel am Beamer hört dann über dieses Handy.' : 'Blendet am Beamer eine Lautstärke-Ampel ein, die über dieses Handy hört.'}</small>
+    <div class="pr-top">
+      <div class="pr-head">${n ? `<p class="pr-pos">${i + 1}/${n}${nextName ? ` · danach: ${esc(nextName)}` : ' · letzte Phase'}</p><h1>${esc(name)}</h1>` : '<h1>Keine Stunde läuft</h1>'}</div>
+      ${s.widgets.length ? `<div class="pr-pv" aria-hidden="true">${noWid(previewHtml(s.widgets, { width: pw, bg: s.background }))}</div>` : ''}
+      ${tm ? `<div class="pr-timer ${run ? 'run' : ''}" data-wid="${esc(tm.id)}">
+        <button type="button" class="btn ghost pr-tbtn" data-act="pr-min" data-d="-1" aria-label="Eine Minute weniger">−1</button>
+        <button type="button" class="pr-time" data-act="toggle" aria-label="${run ? 'Pause' : 'Start'}"><span data-live="time">${mm(timerRemaining(tm, clockNow()))}</span><small>${icon(run ? 'pause' : 'play', 14)} ${run ? 'Pause' : 'Start'}</small></button>
+        <button type="button" class="btn ghost pr-tbtn" data-act="pr-min" data-d="1" aria-label="Eine Minute mehr">+1</button></div>` : ''}
+      ${mics.length ? `<button type="button" class="btn ${micOn ? 'primary' : 'ghost'} pr-mic" data-act="pr-mic" aria-pressed="${micOn}">${icon('mic', 18)} ${micOn ? 'Handy-Mikrofon an – beenden' : 'Handy als Mikrofon'}</button>` : ''}
+      ${today.length ? `<div class="pr-list">${today.map(x => `<button type="button" class="pr-ph" data-act="pr-start" data-id="${esc(x.id)}"><span>${esc(x.start || '')}</span>${esc(x.title || 'Stunde')}</button>`).join('')}</div>` : ''}
+      <div class="pr-foot">${window.__kkUpdate ? '<button type="button" class="link" data-act="pr-update">Neue Version laden</button>' : '<span></span>'}<button type="button" class="link" data-act="pr-off">Objekte zeigen</button></div>
     </div>
-    ${l ? `<details class="pr-card pr-list"><summary>Alle Phasen</summary>${l.phases.map((p, k) => `<button type="button" class="pr-ph fam-${lessons.KINDS[p.kind]?.fam || 'allg'} ${k === i ? 'on' : ''}" data-act="pr-go" data-i="${k}"><span>${k + 1}</span>${esc(lessons.phaseTitle(p))}<small>${p.min ? p.min + ' Min.' : ''}</small></button>`).join('')}</details>` : ''}
-    ${today.length ? `<div class="pr-card pr-list"><p class="pr-lab">Heute</p>${today.map(x => `<button type="button" class="pr-ph" data-act="pr-start" data-id="${esc(x.id)}"><span>${esc(x.start || '')}</span>${esc(x.title || 'Stunde')}<small>${x.phases.length} Phasen</small></button>`).join('')}</div>` : ''}
-    <div class="pr-foot">
-      ${l ? `<button type="button" class="btn ghost sm" data-act="pr-end">${icon('x', 15)} Stunde beenden</button>` : ''}
-      ${window.__kkUpdate ? `<button type="button" class="btn primary sm" data-act="pr-update">Neue Version laden</button>` : ''}
-      <button type="button" class="btn ghost sm" data-act="pr-off">${icon('layers', 15)} Objekte zeigen</button>
+    <div class="pr-nav">
+      <button type="button" class="btn pr-btn" data-act="pr-prev" ${n && i ? '' : 'disabled'} aria-label="Zurück">${icon('back', 34)}<span>Zurück</span></button>
+      <button type="button" class="btn primary pr-btn" data-act="pr-next" ${n ? '' : 'disabled'} aria-label="Weiter">${icon('forward', 40)}<span>Weiter</span></button>
     </div>
   </section>`;
 }
@@ -312,11 +295,10 @@ let presKey = '';
 function drawPresenter(s) {
   const h = presenterHtml(s);
   if (h === presKey && root.querySelector('.presenter')) { updateLive(clockNow(), false); return; }
-  const open = !!root.querySelector('.pr-list[open]'), y = scrollY;
+  const y = scrollY;
   presKey = h; shellKey = ''; wHtml.clear();
   document.body.classList.add('presenter-on');   // seit 2.57.2 Vollbild: ohne Kopfzeile, Leiste und Fußzeile
   root.innerHTML = h;
-  if (open) root.querySelector('details.pr-list')?.setAttribute('open', '');
   images.hydrate(root);
   updateLive(clockNow(), false);
   if (scrollY !== y) scrollTo(0, y);
@@ -335,16 +317,14 @@ async function presenterAct(act, b) {
     case 'pr-off': if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); setPresenter(false); return true;
     case 'pr-update': window.__kkUpdate?.(); return true;
     case 'pr-on': setPresenter(true); return true;
-    case 'pr-plus': { const tm = s.widgets.find(isTimer); if (tm) patch(tm.id, x => { x.durationMs += 60000; if (x.endsAt !== null) x.endsAt += 60000; else x.remainingMs = (x.remainingMs > 0 ? x.remainingMs : x.durationMs - 60000) + 60000; }); return true; }
+    case 'pr-min': { const tm = s.widgets.find(isTimer), d = Number(b.dataset.d) * 60000; if (tm) patch(tm.id, x => {
+      const rem = timerRemaining(x, now); if (rem + d < 10000) return;
+      x.durationMs = Math.max(10000, x.durationMs + d); if (x.endsAt !== null) x.endsAt += d; else x.remainingMs = (x.remainingMs > 0 ? x.remainingMs : x.durationMs - d) + d; }); return true; }
+    // nur für Objekte, die schon da sind (Lautstärke-Ampel, Ruhe-Welt, Arbeitsform mit Mikrofon): sie hören dann über das Handy
     case 'pr-mic': {
       if (extra.phoneMic.on()) { extra.phoneMic.stop(); draw(); return true; }
-      await extra.phoneMic.start(); if (!extra.phoneMic.on()) { draw(); return true; }
-      if (!s.widgets.some(extra.isMicWidget)) {
-        if (s.widgets.length >= MAX_WIDGETS) { toast(`Höchstens ${MAX_WIDGETS} Objekte pro Bildschirm.`); return true; }
-        // als Overlay rechts oben (wie der Timer einer Stunde), damit die Folie groß bleibt
-        store.update(x => { x.screen.widgets.push({ id: uid(), label: 'Lautstärke-Ampel', ...extra.create('noise'), src: 'phone', ov: true, x: 990, y: s.widgets.some(isTimer) ? 380 : 106, width: 270, height: 320 }); });
-        toast('Lautstärke-Ampel am Beamer eingeblendet.');
-      } else store.update(x => { x.screen.widgets.forEach(w => { if (extra.isMicWidget(w)) { w.src = 'phone'; if (w.type === 'mode') w.mic = true; } }); });
+      await extra.phoneMic.start();
+      if (extra.phoneMic.on()) store.update(x => { x.screen.widgets.forEach(w => { if (extra.isMicWidget(w)) w.src = 'phone'; }); });
       draw(); return true;
     }
   }

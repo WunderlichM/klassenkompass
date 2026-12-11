@@ -3224,3 +3224,25 @@ body.presenter-on #view { padding: env(safe-area-inset-top) 12px 0; max-width: n
 .presenter .pr-timer { padding: 8px 12px; } .presenter .pr-time { font-size: 2.6rem; }
 .presenter .pr-row .btn { min-height: 56px; min-width: 56px; font-size: 1.05rem; }
 .presenter .pr-ph { min-height: 52px; }
+.sl-look.ov.pick .pk-modes { display: none; }   /* 2.57.3: Zufallszahl im Vortrag ohne Umschalter */
+
+/* 2.57.4 Fernbedienung aufs Wichtigste: oben Phase, Vorschau, Timer; unten fest Zurück und Weiter (immer an derselben Stelle) */
+.presenter { --pr-nav: min(34dvh, 260px); min-height: 0; display: block; padding: 10px 0 calc(var(--pr-nav) + 24px + env(safe-area-inset-bottom)); }
+.presenter .pr-top { display: flex; flex-direction: column; gap: 12px; }
+.presenter .pr-head h1 { font-size: 1.35rem; margin: 2px 0 0; line-height: 1.2; }
+.presenter .pr-pos { margin: 0; font-size: .85rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.presenter .pr-pv { pointer-events: none; }
+.presenter .pr-timer { display: grid; grid-template-columns: 64px 1fr 64px; align-items: stretch; gap: 10px; border: 0; padding: 0; background: none; }
+.presenter .pr-tbtn { min-height: 64px; font-size: 1.3rem; font-weight: 700; justify-content: center; border-radius: 16px; }
+.presenter .pr-time { display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink); font: inherit; font-size: 2.3rem; font-weight: 700; font-variant-numeric: tabular-nums; padding: 4px; cursor: pointer; }
+.presenter .pr-time small { font-size: .8rem; font-weight: 600; color: var(--muted); display: inline-flex; gap: 4px; align-items: center; }
+.presenter .pr-timer.run .pr-time { border-color: var(--accent); }
+.presenter .pr-timer.low .pr-time span { color: #d9480f; } .presenter .pr-timer.done .pr-time span { color: #c92a2a; }
+.presenter .pr-mic { min-height: 56px; justify-content: center; flex-direction: row; padding: 0 14px; border-radius: 16px; }
+.presenter .pr-list { border: 1px solid var(--line); border-radius: 14px; padding: 4px 10px; background: var(--card); }
+.presenter .pr-foot { display: flex; justify-content: space-between; font-size: .9rem; }
+.presenter .pr-nav { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); height: var(--pr-nav); min-height: 0; display: grid; grid-template-columns: 1fr 1.8fr; gap: 12px; z-index: 30; margin: 0; flex: none; }
+.presenter .pr-btn { height: 100%; min-height: 0; border-radius: 24px; justify-content: center; align-items: center; box-shadow: 0 4px 16px rgba(0,0,0,.18); }
+.presenter .pr-btn:not(.primary) { background: var(--card); border: 1px solid var(--line); }
+body.presenter-on .toast { bottom: auto; top: calc(10px + env(safe-area-inset-top)); }
+.presenter .pr-btn { flex-direction: column; gap: 4px; font-size: 1.15rem; font-weight: 700; }

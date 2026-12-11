@@ -348,7 +348,7 @@ const MODES = {
   plenum: { name: 'Alle hören zu', sub: 'Eine Person spricht, alle schauen nach vorn.', limit: 55, color: '#6a4c9c' },
 };
 const modeOf = w => (MODES[w.mode] ? w.mode : 'stille');
-const CI_CHIPS = [['wechsel', 'Abwechselnd'], ['skala', 'Stimmung'], ['eo', 'Entweder–oder'], ['frage', 'Frage'], ['alle', 'Alle']];
+const CI_CHIPS = [['wechsel', 'Abwechselnd'], ['gross', 'Große Gruppe'], ['skala', 'Stimmung'], ['eo', 'Entweder–oder'], ['frage', 'Frage'], ['alle', 'Alle']];
 // Grenze je Arbeitsform: seit 2.25.0 frei einstellbar (w.limits); ältere Objekte verschieben die Vorgabe mit w.adj
 const limitFor = (w, k) => clamp(Number(w.limits?.[k]) || MODES[k].limit + (Number(w.adj) || 0), 10, 95);
 const limitOf = w => (w.type === 'noise' ? clamp(Number(w.limit) || 60, 10, 95) : limitFor(w, modeOf(w)));

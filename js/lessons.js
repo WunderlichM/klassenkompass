@@ -33,7 +33,7 @@ export const KINDS = {
   vorarbeit: { label: 'Vor der praktischen Arbeit', fam: 'allg', fields: { must: 'Schritte' }, block: 'vorarbeit', min: 3, timer: 'none', imgs: 3, slide: true },
   arbeit: { label: 'Arbeitsphase', fam: 'auftrag', fields: { must: 'Pflicht', extra: 'Zusatz', material: 'Material und Werkzeug', help: 'Hilfe' }, min: 30, timer: 'egg' },
   kurztest: { label: 'Kurztest', fam: 'auftrag', fields: { must: 'Auftrag' }, min: 15, timer: 'circle' },
-  vortrag: { label: 'Vortrag', fam: 'auftrag', fields: { must: 'Auftrag' }, min: 5, timer: 'circle' },
+  vortrag: { label: 'Vortrag', fam: 'auftrag', fields: { must: 'Auftrag', extra: 'Zufallszahl für die Reihenfolge, z. B. „1–12“ (optional)' }, min: 5, timer: 'circle' },
   aufraeumen: { label: 'Aufräumen + Dienste', fam: 'allg', fields: { must: 'Aufräumen', extra: 'Dienste' }, block: 'aufraeumen', min: 15, timer: 'circle' },
   gruppen: { label: 'Gruppen einteilen', fam: 'allg', fields: {}, min: 3, timer: 'none' },   // seit 2.52.0: Objekt Lerngruppe (Tische bzw. Teams, fehlt heute)
   quiz: { label: 'Kartenquiz / Jeopardy', fam: 'allg', fields: {}, min: 8, timer: 'none', slide: true },
@@ -170,6 +170,7 @@ function buildPhase0(l, idx, now) {
       const ci = (p.imgs || []).filter(images.knownImg);
       const fixed = String(p.must || '').trim() || ci.length ? { rows: textLines(p.must).slice(0, 8), imgs: ci.slice(0, 2), hint: textLines(p.extra).join(' ').slice(0, 200) } : null;
       const c = createWidget('checkin'); if (fixed) { c.fixed = fixed; c.cur = ''; c.used = []; }
+      if (/daumen|finger|große gruppe/i.test(`${p.must || ''} ${p.extra || ''}`)) c.mode = 'gross';   // seit 2.57.3: „Zufall“ zieht dann nur Check-ins für große Gruppen
       ws.push({ id: uid(), label: 'Check-in', ...c, ...look(titleOf(p), 'allg'), x: 20, y: 20, width: 860, height: 680 }); break;
     }
     case 'arbeit': ws.push(task({ must: p.must, extra: p.extra, material: p.material, help: p.help })); break;
@@ -192,16 +193,19 @@ function buildPhase0(l, idx, now) {
     const dur = fit ? Math.round((win[1] - now) / 1000) * 1000 : ms;
     // seit 2.49.0 ohne Stundenablauf daneben (der steht auf „Heute im Angebot“); beim Aufräumen darunter, wer Dienst hat
     const duty = p.kind === 'aufraeumen' && l.gid && groups.byId(l.gid);
+    // seit 2.57.3: Vortrag mit Zufallszahl (z. B. „1–12“) – wer als Nächstes vorträgt, rechts unter dem Timer (Lehrkraft 11.12.2026)
+    const rng = p.kind === 'vortrag' && /^\s*(\d{1,3})\s*(?:-|–|bis)\s*(\d{1,3})\s*$/.exec(p.extra || '');
     const tm = { id: uid(), label: timer === 'egg' ? 'Ei' : 'Kreis', type: 'timer', look: 'sl', fam: K.fam, style: timer === 'egg' ? 'egg' : 'circle', durationMs: dur, remainingMs: dur, endsAt: now + dur, sound: true };
     if (ws[0].type === 'task') {
       // seit 2.55.0 (Rückmeldung 10.12.2026): Die Karte füllt den ganzen Bildschirm, Timer (und Dienste) liegen als kleine
       // Karten oben rechts darüber; die Karte lässt dort Platz (ovt: oben in der Materialspalte, ovr: rechts)
       Object.assign(ws[0], { x: 0, y: 0, width: 1280, height: 720 });
-      if (duty) {
+      if (duty || rng) {
         ws[0].ovr = 520;
         // seit 2.57.2: Timer flacher, Dienste höher – alle Namen ohne Scrollen (Lehrkraft 11.12.2026)
         ws.push({ ...tm, ov: true, x: 760, y: 106, width: 500, height: 186 });
-        ws.push({ id: uid(), label: 'Dienste', ...createWidget('duty'), src: l.gid, ...look('Dienste', 'allg'), ov: true, x: 760, y: 304, width: 500, height: 404 });
+        if (duty) ws.push({ id: uid(), label: 'Dienste', ...createWidget('duty'), src: l.gid, ...look('Dienste', 'allg'), ov: true, x: 760, y: 304, width: 500, height: 404 });
+        else { const a = Math.min(+rng[1], +rng[2]), b = Math.max(+rng[1], +rng[2]); ws.push({ id: uid(), label: 'Reihenfolge', ...createWidget('pick'), what: 'number', lo: a, hi: Math.min(b, a + 998), noRepeat: true, ...look('Wer ist dran?', 'allg'), ov: true, x: 760, y: 304, width: 500, height: 404 }); }
       } else { ws[0].ovt = 280; ws.push({ ...tm, ov: true, x: 990, y: 106, width: 270, height: 260 }); }
     } else {
       // seit 2.55.1 auch Pause, Check-in usw.: Folie über den ganzen Bildschirm, Timer klein oben rechts darüber
@@ -249,7 +253,7 @@ export function phaseImgs(l, p) {
 const IMG_WORDS = [[/faser|maserung/i, 'schleifen_maserung'], [/laubsäge|aussägen|sägen/i, 'laubsaege_1'], [/raspel|feile|feilen|bug\b/i, 'bug_feilen_zeichnung'], [/schleifpapier|schleifen/i, 'schleifpapier_foto'], [/katamaran/i, 'katamaran'],
   [/box|kiste/i, 'box'], [/arbeitsübersicht/i, 'arbeitsuebersicht'], [/ordner|blatt|blätter|arbeitsblatt/i, 'ordner'], [/mäppchen|stifte/i, 'maeppchen'], [/lineal|messen/i, 'lineal'], [/dübel/i, 'duebel_offen_verdeckt'],
   [/aufräum|abkehr|kehren|wegräum|tische/i, 'agenda_aufraeumen'], [/gäste|besuch/i, 'hand'], [/vorführ|zeigen|zuschau/i, 'agenda_vortrag'], [/frage|melden/i, 'agenda_fragen'],
-  [/quiz/i, 'quizkarte'], [/wiederhol/i, 'agenda_wiederholung'], [/werkstatt|arbeit/i, 'agenda_arbeitsphasewerkstatt'], [/pause/i, 'pause'], [/ziel/i, 'ziel_berg']];
+  [/quiz/i, 'quizkarte'], [/roboter/i, 'roboter'], [/wiederhol/i, 'agenda_wiederholung'], [/werkstatt|arbeit/i, 'agenda_arbeitsphasewerkstatt'], [/pause/i, 'pause'], [/ziel/i, 'ziel_berg']];
 // Bild zu einer Abschlussfrage: Stichwort im Text, sonst Fragezeichen (1. Karte) bzw. Idee (2. Karte)
 const ABS_WORDS = [[/arbeitsübersicht|eintrag/i, 'arbeitsuebersicht'], [/ordner/i, 'ordner'], [/geschafft|erreicht|ziel|stolz/i, 'ziel_berg'], [/1 bis 5|skala|wie gut|wie lief/i, 'gesicht_werkzeug'],
   [/nächstes mal|besser|verbesser/i, 'agenda_wiederholung'], [/tipp|lösung|gelöst|idee|gelernt|mitnehm/i, 'fragen_erfinden'], [/erklär|partner|zu zweit/i, 'agenda_abschluss'], [/problem|schwierig|warum|wieso/i, 'agenda_fragen']];
