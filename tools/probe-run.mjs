@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Probelauf automatisch (seit 2.61.0): öffnet die App im Probelauf (?probe=1 – eigener Speicher, kein Konto, nichts wird
 // gespeichert), importiert Stunden (und auf Wunsch Fragensätze usw.), zeigt jede Phase groß und macht Bildschirmfotos –
-// in 16:9 (1920 × 1080) und im Breitformat (2560 × 1080). Meldet Fehler der Seite und Folien, die über den Bildschirm ragen.
+// in 16:9 (1920 × 1080), im Breitformat (2560 × 1080) und seit 2.64.0 auf dem Handy (390 × 844: Fernbedienung und Ablauf). Meldet Fehler der Seite und Folien, die über den Bildschirm ragen.
 //
-// Aufruf:  node tools/probe-run.mjs <Stunde.kk.json> [weitere Dateien] [--aus <Ordner>] [--url <Adresse der App>] [--nur 16:9|breit]
+// Aufruf:  node tools/probe-run.mjs <Stunde.kk.json> [weitere Dateien] [--aus <Ordner>] [--url <Adresse der App>] [--nur 16:9|breit|handy]
 //   Dateien mit „lessons“ werden als Stunden importiert, alle anderen über „Importieren“ (Fragensätze, Spielbretter …) – zuerst.
 //   Ohne --url läuft die App aus diesem Ordner (eingebauter Webserver), also genau die Fassung im Arbeitsstand.
 //   Mit --url https://wunderlichm.github.io/klassenkompass/ wird die veröffentlichte Fassung geprüft.
@@ -20,7 +20,7 @@ const argv = process.argv.slice(2), opt = k => { const i = argv.indexOf(k); retu
 const out = path.resolve(opt('--aus') || opt('--out') || 'probelauf');
 let url = opt('--url'); const only = opt('--nur');
 const files = argv.filter(a => !a.startsWith('--'));
-if (!files.length) { console.error('Aufruf: node tools/probe-run.mjs <Stunde.kk.json> [weitere Dateien] [--aus Ordner] [--url Adresse] [--nur 16:9|breit]'); process.exit(2); }
+if (!files.length) { console.error('Aufruf: node tools/probe-run.mjs <Stunde.kk.json> [weitere Dateien] [--aus Ordner] [--url Adresse] [--nur 16:9|breit|handy]'); process.exit(2); }
 
 // Playwright finden (lokal oder global installiert)
 async function loadPlaywright() {
@@ -49,7 +49,7 @@ function serve() {
 const isLessons = t => { try { const r = JSON.parse(t); return Array.isArray(r?.lessons) || Array.isArray(r?.phases) || (Array.isArray(r) && r.some(x => Array.isArray(x?.phases))); } catch { return /"lessons"\s*:/.test(t); } };
 const texts = files.map(f => ({ f, t: readFileSync(f, 'utf8') }));
 const data = texts.filter(x => !isLessons(x.t)), less = texts.filter(x => isLessons(x.t));
-const VIEWS = [['16x9', 1920, 1080], ['breit', 2560, 1080]].filter(v => !only || (only === 'breit' ? v[0] === 'breit' : v[0] === '16x9'));
+const VIEWS = [['16x9', 1920, 1080], ['breit', 2560, 1080], ['handy', 390, 844]].filter(v => !only || v[0] === (only === '16:9' ? '16x9' : only));
 const safe = s => String(s || '').replace(/[^\p{L}\p{N}._ -]+/gu, '_').trim().slice(0, 60);
 
 const pw = await loadPlaywright();
@@ -60,7 +60,8 @@ const browser = await pw.chromium.launch({ headless: true }).catch(() => pw.chro
 let problems = 0;
 try {
   for (const [vname, w, h] of VIEWS) {
-    const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, locale: 'de-DE', timezoneId: 'Europe/Berlin' });
+    const phone = vname === 'handy';
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: phone ? 2 : 1, isMobile: phone, hasTouch: phone, locale: 'de-DE', timezoneId: 'Europe/Berlin' });
     const page = await ctx.newPage(), errs = [];
     page.on('pageerror', e => errs.push(e.message));
     page.on('console', m => { if (m.type() === 'error' && !/favicon|service ?worker/i.test(m.text())) errs.push(m.text()); });
@@ -84,12 +85,24 @@ try {
     for (const l of less) { await page.evaluate(t => window.__kkProbe.importLessons(t), l.t); await submit(path.basename(l.f)); }
     const list = await page.evaluate(() => window.__kkProbe.lessons().map(l => ({ id: l.id, date: l.date, title: l.title, phases: l.phases.map(p => ({ kind: p.kind, title: p.title })) })));
     if (vname === VIEWS[0][0]) console.log(`App ${await page.evaluate(() => window.__kkProbe.version)} · ${list.length} Stunde(n) im Probelauf`);
+    if (phone) {   // Handy: Hauptseiten dürfen nicht seitlich überstehen (z. B. lange Titel in der Stundenliste)
+      for (const r of ['heute', 'stunden', '', 'mehr', 'quiz', 'turniere', 'hallenplaene']) {
+        await page.evaluate(r => { location.hash = '#/' + r; }, r); await page.waitForTimeout(600);
+        const wide = await page.evaluate(() => { const W = document.documentElement.clientWidth, el = [...document.querySelectorAll('main *, .page *')].find(e => { const b = e.getBoundingClientRect(); return b.width && b.right > W + 2; });
+          return document.documentElement.scrollWidth > W + 2 ? `Seite ${document.documentElement.scrollWidth - W}px zu breit${el ? ` (${el.tagName.toLowerCase()}${el.className && typeof el.className === 'string' ? '.' + el.className.split(' ')[0] : ''})` : ''}` : ''; });
+        if (wide) { problems++; console.log(`!  Seite #/${r} · handy: ${wide}`); }
+      }
+    }
     for (const l of list) {
       const dir = path.join(out, safe(`${l.date} ${l.title}`)); mkdirSync(dir, { recursive: true });
       for (let i = 0; i < l.phases.length; i++) {
         await page.evaluate(([id, k]) => window.__kkProbe.present(id, k), [l.id, i]);
+        if (phone && !page.url().includes('#/bildschirm')) await page.evaluate(() => { location.hash = '#/bildschirm'; });   // Handy: Fernbedienung
         await page.waitForTimeout(900);
-        const over = await page.evaluate(() => {
+        const over = await page.evaluate(phone => {
+          if (phone) { const de = document.documentElement, r = []; if (de.scrollWidth > innerWidth + 2) r.push(`Seite ${de.scrollWidth - innerWidth}px zu breit`);
+            document.querySelectorAll('button, .btn').forEach(b => { const e = b.getBoundingClientRect(); if (e.width && (e.right > innerWidth + 2 || e.left < -2)) r.push(`Knopf „${(b.innerText || b.title || '').trim().slice(0, 20)}“ ragt aus dem Bild`); });
+            return [...new Set(r)].slice(0, 5); }
           // Folie größer als das Fenster? (z. B. Quiz nach unten verschoben, abgeschnittene Karten)
           const de = document.documentElement, res = [];
           if (de.scrollHeight > innerHeight + 2) res.push(`Seite ${de.scrollHeight - innerHeight}px zu hoch`);
@@ -112,11 +125,19 @@ try {
             if (cut) res.push(`„${name(w)}“: ${cut} Element(e) abgeschnitten`);
           });
           return res;
-        });
+        }, phone);
         const name = `${vname}_${String(i + 1).padStart(2, '0')}_${l.phases[i].kind}.png`;
         await page.screenshot({ path: path.join(dir, name) });
         const label = `${l.date} ${l.title} · Phase ${i + 1} (${l.phases[i].kind}${l.phases[i].title ? ': ' + l.phases[i].title : ''}) · ${vname}`;
         if (over.length) { problems++; console.log(`!  ${label}: ${over.join(', ')}`); }
+      }
+      if (phone) {   // „Ablauf“: alle Folien untereinander, z. B. in der Halle
+        await page.evaluate(() => { location.hash = '#/heute'; }); await page.waitForTimeout(500);
+        await page.evaluate(id => window.__kkProbe.flip(id), l.id); await page.waitForTimeout(900);
+        await page.screenshot({ path: path.join(dir, 'handy_ablauf.png'), fullPage: true });
+        const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        if (wide > 2) { problems++; console.log(`!  ${l.date} ${l.title} · Ablauf · handy: Seite ${wide}px zu breit`); }
+        await page.keyboard.press('Escape').catch(() => {});
       }
       console.log(`✓ ${l.date} ${l.title}: ${l.phases.length} Folien · ${vname} → ${path.relative(process.cwd(), dir) || '.'}`);
     }

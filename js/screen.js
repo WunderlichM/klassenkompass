@@ -20,6 +20,7 @@ import * as images from './images.js';
 import * as quiz from './quiz.js';
 import * as jeopardy from './jeopardy.js';
 import * as lgw from './lgwidget.js';
+import * as cleanup from './cleanup.js';
 
 const MAX_WIDGETS = 30, MAX_RESULTS = 200, MAX_LAYOUTS = 100;   // seit 2.38.0 (2.36.0: 40, vorher 12): je Stunde und Phase eine Vorlage
 const ADD = [
@@ -268,7 +269,7 @@ const noWid = h => h.replace(/data-wid="/g, 'data-pwid="').replace(/data-act="/g
 // Timer einfach (Zeit antippen = Start/Pause, −1/+1 Min.), „Handy als Mikrofon“ nur, wenn ein Objekt am Beamer ein Mikrofon nutzt
 function presenterHtml(s) {
   const cur = s.lesson, l = cur && lessons.byId(cur.id), q = !l && tplSeq();
-  const pw = Math.min(560, Math.max(240, innerWidth - 24)), mm = ms => { const t = Math.ceil(ms / 1000); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+  const pw = Math.min(560, Math.max(240, Math.min(innerWidth, document.documentElement.clientWidth || innerWidth) - 24)), mm = ms => { const t = Math.ceil(ms / 1000); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
   const n = l ? l.phases.length : q ? q.list.length : 0, i = l ? cur.idx : q ? q.idx : 0;
   const name = l ? lessons.phaseTitle(l.phases[i]) : q ? q.list[i].name : '';
   const nextName = l ? (l.phases[i + 1] ? lessons.phaseTitle(l.phases[i + 1]) : '') : q ? (q.list[i + 1]?.name || '') : '';
@@ -1188,11 +1189,13 @@ function layoutsDialog() {
     <button type="button" class="btn primary sm" data-l="load" data-id="${esc(l.id)}">Laden</button><button type="button" class="icon-btn sm" data-l="link" data-id="${esc(l.id)}" title="Direktlink kopieren (z. B. für PowerPoint): öffnet diese Vorlage in der Großen Ansicht" aria-label="Link kopieren">${icon('link', 15)}</button><button type="button" class="icon-btn sm" data-l="save" data-id="${esc(l.id)}" title="Mit der jetzigen Anordnung überschreiben" aria-label="Überschreiben">${icon('download', 15)}</button><button type="button" class="icon-btn sm" data-l="del" data-id="${esc(l.id)}" title="Löschen" aria-label="Löschen">${icon('trash', 15)}</button></li>`).join('') || '<li class="muted">Noch keine Vorlage gespeichert.</li>';
   const snap = () => ({ background: scr().background, widgets: scr().widgets.map(freshCopy) });
   dialog({ title: 'Vorlagen für den Bildschirm', submit: 'Speichern', cancel: 'Schließen', body: `
+    ${(n => n ? `<p class="cl-hint">${n} ${n === 1 ? 'Vorlage gehört' : 'Vorlagen gehören'} zu vergangenen Tagen. <button type="button" class="link" data-l="clean">Aufräumen …</button></p>` : '')(cleanup.suggestions().tpls.length)}
     <ul class="manage-list" data-list>${rows()}</ul>
     <label class="field">Jetzige Anordnung speichern als<input name="name" class="input" maxlength="40" placeholder="z. B. Arbeitsphase Technik"></label>
     <p class="muted small-text">Eine Vorlage merkt sich alle Objekte mit Platz, Größe und Einstellungen. „Laden“ ersetzt den jetzigen Bildschirm; Timer beginnen dabei von vorn. Der Ketten-Knopf kopiert einen <b>Direktlink</b> – in PowerPoint eingefügt, öffnet ein Klick die Vorlage gleich in der Großen Ansicht (Zusatz <code>&amp;start=1</code>: Timer laufen sofort).</p>`,
     onOpen: (el, close) => el.addEventListener('click', async e => {
       const b = e.target.closest('[data-l]'); if (!b) return;
+      if (b.dataset.l === 'clean') { close(); return cleanup.open(); }
       const l = list().find(x => x.id === b.dataset.id); if (!l) return;
       if (b.dataset.l === 'link') return links.copyLink('bildschirm', { vorlage: l.name, ansicht: 'gross' });
       if (b.dataset.l === 'load') {

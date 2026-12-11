@@ -80,6 +80,7 @@ export const hooks = {};
 let toastTimer;
 // sticky (seit 2.30.0): bleibt stehen, bis der Knopf gedrückt wird (z. B. „Neue Version“)
 export function toast(message, { action, onAction, kind = '', sticky = false } = {}) {
+  if (kind === 'warn') { try { dispatchEvent(new CustomEvent('kk-warn', { detail: String(message) })); } catch {} }   // seit 2.64.0: Fehlerprotokoll (js/errlog.js)
   let el = document.getElementById('toast');
   if (!el) { el = document.createElement('div'); el.id = 'toast'; el.setAttribute('role', 'status'); document.body.append(el); }
   el.className = 'toast show ' + kind;

@@ -13,6 +13,7 @@ Erzeugt mit `node tools/docs-gen.mjs` aus dem ersten Kommentar jeder Datei – n
 | `js/calmart.js` | Ruhe-Welten (seit 2.31.0): eigene, schlichte Zeichnungen für Ozean und Weltall. Jede Figur schaut nach links; schwimmt sie nach rechts, wird sie gespiegelt. art(kind, i) liefert das SVG, KINDS die Reihenfolge, in der die |
 | `js/cards.js` | Antwortkarten für das Kartenquiz: |
 | `js/checkin.js` | Check-in (seit 2.40.0): alle Check-ins aus den PowerPoint-Vorlagen und Stunden von KWS (Technik und Informatik) – Stimmungsbilder 1–5, Material-Check-ins, Entweder–oder und offene Fragen – plus eigene Zeilen. Die Zufalls |
+| `js/cleanup.js` | Aufräumhilfe (seit 2.64.0, Lehrkraft 11.12.2026): |
 | `js/clock.js` | Gemeinsame Uhr (seit 2.30.1): Timer, Stundenablauf, Stationen, Glücksrad und Zufallsauswahl speichern feste Zeitpunkte (z. B. „endet um 10:42:13“). Jedes Gerät rechnet sie mit seiner eigenen Uhr um – geht ein PC 5 s vor, |
 | `js/cloudimages.js` | Quiz-Bilder im Konto: verschlüsselt im Supabase-Dateispeicher (Bucket „quiz-images“, je Konto ein Ordner). - Hochladen: jedes Bild, das in Fragen oder Ergebnissen vorkommt und im Konto noch fehlt. - Holen: fehlt ein Bild |
 | `js/config.js` | Zugangsdaten der Supabase-Datenbank (öffentliche Werte; |
@@ -20,6 +21,7 @@ Erzeugt mit `node tools/docs-gen.mjs` aus dem ersten Kommentar jeder Datei – n
 | `js/detect.js` | Antwortkarten in einem Kamerabild finden (eigene Umsetzung, ohne Bibliotheken). |
 | `js/drag.js` | Ziehen und Ablegen mit Maus, Finger und Stift (seit 2.1.0), ohne HTML5-Drag-and-Drop (geht auf Tablets nicht zuverlässig). |
 | `js/engine.js` | Verteilungslogik für Gruppen, Teams, Turniere und Ranglisten |
+| `js/errlog.js` | Fehlerprotokoll (seit 2.64.0): Fehler der App (z. B. im Unterricht) gehen mit Version, Bereich und Gerätart an das Konto (public.error_log), damit sie sich ohne Beschreibung nachvollziehen lassen. Keine Inhalte: Text in  |
 | `js/export.js` | Folien einer Stunde herunterladen (seit 2.50.0) – für die Unterrichtsskizze: |
 | `js/groups.js` | Lerngruppen (seit 2.0.0): eine gemeinsame Liste für Gruppen (Sitzordnung und Teams), Turniere und Quiz. Gespeichert wird weiter wie bisher: der Sitzordnungsteil in technik.classes, der Sportteil (Teams, Turniere, Ranglis |
 | `js/gruppen.js` | Bereich Gruppen (seit 2.0.0): eine Lerngruppe in zwei Ansichten – Sitzordnung (Raum, Tische, Organisationsformen) und Teams (Sport). Beide nutzen dieselben Kinder und dieselbe Anwesenheit (js/groups.js). |

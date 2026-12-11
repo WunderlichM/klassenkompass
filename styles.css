@@ -2510,7 +2510,7 @@ body.t-lessons { --accent: #557a3e; --accent-dark: #4e713a; --accent-soft: #e8f0
 .ls-meta { display: flex; flex-direction: column; font-size: 13px; } .ls-meta span { color: var(--muted); }
 .ls-main { display: flex; flex-direction: column; min-width: 0; } .ls-main b { font-size: 15.5px; } .ls-main .muted { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ls-act { display: flex; gap: 6px; align-items: center; }
-@media (max-width: 760px) { .ls-row { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .ls-row { grid-template-columns: minmax(0, 1fr); } .ls-act { flex-wrap: wrap; } }
 .ls-empty { padding: 18px 20px; }
 .ls-form .ls-grid { display: grid; grid-template-columns: 170px 1fr 1.4fr 190px; gap: 10px; }
 @media (max-width: 860px) { .ls-form .ls-grid { grid-template-columns: 1fr 1fr; } }
@@ -3331,3 +3331,10 @@ body.presenting .probe-badge { bottom: 4px; opacity: .55; }
 [data-theme="dark"] .td-warn { background: #3a2c14; color: #f1c27a; }
 .td-inbox .td-slot { border-left-color: #7a2e8e; } .td-inbox .td-h2 { display: flex; gap: 8px; align-items: center; }
 .td-inbox .td-slot { grid-template-columns: minmax(0, 1fr) auto; } @media (max-width: 700px) { .td-inbox .td-slot { grid-template-columns: 1fr; } }
+
+/* Aufräumhilfe (seit 2.64.0) */
+.cl-h { display: flex; align-items: baseline; gap: 8px; font-size: 15px; margin: 14px 0 2px; } .cl-h small { font-weight: 400; } .cl-h .link:first-of-type { margin-left: auto; }
+.cl-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 2px; max-height: 38vh; overflow: auto; }
+.cl-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+.cl-row:hover { background: var(--line); } .cl-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-hint { background: var(--surface-2, #f3efe6); border-radius: 10px; padding: 8px 12px; font-size: 14px; }

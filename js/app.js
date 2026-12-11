@@ -23,11 +23,12 @@ import * as more from './more.js';
 import * as offline from './offline.js';
 import * as tabs from './tabs.js';
 import * as inbox from './inbox.js';
+import * as errlog from './errlog.js';
 import { PROBE, exitUrl } from './probe.js';
 import { hooks } from './ui.js';
 import { MUSIC_MODES, musicMode, musicSupported, setMusicMode, testMusic } from './sound.js';
 
-export const VERSION = '2.63.0';
+export const VERSION = '2.64.0';
 // Bereiche (seit 2.0.0 nach Werkzeugen statt nach Fächern)
 // Seit 2.57.0 nur drei Punkte: Stunden (Heute · Woche · Liste), Bildschirm und Mehr – Lerngruppen, Quiz und Sport liegen unter „Mehr“
 const ROUTES = { '': { mod: gruppen, title: 'Lerngruppen', theme: '#c4501e', cls: 't-technik', nav: 'mehr' },   // seit 2.57.0 unter „Mehr“
@@ -467,6 +468,7 @@ if (PROBE) {
     importData: text => importer.open({ text }),
     lessons: () => store.get().lessons?.list || [],
     present: (id, i = 0) => { const l = lessons.byId(id); if (l) lessons.present(l, i); return !!l; },
+    flip: id => { const l = lessons.byId(id); if (l) lessons.flip(l); return !!l; },
     state: () => store.get(),
   };
 }
@@ -617,6 +619,7 @@ const accountReady = account.init({
 
 accountReady.then(() => { gateWait = false; checkGate(); });
 cloudimages.init();
+errlog.start(VERSION);   // seit 2.64.0: Fehlerprotokoll
 inbox.start();   // seit 2.63.0: Eingang für vorbereitete Stunden
 
 // Die frühere Sync-Datei wird nicht mehr unterstützt: gespeicherten Dateizugriff entfernen, einmal Hinweis zeigen

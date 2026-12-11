@@ -2,6 +2,13 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.64.0
+
+- **Fehlerprotokoll (`js/errlog.js`):** Fehler der App und gelbe Hinweise landen mit Bereich (z. B. „bildschirm (Folie)“), Gerät (PC oder Handy/Tablet mit Fenstergröße) und Version in `public.error_log` im eigenen Konto. Ohne Namen und ohne Inhalte: Text in Anführungszeichen und lange Kennungen werden entfernt, höchstens 20 Meldungen je Sitzung. Nicht im Probelauf und nicht ohne Konto. Datenbank: `supabase/setup.sql`, Abschnitt „Fehlerprotokoll“.
+- **Aufräumen (`js/cleanup.js`, unter Mehr und im Vorlagen-Dialog des Bildschirms):** schlägt Bildschirm-Vorlagen vergangener Tage („<Lerngruppe> <TT.MM.> <Nr> <Phase>“) und vergangene Stunden zum Löschen vor. Alles mit Häkchen, vorgewählt sind alte Vorlagen und Stunden, die länger als 30 Tage her sind. Gelöscht wird erst mit dem Knopf, danach 7 Sekunden „Rückgängig“.
+- **Handy:** Die Stundenliste ist auf dem Handy nicht mehr breiter als der Bildschirm (lange Titel), und die Vorschau in der Fernbedienung richtet sich nach der echten Breite.
+- **Probelauf auch fürs Handy (`tools/probe-run.mjs`, Ansicht `handy`, 390 × 844):** prüft die Fernbedienung jeder Folie, die Hauptseiten und den „Ablauf“ auf seitliches Überstehen und Knöpfe außerhalb des Bildes. `--nur 16:9|breit|handy` wählt eine Ansicht.
+
 ## Neu in 2.63.0
 
 - **Eingang „Neu für dich“ unter Heute (`js/inbox.js`):** Vorbereitete Stunden und Fragensätze (z. B. von Claude) kommen verschlüsselt ins Konto und stehen oben unter „Heute“ – mit „Ansehen und übernehmen“ (der gewohnte Import-Dialog mit Vorschau und Hinweisen, erst Fragensätze, dann Stunden) oder „Verwerfen“. Kein Datei-Herunterladen und Hochladen mehr. Die App erzeugt dafür einmal ein Schlüsselpaar: der öffentliche Teil liegt in `public.inbox_keys`, der private nur im verschlüsselten Stand (Datenstand 37, `inboxKey`). Der Server sieht nur Verschlüsseltes. Einlegen: `tools/eingang.mjs` (siehe Kopf der Datei); Datenbank: `supabase/setup.sql`, Abschnitt „Eingang“.

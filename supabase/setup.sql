@@ -253,3 +253,28 @@ drop policy if exists "eigenen Eingang leeren" on public.inbox;
 create policy "eigenen Eingang leeren" on public.inbox for delete to authenticated using ((select auth.uid()) = user_id);
 revoke insert, update on public.inbox from anon, authenticated;
 revoke all on public.inbox, public.inbox_keys from anon;
+
+-- ---------- Fehlerprotokoll (ab Version 2.64.0) ----------
+-- Die App meldet Fehler und gelbe Hinweise mit Bereich, Gerät und Version (ohne Namen oder Inhalte, js/errlog.js).
+-- Lesen: select at, version, area, device, msg, src from public.error_log order by at desc limit 50;
+create table if not exists public.error_log (
+  id bigint generated always as identity primary key,
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  at timestamptz not null default now(),
+  version text not null default '',
+  area text not null default '',
+  device text not null default '',
+  msg text not null,
+  src text not null default '',
+  constraint error_log_size check (length(msg) <= 400 and length(src) <= 200 and length(area) <= 40 and length(version) <= 20 and length(device) <= 40)
+);
+create index if not exists error_log_user_at on public.error_log (user_id, at desc);
+alter table public.error_log enable row level security;
+drop policy if exists "eigene Fehler melden" on public.error_log;
+create policy "eigene Fehler melden" on public.error_log for insert to authenticated with check ((select auth.uid()) = user_id);
+drop policy if exists "eigene Fehler lesen" on public.error_log;
+create policy "eigene Fehler lesen" on public.error_log for select to authenticated using ((select auth.uid()) = user_id);
+drop policy if exists "eigene Fehler löschen" on public.error_log;
+create policy "eigene Fehler löschen" on public.error_log for delete to authenticated using ((select auth.uid()) = user_id);
+revoke update on public.error_log from anon, authenticated;
+revoke all on public.error_log from anon;
