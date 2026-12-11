@@ -605,7 +605,7 @@ function onClick(e) {
     case 'repeat': return repeatDialog();
     case 'start-quick': return start(true);
     case 'result': return resultDialog(b.dataset.id);
-    case 'end-other': return store.update(s => { const x = s.quiz.sessions.find(y => y.id === b.dataset.id); if (x) x.done = true; });
+    case 'end-other': return store.update(s => finishIn(s, b.dataset.id));
     case 'scan-remote': return scanRemote();
     // laufendes Quiz
     case 'prev': return go(-1);
@@ -650,10 +650,20 @@ function mixed(o) {
   return out;
 }
 const prep = (x, d) => { let q = { ...structuredClone(x), id: uid(), answers: {} }; if (d.shuffle) { q = mixed(q); if (q.g) q.g = mixed(q.g); } return q; };
-// Pausierte Durchgänge von früheren Tagen werden beendet (mit Antworten) bzw. verworfen (ohne)
+// Durchgang beenden – ohne eine einzige Antwort wird er verworfen statt gespeichert (seit 2.65.1, Lehrkraft 11.12.2026:
+// „Quiz sollten nur gespeichert werden, wenn es auch einen Inhalt gibt“). Nur innerhalb von store.update aufrufen.
+const hasAnswers = x => x.questions.some(q => Object.keys(q.answers || {}).length);
+function finishIn(st, id) {
+  const i = st.quiz.sessions.findIndex(x => x.id === id); if (i < 0) return;
+  const x = st.quiz.sessions[i]; if (!hasAnswers(x)) { st.quiz.sessions.splice(i, 1); return; }
+  x.done = true; delete x.paused;
+}
+// Pausierte Durchgänge von früheren Tagen werden beendet (mit Antworten) bzw. verworfen (ohne);
+// seit 2.65.1 verschwinden auch gespeicherte Ergebnisse ohne Antworten
 function closeStale() {
-  const today = todayISO(), old = Q().sessions.filter(x => x.paused && !x.done && x.date !== today);
-  if (old.length) store.update(s => { s.quiz.sessions = s.quiz.sessions.filter(x => { if (!(x.paused && !x.done && x.date !== today)) return true; if (!x.questions.some(q => Object.keys(q.answers).length)) return false; x.done = true; delete x.paused; return true; }); });
+  const today = todayISO(), old = Q().sessions.filter(x => (x.paused && !x.done && x.date !== today) || (x.done && !hasAnswers(x)));
+  if (old.length) store.update(s => { s.quiz.sessions = s.quiz.sessions.filter(x => !(x.done && !hasAnswers(x))); });
+  if (old.some(x => !x.done)) store.update(s => { s.quiz.sessions = s.quiz.sessions.filter(x => { if (!(x.paused && !x.done && x.date !== today)) return true; if (!x.questions.some(q => Object.keys(q.answers).length)) return false; x.done = true; delete x.paused; return true; }); });
 }
 
 // part (seit 2.51.0): nur die Fragen dieses Abschnitts; gibt es heute einen pausierten Durchgang des Satzes mit einem
@@ -676,7 +686,7 @@ function start(quick, part = 0) {
   const pz = part ? pausedFor(t.id) : null, last = parts[parts.length - 1] || 0;
   if (pz && pz.classId === c.id && (pz.part || 0) < part) {
     store.update(s => {
-      if (old) s.quiz.sessions.find(x => x.id === old.id).done = true;
+      if (old) finishIn(s, old.id);
       const x = s.quiz.sessions.find(y => y.id === pz.id); if (!x) return;
       delete x.paused; x.device = DEVICE; x.part = part; x.last = last; x.from = x.questions.length; x.index = x.questions.length; x.reveal = false;
       x.questions.push(...questions.map(q => prep(q, sdiff(x))));
@@ -684,8 +694,8 @@ function start(quick, part = 0) {
   } else {
     // Ein älterer pausierter Durchgang desselben Satzes (z. B. Abschnitt 1 noch einmal) wird mit seinen Antworten beendet
     store.update(s => {
-      if (old) s.quiz.sessions.find(x => x.id === old.id).done = true;
-      if (pz) { const x = s.quiz.sessions.find(y => y.id === pz.id); if (x) { delete x.paused; x.done = true; } }
+      if (old) finishIn(s, old.id);
+      if (pz) finishIn(s, pz.id);
       s.quiz.sessions.push({ id: uid(), device: DEVICE, classId: c.id, className: c.name, setId: quick ? '' : t.id, title: quick ? 'Schnellstart' : t.title, date: todayISO(), at: Date.now(), index: 0, reveal: false, done: false, absent: c.students.filter(x => absentFor(c.id).has(x.id)).map(x => x.id),
         diff: d, g: d.levels ? c.students.filter(x => c.g?.includes(x.card)).map(x => x.id) : [],
         ...(part ? { part, from: 0, last } : {}),
