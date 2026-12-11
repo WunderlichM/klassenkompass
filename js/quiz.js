@@ -757,15 +757,14 @@ function lobbyAddDialog() {
   const s = running(); if (!s) return;
   const off = s.students.filter(x => s.absent?.includes(x.id)).sort((a, b) => a.card - b.card);
   const next = Math.max(0, ...s.students.map(x => x.card)) + 1, free = next <= ANIMALS.length;
-  dialog({ title: 'Kind hinzufügen', submit: free ? 'Neu aufnehmen' : null, cancel: 'Schließen', body: `
-    ${off.length ? `<p class="muted small-text">Fehlt laut Liste – antippen, wenn es doch da ist:</p><div class="ql-pick">${off.map(x => `<button type="button" class="btn ghost" data-back="${esc(x.id)}">${sym(x.card, '1.4em')} ${esc(x.name)} <small class="muted">Karte ${x.card}</small></button>`).join('')}</div><hr>` : ''}
-    ${free ? `<label class="field">Neues Kind (Vorname)<input class="input" name="name" maxlength="40" placeholder="z. B. Gastkind"></label><p class="muted small-text">Bekommt Karte ${next} (${esc(ANIMALS[next - 1])}) – nur für dieses Quiz. Dauerhaft in der Klasse: im Quiz unter der Klasse eintragen.</p>` : '<p class="muted small-text">Alle Karten sind vergeben.</p>'}`,
+  // seit 2.60.4 ohne Namen: Ein neues Kind bekommt einfach das nächste Tier (Lehrkraft 11.12.2026)
+  const addNext = () => { updateRun(x => { x.students.push({ id: uid(), name: ANIMALS[next - 1], card: next }); }); toast(`Neu dabei: Karte ${next} (${ANIMALS[next - 1]}).`); };
+  if (!off.length) return free ? addNext() : toast('Alle Karten sind vergeben.', { kind: 'warn' });
+  dialog({ title: 'Kind hinzufügen', submit: free ? `Neu: ${ANIMALS[next - 1]} (Karte ${next})` : null, cancel: 'Schließen', body: `
+    <p class="muted small-text">Fehlt laut Liste – antippen, wenn es doch da ist:</p><div class="ql-pick">${off.map(x => `<button type="button" class="btn ghost" data-back="${esc(x.id)}">${sym(x.card, '1.4em')} ${esc(x.name)} <small class="muted">Karte ${x.card}</small></button>`).join('')}</div>
+    ${free ? `<p class="muted small-text">Oder ein neues Kind: Es bekommt Karte ${next} (${esc(ANIMALS[next - 1])}) – nur für dieses Quiz.</p>` : '<p class="muted small-text">Alle Karten sind vergeben.</p>'}`,
     onOpen: (el, close) => el.querySelectorAll('[data-back]').forEach(btn => btn.onclick = () => { setAbsent(btn.dataset.back, false); close(); }),
-    onSubmit: fd => {
-      const name = String(fd.get('name') || '').trim().slice(0, 40) || `Kind ${next}`;
-      updateRun(x => { x.students.push({ id: uid(), name, card: next }); });
-      toast(`${name} ist dabei – Karte ${next} (${ANIMALS[next - 1]}).`);
-    } });
+    onSubmit: () => addNext() });
 }
 function tileDialog(studentId) {
   const s = running(); if (!s) return;

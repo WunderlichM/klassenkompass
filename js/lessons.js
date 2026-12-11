@@ -215,7 +215,7 @@ function buildPhase0(l, idx, now) {
         ws.push({ ...tm, ...TIMER_AT });
         if (duty) ws.push({ id: uid(), label: 'Dienste', ...createWidget('duty'), src: l.gid, ...look('Dienste', 'allg'), ov: true, x: 760, y: 326, width: 500, height: 382 });
         else { const a = Math.min(+rng[1], +rng[2]), b = Math.max(+rng[1], +rng[2]); ws.push({ id: uid(), label: 'Reihenfolge', ...createWidget('pick'), what: 'number', lo: a, hi: Math.min(b, a + 998), noRepeat: true, ...look('Wer ist dran?', 'allg'), ov: true, x: 760, y: 326, width: 500, height: 382 }); }
-      } else { ws[0].ovt = 226; ws.push({ ...tm, ...TIMER_AT }); }   // seit 2.57.5 flacher: Platz für Material und Hilfe darunter
+      } else { ws[0].ovt = 226; ws.push({ ...tm, ...TIMER_AT, ...(tm.style === 'egg' ? TIMER_WIDE : {}) }); }   // seit 2.60.4: Ei-Timer über die ganze Materialspalte (Ei links, Zeit groß rechts)   // seit 2.57.5 flacher: Platz für Material und Hilfe darunter
     } else {
       // seit 2.55.1 auch Pause, Check-in usw.: Folie über den ganzen Bildschirm, Timer klein oben rechts darüber
       Object.assign(ws[0], { x: 0, y: 0, width: 1280, height: 720, ovr: 290 });
@@ -226,7 +226,7 @@ function buildPhase0(l, idx, now) {
   return stopSignal(p, ws, hasTimer);
 }
 // seit 2.57.5 überall gleich: der Timer sitzt auf jeder Folie an derselben Stelle oben rechts (Lehrkraft 11.12.2026)
-const TIMER_AT = { ov: true, x: 990, y: 100, width: 270, height: 214 };
+const TIMER_AT = { ov: true, x: 990, y: 100, width: 270, height: 214 }, TIMER_WIDE = { x: 830, width: 430 };
 // seit 2.57.5: beim Zwischenstopp der Ruhezeichen-Knopf rechts auf der Folie (Lehrkraft 11.12.2026: „so kann ich das immer benutzen“)
 function stopSignal(p, ws, hasTimer) {
   if (!/zwischenstopp/i.test(p.title || '') || ws.some(w => w.ov && w.type !== 'timer')) return ws;

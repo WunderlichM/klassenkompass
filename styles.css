@@ -3300,3 +3300,16 @@ body.presenter-on .toast { bottom: auto; top: calc(10px + env(safe-area-inset-to
 .tt-rot-row input[type=date] { width: auto; min-width: 9.5em; }
 .tt-rot-row select { width: auto; flex: 1; min-width: 10em; }
 .tt-rot-row { flex-wrap: nowrap; }
+
+/* 2.60.4: Ei-Timer füllt sein Objekt – Ei und Zeit untereinander, in breiten Objekten nebeneinander (Ei links, Zeit groß rechts) */
+.egg-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 0; }
+.stage-wrap:not(.stack) .egg-wrap { gap: 2cqh; }
+@container (min-aspect-ratio: 5/4) {
+  .stage-wrap:not(.stack) .widget .egg-wrap { flex-direction: row; gap: 5cqw; width: 100%; }
+  .stage-wrap:not(.stack) .widget .egg-wrap .egg-timer { width: max(40px, min(38cqw, calc((100cqh - var(--ctl) - 16px) * .76))); flex: none; }
+  .stage-wrap:not(.stack) .widget.timer.egg .egg-wrap .time { font-size: max(16px, min(15.5cqw, calc((100cqh - var(--ctl) - 16px) * .5))); line-height: 1; font-variant-numeric: tabular-nums; }
+  /* In Stunden-Folien (sl-look) gibt es keine Knöpfe darunter: Ei und Zeit nehmen fast die ganze Höhe */
+  .stage-wrap:not(.stack) .widget.sl-look .egg-wrap .egg-timer { width: max(40px, min(40cqw, calc((100cqh - 26px) * .92))); }
+  .stage-wrap:not(.stack) .widget.sl-look.timer.egg .egg-wrap .time { font-size: max(16px, min(15.5cqw, calc((100cqh - 26px) * .58))); }
+}
+.stage-wrap:not(.stack) .widget.sl-look.timer.egg .w-body { gap: 0; padding-top: 4px; padding-bottom: 4px; }

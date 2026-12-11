@@ -4,6 +4,11 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.60.4
+
+- **Ei-Timer füllt seinen Platz:** In breiten Objekten stehen Ei und Zeit nebeneinander und sind groß. In der Arbeitsphase einer Stunde reicht der Ei-Timer über die ganze Materialspalte.
+- **Quiz, Kind hinzufügen:** „+“ auf dem Startbildschirm nimmt ohne Namenseingabe gleich das nächste Tier dazu. Fehlt laut Liste jemand, kannst du dieses Kind wieder dazuholen oder das nächste Tier nehmen.
+
 ## Neu in 2.60.3
 
 - **Kartenquiz in der Stunde (große Ansicht):** Der Startbildschirm und die Fragen passen wieder ganz auf den Bildschirm, auch auf breiten Monitoren. Vorher saß der Startbildschirm unten und die Tiere waren abgeschnitten.
