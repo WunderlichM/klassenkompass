@@ -3377,7 +3377,7 @@ body.presenting .probe-badge { bottom: 4px; opacity: .55; }
   .stage-wrap:not(.stack) .widget.widget.timer.egg .egg-wrap { gap: 3cqw; }
   .stage-wrap:not(.stack) .widget.widget.timer.egg .egg-wrap { gap: 1cqw; }
   .stage-wrap:not(.stack) .widget.widget.timer.egg .egg-wrap .egg-timer { width: max(40px, min(44cqw, calc(100cqh - 8px))); }
-  .stage-wrap:not(.stack) .widget.widget.timer.egg .egg-wrap .time { font-size: max(16px, min(19.5cqw, 62cqh)); }
+  .stage-wrap:not(.stack) .widget.widget.timer.egg .egg-wrap .time { font-size: max(16px, min(17.5cqw, 60cqh)); }
 }
 /* Digital: Zahl so groß wie möglich */
 .stage-wrap:not(.stack) .widget.timer.digital .time.big { font-size: max(16px, min(30cqw, calc((100cqh - 30px) / .95))); }
