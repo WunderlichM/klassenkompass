@@ -4,6 +4,12 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.59.1
+
+- **Heute:** zeigt jetzt alle Tage der Woche (vergangene blass), oben „Nächste Woche“ und zurück.
+- **Fernbedienung:** unten wieder Stunden · Bildschirm · Mehr, Zurück/Weiter darüber.
+- **Sport:** neue Sport-Stunden haben eine Phase „Teams“. Im „Ablauf“ stehen die Teams als Liste zum Vorlesen (wer fehlt, steht nicht dabei).
+
 ## Neu in 2.59.0
 
 - **9er-Skalen im Check-in:** eigene Kategorie mit eigenen Bildern (z. B. „Welches Schaf bist du heute?“). Bilder fügst du in den Einstellungen des Check-ins hinzu („9er-Skalen mit eigenen Bildern“), mit Frage und Stufen (1–9 oder 1–5). Sie bleiben privat und verschlüsselt in deinem Konto. Am Objekt gibt es dann den Knopf „9er-Skala“; steht „9er“ in einer Check-in-Phase, zieht sie eine 9er-Skala.

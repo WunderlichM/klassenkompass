@@ -1312,7 +1312,7 @@ export function settings(w, { durField, readDur, toneFields, readTone }) {
             store.update(st => { st.ci9 = (st.ci9 || []).filter(y => y.id !== id); }); draw9(); fill(); };
           el.querySelector('[data-ci9-add]').onchange = async e => {
             for (const f of [...e.target.files].slice(0, 20)) {
-              try { const r = await images.addKeep(f, 1000); store.update(st => { (st.ci9 ||= []).push({ id: uid(), img: r.id, q: '', n: 9 }); }); }
+              try { const r = await images.addKeep(f, 1000); store.update(st => { const xs = (st.ci9 ||= []); if (!xs.some(y => y.img === r.id)) xs.push({ id: uid(), img: r.id, q: '', n: 9 }); });   /* schon angelegt (z. B. vorbereitet): nur das Bild ergänzen */ }
               catch (err) { toast(err.message, { kind: 'warn' }); }
             }
             e.target.value = ''; draw9(); fill();

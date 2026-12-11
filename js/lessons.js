@@ -10,7 +10,7 @@ import * as groups from './groups.js';
 import * as timetable from './timetable.js';
 import { uid } from './engine.js';
 import { clockNow } from './clock.js';
-import { esc, icon, dialog, confirmDialog, toast, todayISO, enterPresenting } from './ui.js';
+import { esc, icon, dialog, confirmDialog, toast, todayISO, enterPresenting, palStyle } from './ui.js';
 import * as todayView from './today.js';
 import { create as createWidget } from './widgets.js';
 import { looseJson } from './importformat.js';
@@ -337,6 +337,13 @@ export function show(l, idx, { from, big = false } = {}) {
 }
 // seit 2.58.0 (Lehrkraft 11.12.2026, Sport): Ablauf zum Durchschauen – alle Folien der Stunde untereinander mit Uhrzeit,
 // z. B. auf dem Handy in der Halle; nichts ändert sich am Bildschirm
+// Teams zum Vorlesen (seit 2.59.0, Sport): je Team eine Zeile mit allen Namen, wer heute fehlt, steht nicht dabei
+function teamsText(l) {
+  const g = groups.byId(l.gid); if (!g) return '';
+  const k = groups.sportView(g), off = groups.absent(g.id), names = new Map(g.students.map(x => [x.id, x.name]));
+  if (!k.teams.length) return '';
+  return `<ol class="fl-teams">${k.teams.map((t, i) => `<li style="${palStyle(i)}"><b>${esc(t.name || 'Team ' + (i + 1))}</b><span>${t.members.filter(id => names.has(id) && !off.has(id)).map(id => esc(names.get(id))).join(' · ')}</span></li>`).join('')}</ol>`;
+}
 export function flip(l) {
   if (!l) return;
   const s0 = hm(l.start);
@@ -345,7 +352,7 @@ export function flip(l) {
       const list = el.querySelector('.fl-list'), w = Math.max(260, Math.min(900, (list.clientWidth || innerWidth - 72) - 4));
       let t = 0;
       list.innerHTML = l.phases.map((p, i) => { const at = s0 !== null ? fmtHM(s0 + t) : ''; t += p.min || 0;
-        let pv = ''; try { pv = previewHtml(buildPhase(l, i), { width: w }); } catch { pv = ''; }
+        let pv = ''; try { pv = p.kind === 'gruppen' && teamsText(l) || previewHtml(buildPhase(l, i), { width: w }); } catch { pv = ''; }
         return `<li class="fl-item"><p class="fl-head"><b>${at ? esc(at) + ' · ' : ''}${esc(titleOf(p))}</b><span class="muted">${p.min || 0} Min.</span></p>${pv}</li>`; }).join('');
       images.hydrate(el); el.querySelectorAll('.hall-mini').forEach(hall.hydrateSvg);
     } });
@@ -534,7 +541,7 @@ function blank(o = {}) {
   if (groups.isSport(g)) {
     const sp = (title, min) => ({ ...ph('spiel'), title, min });
     return { id: uid(), date, gid: g.id, title: '', start: o.start || startFromTimetable(date, g.id), follow: true,
-      phases: [{ ...ph('text'), title: 'Begrüßung', min: 5, must: 'Thema der Stunde\nWas heute wichtig ist' }, sp('Aufwärmen', 10), sp('Hauptteil', 20), sp('Abschlussspiel', 10), { ...ph('abschluss'), min: 5 }] };
+      phases: [{ ...ph('text'), title: 'Begrüßung', min: 5, must: 'Thema der Stunde\nWas heute wichtig ist' }, sp('Aufwärmen', 10), { ...ph('gruppen'), title: 'Teams', min: 2, view: 'teams' }, sp('Hauptteil', 18), sp('Abschlussspiel', 10), { ...ph('abschluss'), min: 5 }] };
   }
   return { id: uid(), date, gid: g?.id || '', title: '', start: o.start || startFromTimetable(date, g?.id), follow: true,
     phases: ['ankommen', 'angebot', 'checkin', 'vorarbeit', 'arbeit', 'aufraeumen', 'quiz', 'abschluss'].map(ph) };
@@ -674,7 +681,7 @@ async function onClick(e) {
     if (b.dataset.a === 'ed-folder') return openFolder(editing);
     return;
   }
-  if (tab === 'heute' && b.closest('.today-body') && todayView.click(b)) return;
+  if (tab === 'heute' && b.closest('.today-body')) { const r = todayView.click(b); if (r === 'redraw') return draw(); if (r) return; }
   const row = b.closest('[data-id]'), l = row ? byId(row.dataset.id) : null;
   switch (b.dataset.a) {
     case 'new': editing = blank(); return drawEditor();

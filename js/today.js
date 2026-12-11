@@ -58,9 +58,6 @@ export function body() {
   if (!t?.rows?.length) return `<div class="today-body"><div class="card ls-empty"><p><b>Noch kein Stundenplan.</b> Trag deinen Stundenplan einmal ein – dann steht hier jeden Morgen, was ansteht: deine Stunden mit „Stunde starten“ oder „Stunde planen“.</p>
       <button type="button" class="btn primary sm" data-a="tt">${icon('clock', 14)} Stundenplan eintragen</button></div>${toolsHtml()}</div>`;
   const iso = isoOf(today), slots = timetable.lessonsOn(today.getTime());
-  // nächster Schultag mit Unterricht (bis 21 Tage)
-  let nd = null, nslots = [];
-  for (let i = 1; i <= 21; i++) { const d = new Date(today); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + i); const s = timetable.lessonsOn(d.getTime()); if (s.length) { nd = d; nslots = s; break; } }
   const rest = slots.filter(r => now < r.end), hero = rest[0] || null, others = slots.filter(r => r !== hero);
   // Stunden von heute ohne Platz im Stundenplan (z. B. Vertretung) stehen auch hier
   const inTt = new Set(slots.map(r => lessonOf(r, iso)?.id).filter(Boolean));
@@ -70,8 +67,28 @@ export function body() {
     ${toolsHtml()}
     ${others.length ? `<h2 class="td-h2">${hero ? 'Weitere Stunden heute' : 'Heute'}</h2><ol class="td-list">${others.map(r => slotHtml(r, iso, now, true)).join('')}</ol>` : ''}
     ${extra.length ? `<h2 class="td-h2">Außerdem heute</h2><ol class="td-list">${extra.map(l => extraHtml(l)).join('')}</ol>` : ''}
-    ${nd ? `<h2 class="td-h2">${esc(dayLabel(nd))}</h2><ol class="td-list small">${nslots.map(r => slotHtml(r, isoOf(nd), now, false)).join('')}</ol>` : ''}
+    ${weekHtml(today, now)}
   </div>`;
+}
+// seit 2.59.0 (Lehrkraft 11.12.2026): alle Tage der Woche statt nur des nächsten Tages, oben zur nächsten Woche springen
+let weekOff = 0;
+function weekHtml(today, now) {
+  const mon = new Date(today); mon.setHours(12, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7) + 7 * weekOff);
+  // am Wochenende zeigt „diese Woche“ die kommende
+  if (!weekOff && (today.getDay() === 6 || today.getDay() === 0)) mon.setDate(mon.getDate() + 7);
+  const days = Array.from({ length: 5 }, (_, i) => { const d = new Date(mon); d.setDate(mon.getDate() + i); return d; });
+  const todayIso = isoOf(today), kw = (d => { const t = new Date(d); t.setDate(t.getDate() + 3 - ((t.getDay() + 6) % 7)); const y = new Date(t.getFullYear(), 0, 4); return 1 + Math.round(((t - y) / 864e5 - 3 + ((y.getDay() + 6) % 7)) / 7); })(mon);
+  const fmt = d => d.toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' });
+  const list = store.get().lessons?.list || [];
+  const dayHtml = d => {
+    const di = isoOf(d), slots = timetable.lessonsOn(d.getTime()), inTt = new Set(slots.map(r => lessonOf(r, di)?.id).filter(Boolean));
+    const extra = list.filter(l => l.date === di && !inTt.has(l.id)), past = di < todayIso;
+    return `<section class="td-day ${past ? 'past' : ''} ${di === todayIso ? 'is-today' : ''}"><h3 class="td-dayh">${esc(d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }))}${di === todayIso ? ' <small>heute</small>' : ''}</h3>
+      ${slots.length || extra.length ? `<ol class="td-list small">${slots.map(r => slotHtml(r, di, now, false)).join('')}${extra.map(l => extraHtml(l)).join('')}</ol>` : '<p class="muted small-text">Kein Unterricht.</p>'}</section>`;
+  };
+  return `<section class="td-week"><div class="td-weekhead"><h2 class="td-h2">${weekOff ? `KW ${kw}` : 'Diese Woche'} <small class="muted">${fmt(days[0])}–${fmt(days[4])}</small></h2>
+    <span class="td-wknav"><button type="button" class="icon-btn sm" data-a="td-wk" data-d="-1" title="Woche davor" aria-label="Woche davor">${icon('back', 16)}</button>${weekOff ? '<button type="button" class="btn ghost sm" data-a="td-wk" data-d="0">Diese Woche</button>' : ''}<button type="button" class="btn ghost sm" data-a="td-wk" data-d="1">Nächste Woche ${icon('forward', 14)}</button></span></div>
+    ${days.filter(d => weekOff || isoOf(d) !== todayIso).map(dayHtml).join('')}</section>`;
 }
 function extraHtml(l) {
   return `<li class="td-slot planned"><div class="td-time"><b>${esc((l.start || '–').replace(/^0/, ''))}</b></div>
@@ -82,6 +99,7 @@ function extraHtml(l) {
 export function click(b) {
   const a = b.dataset.a;
   if (a === 'tt') { timetable.editDialog(); return true; }
+  if (a === 'td-wk') { const d = Number(b.dataset.d); weekOff = d ? Math.max(-8, Math.min(30, weekOff + d)) : 0; return 'redraw'; }
   if (a === 'flip') { lessons.flip(lessons.byId(b.dataset.id)); return true; }
   if (a === 'start') { const l = lessons.byId(b.dataset.id); if (l) lessons.present(l); return true; }
   if (a === 'edit') { lessons.edit(b.dataset.id); return true; }

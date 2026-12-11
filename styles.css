@@ -3211,7 +3211,7 @@ body.presenting .stage-wrap.solo .widget.sl-look:not(.ov) { background: #fff; }
 .sl-two.one .sl-card .sl-imgbox { position: relative; } .sl-two.one .sl-img { position: absolute; inset: 8px; width: calc(100% - 16px); height: calc(100% - 16px); max-width: none; max-height: none; object-fit: contain; }
 
 /* 2.57.2 Fernbedienung im Vollbild: ohne Kopfzeile, Leiste und Fußzeile; große Weiter-/Zurück-Flächen unten im Daumenbereich */
-body.presenter-on .topbar, body.presenter-on .nav-bottom, body.presenter-on .foot, body.presenter-on .nowbar { display: none !important; }
+body.presenter-on .topbar, body.presenter-on .foot, body.presenter-on .nowbar { display: none !important; }
 body.presenter-on #view { padding: env(safe-area-inset-top) 12px 0; max-width: none; }
 .presenter { min-height: 100dvh; box-sizing: border-box; padding-top: 10px; gap: 10px; }
 .presenter .pr-head { order: 1; } .presenter .pr-pv { order: 2; } .presenter .pr-coming { order: 3; } .presenter .pr-timer { order: 4; }
@@ -3281,3 +3281,15 @@ body.presenter-on .toast { bottom: auto; top: calc(10px + env(safe-area-inset-to
 .ci9-list li { display: grid; grid-template-columns: 56px 1fr auto auto; gap: 8px; align-items: center; }
 .ci9-thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; background: #fff; }
 .ci-kind-neun .ci-img { object-fit: contain; max-height: 60cqh; padding: .6cqh .8cqw; }
+/* 2.59.0 – Fernbedienung: unten wieder die Bereiche (Stunden, Bildschirm, Mehr); Zurück/Weiter sitzen darüber */
+.presenter { --pr-navbar: 64px; padding-bottom: calc(var(--pr-nav) + var(--pr-navbar) + 24px + env(safe-area-inset-bottom)); }
+.presenter .pr-nav { bottom: calc(var(--pr-navbar) + 10px + env(safe-area-inset-bottom)); height: min(30dvh, 230px); }
+@media (max-width: 760px) { body.presenter-on .nav-bottom { display: grid !important; } }
+/* 2.59.0 – Heute: ganze Woche mit Wechsel zur nächsten Woche */
+.td-weekhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+.td-weekhead .td-h2 { margin: 0; }
+.td-wknav { display: inline-flex; gap: 6px; align-items: center; }
+.td-day { margin-top: 10px; } .td-day.past { opacity: .55; }
+.td-dayh { margin: 8px 0 6px; font-size: 1rem; } .td-dayh small { color: var(--accent); font-weight: 700; margin-left: 4px; }
+.fl-teams { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.fl-teams li { padding: 10px 12px; border-radius: 12px; background: var(--g-bg); color: var(--g-ink); border: 2px solid var(--g-border); display: flex; flex-direction: column; gap: 4px; font-size: 1.05rem; line-height: 1.4; }
