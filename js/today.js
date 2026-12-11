@@ -1,7 +1,7 @@
-// Seit 2.52.1: geplante Stunden lassen sich immer starten (auch vorbei oder später), die Zeit zeigt den Beginn der Stunde.
 // Startseite „Heute“ (seit 2.44.0): die Stunden des Tages aus dem Stundenplan – je mit der geplanten Stunde
 // („Stunde starten“, „Bearbeiten“) oder „Stunde planen“; Sport öffnet die Gruppen. Darunter der nächste Schultag und
 // wie viele Stunden der Woche noch nicht geplant sind. Ohne Stundenplan: Hinweis zum Eintragen.
+// Seit 2.52.1: geplante Stunden lassen sich immer starten (auch vorbei oder später), die Zeit zeigt den Beginn der Stunde.
 import * as store from './store.js';
 import * as timetable from './timetable.js';
 import * as lessons from './lessons.js';
@@ -15,15 +15,15 @@ const sum = l => l.phases.reduce((a, p) => a + (p.min || 0), 0);
 // ohne Lerngruppe (z. B. Projekt Technik, seit 2.57.5): Stunde ohne Lerngruppe am selben Tag zur selben Anfangszeit
 const lessonOf = (r, iso) => store.get().lessons?.list?.find(l => l.date === iso && (r.gid ? l.gid === r.gid : !l.gid && l.start === hmOf(r.start).padStart(5, '0'))) || null;
 
-function slotHtml(r, iso, now, big) {
+function slotHtml(r, iso, now, big, hero = false) {
   const l = lessonOf(r, iso), area = timetable.areaOf(r), sport = area === 'gruppen' && !l;
   const state = now >= r.end ? 'past' : now >= r.start - 5 * 60000 ? 'now' : 'later';
   const tpls = !l && area === 'bildschirm' && iso === todayISO() ? timetable.templatesFor(r) : [];
   let act = '', info = '';
   if (l) {
     info = `<p class="td-les"><b>${esc(l.title || 'Stunde')}</b><span class="muted">${l.phases.length} Phasen · ${sum(l)} Min.</span></p>
-      <p class="td-ph">${l.phases.map(p => `<span class="fam-${lessons.KINDS[p.kind]?.fam || 'allg'}">${esc(p.title || lessons.KINDS[p.kind]?.label || '')}</span>`).join('')}</p>`;
-    act = `<button type="button" class="btn ${big ? 'primary' : 'ghost'} sm" data-a="start" data-id="${esc(l.id)}">${icon('play', 14)} Stunde starten</button><button type="button" class="btn ghost sm" data-a="flip" data-id="${esc(l.id)}">${icon('list', 14)} Ablauf</button><button type="button" class="icon-btn sm" data-a="folder" data-id="${esc(l.id)}" title="${l.folder ? 'Ordner mit den Unterlagen öffnen (Google Drive)' : 'Unterlagen in Google Drive suchen'}" aria-label="Unterlagen in Google Drive">${icon('folder', 15)}</button><button type="button" class="btn ghost sm" data-a="edit" data-id="${esc(l.id)}">${icon('edit', 14)} Bearbeiten</button>`;
+      <p class="td-ph">${l.phases.map(p => `<span class="fam-${lessons.KINDS[p.kind]?.fam || 'allg'}">${esc(p.title || lessons.KINDS[p.kind]?.label || '')}</span>`).join('')}</p>${warnHtml(l, Math.round((r.end - r.start) / 60000))}`;
+    act = `<button type="button" class="btn ${big ? 'primary' : 'ghost'} sm ${hero ? 'td-go' : ''}" data-a="start" data-id="${esc(l.id)}">${icon('play', 14)} Stunde starten</button><button type="button" class="btn ghost sm" data-a="flip" data-id="${esc(l.id)}">${icon('list', 14)} Ablauf</button><button type="button" class="icon-btn sm" data-a="folder" data-id="${esc(l.id)}" title="${l.folder ? 'Ordner mit den Unterlagen öffnen (Google Drive)' : 'Unterlagen in Google Drive suchen'}" aria-label="Unterlagen in Google Drive">${icon('folder', 15)}</button><button type="button" class="btn ghost sm" data-a="edit" data-id="${esc(l.id)}">${icon('edit', 14)} Bearbeiten</button>`;
   } else {
     info = `<p class="td-les muted">${sport ? 'Sport – Gruppen, Teams und Hallenpläne' : tpls.length ? `${tpls.length} Bildschirm-Vorlage${tpls.length === 1 ? '' : 'n'} für heute` : 'Noch nicht geplant'}</p>`;
     act = `${big && (sport || tpls.length) ? `<button type="button" class="btn primary sm" data-a="go" data-rid="${esc(r.id)}">${icon('play', 14)} ${sport ? 'Gruppen öffnen' : 'Vorlage öffnen'}</button>` : ''}${r.gid || !sport ? `<button type="button" class="btn ${sport || tpls.length ? 'ghost' : 'primary'} sm" data-a="plan" data-subject="${esc(r.subject || '')}" data-gid="${esc(r.gid || '')}" data-date="${iso}" data-start="${hmOf(r.start).padStart(5, '0')}">${icon('plus', 14)} Stunde planen</button>` : ''}`;
@@ -34,6 +34,11 @@ function slotHtml(r, iso, now, big) {
     <div class="td-act">${act}</div></li>`;
 }
 
+// Bereitschafts-Check (seit 2.62.0, lessons.readiness): was vor der Stunde noch fehlt – in Orange unter der Stunde
+function warnHtml(l, slotMin = 0) {
+  const w = lessons.readiness(l, slotMin); if (!w.length) return '';
+  return `<ul class="td-warn">${w.slice(0, 4).map(m => `<li>${icon('x', 13)} ${esc(m)}</li>`).join('')}${w.length > 4 ? `<li>… und ${w.length - 4} weitere</li>` : ''}</ul>`;
+}
 // Schnellstart (seit 2.46.0): die Werkzeuge, die man jeden Tag braucht – ein Tipp öffnet sie im Bildschirm
 const TOOLS = [['#/bildschirm?neu=egg', 'egg', 'Ei-Timer'], ['#/bildschirm?neu=circle', 'clock', 'Kreis-Timer'], ['#/bildschirm?neu=pick', 'dice', 'Zufallsname'],
   ['#/sport', 'shuffle', 'Gruppen bilden'], ['#/bildschirm?neu=quizw', 'cards', 'Quiz'], ['#/bildschirm?checkin=wechsel&ansicht=gross', 'chat', 'Check-in'], ['#/bildschirm?neu=dcam', 'camera', 'Delay-Cam']];
@@ -63,7 +68,7 @@ export function body() {
   const inTt = new Set(slots.map(r => lessonOf(r, iso)?.id).filter(Boolean));
   const extra = (store.get().lessons?.list || []).filter(l => l.date === iso && !inTt.has(l.id));
   return `<div class="today-body">
-    ${hero ? `<p class="td-kicker">${now >= hero.start - 5 * 60000 ? 'Jetzt' : 'Als Nächstes'}</p><ol class="td-list td-hero">${slotHtml(hero, iso, now, true)}</ol>` : ''}
+    ${hero ? `<p class="td-kicker">${now >= hero.start - 5 * 60000 ? 'Jetzt' : 'Als Nächstes'}</p><ol class="td-list td-hero">${slotHtml(hero, iso, now, true, true)}</ol>` : ''}
     ${toolsHtml()}
     ${others.length ? `<h2 class="td-h2">${hero ? 'Weitere Stunden heute' : 'Heute'}</h2><ol class="td-list">${others.map(r => slotHtml(r, iso, now, true)).join('')}</ol>` : ''}
     ${extra.length ? `<h2 class="td-h2">Außerdem heute</h2><ol class="td-list">${extra.map(l => extraHtml(l)).join('')}</ol>` : ''}
@@ -92,7 +97,7 @@ function weekHtml(today, now) {
 }
 function extraHtml(l) {
   return `<li class="td-slot planned"><div class="td-time"><b>${esc((l.start || '–').replace(/^0/, ''))}</b></div>
-    <div class="td-main"><h3>${esc(l.title || 'Stunde')}</h3><p class="td-les"><span class="muted">${l.phases.length} Phasen · ${sum(l)} Min.</span></p></div>
+    <div class="td-main"><h3>${esc(l.title || 'Stunde')}</h3><p class="td-les"><span class="muted">${l.phases.length} Phasen · ${sum(l)} Min.</span></p>${warnHtml(l)}</div>
     <div class="td-act"><button type="button" class="btn primary sm" data-a="start" data-id="${esc(l.id)}">${icon('play', 14)} Stunde starten</button><button type="button" class="btn ghost sm" data-a="flip" data-id="${esc(l.id)}">${icon('list', 14)} Ablauf</button><button type="button" class="icon-btn sm" data-a="folder" data-id="${esc(l.id)}" title="${l.folder ? 'Ordner mit den Unterlagen öffnen (Google Drive)' : 'Unterlagen in Google Drive suchen'}" aria-label="Unterlagen in Google Drive">${icon('folder', 15)}</button><button type="button" class="btn ghost sm" data-a="edit" data-id="${esc(l.id)}">${icon('edit', 14)} Bearbeiten</button></div></li>`;
 }
 

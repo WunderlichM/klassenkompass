@@ -3324,3 +3324,8 @@ body.tab-away .nowbar, body.tab-away .float-nav { display: none !important; }
 .probe-badge a { color: #fff; font-weight: 600; text-decoration: underline; }
 body.presenting .probe-badge { bottom: 4px; opacity: .55; }
 .imp-warn { color: #9a6a00; } @media screen { [data-theme="dark"] .imp-warn { color: #e8b84a; } }
+/* 2.62.0: Heute – großer Startknopf in der nächsten Stunde, Bereitschafts-Check */
+.td-hero .td-act .btn.td-go { font-size: 20px; padding: 14px 26px; border-radius: 14px; }
+.td-warn { list-style: none; margin: 8px 0 0; padding: 8px 12px; border-radius: 10px; background: #fff4e0; color: #8a5300; font-size: 14px; display: grid; gap: 3px; }
+.td-warn li { display: flex; gap: 6px; align-items: baseline; }
+[data-theme="dark"] .td-warn { background: #3a2c14; color: #f1c27a; }

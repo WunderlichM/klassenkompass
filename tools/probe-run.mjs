@@ -94,6 +94,23 @@ try {
           const de = document.documentElement, res = [];
           if (de.scrollHeight > innerHeight + 2) res.push(`Seite ${de.scrollHeight - innerHeight}px zu hoch`);
           if (de.scrollWidth > innerWidth + 2) res.push(`Seite ${de.scrollWidth - innerWidth}px zu breit`);
+          // Objekte der Folie (seit 2.62.0): ragt eins aus der Bühne, oder ist Inhalt abgeschnitten (Text/Bild außerhalb seines Objekts)?
+          const stage = document.querySelector('#stage-wrap'), sr = stage?.getBoundingClientRect();
+          const name = w => (w.querySelector('.w-title, .w-head, h2, h3')?.textContent || w.className.split(' ').find(c => c !== 'widget') || 'Objekt').trim().slice(0, 30);
+          document.querySelectorAll('#stage .widget').forEach(w => {
+            const r = w.getBoundingClientRect(); if (!r.width || !sr) return;
+            if (r.left < sr.left - 2 || r.top < sr.top - 2 || r.right > sr.right + 2 || r.bottom > sr.bottom + 2) res.push(`„${name(w)}“ ragt aus der Folie`);
+            let cut = 0;
+            w.querySelectorAll('*').forEach(el => {
+              if (el.children.length && el.tagName !== 'BUTTON') return;
+              const t = el.tagName === 'IMG' || el.tagName === 'svg' || el.tagName === 'CANVAS' || (el.textContent || '').trim();
+              if (!t) return;
+              const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || cs.display === 'none' || +cs.opacity === 0) return;
+              const e = el.getBoundingClientRect(); if (!e.width || !e.height) return;
+              if (e.bottom > r.bottom + 4 || e.right > r.right + 4 || e.top < r.top - 4) cut++;
+            });
+            if (cut) res.push(`„${name(w)}“: ${cut} Element(e) abgeschnitten`);
+          });
           return res;
         });
         const name = `${vname}_${String(i + 1).padStart(2, '0')}_${l.phases[i].kind}.png`;

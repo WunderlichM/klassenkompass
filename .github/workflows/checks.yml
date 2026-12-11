@@ -1,0 +1,34 @@
+# Prüfungen bei jedem Push und Pull Request (seit 2.62.0): node tools/check.mjs und ein Probelauf der Beispielstunde.
+name: Prüfungen
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Prüfungen (tools/check.mjs)
+        run: node tools/check.mjs
+  probelauf:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright
+        run: npm i -g playwright && npx playwright install --with-deps chromium
+      - name: Probelauf der Beispielstunde (16:9 und Breitformat)
+        run: NODE_PATH=$(npm root -g) node tools/probe-run.mjs docs/beispiele/Beispielstunde.kk.json docs/beispiele/Beispiel-Quiz.json --aus probelauf
+      - name: Bildschirmfotos
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: probelauf
+          path: probelauf
+          retention-days: 7

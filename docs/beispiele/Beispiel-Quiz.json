@@ -1,0 +1,35 @@
+{
+ "sets": [
+  {
+   "title": "Beispiel: Werkzeugkunde",
+   "questions": [
+    {
+     "text": "Womit sägt man Holz quer zur Faser?",
+     "options": [
+      "Feinsäge",
+      "Feile",
+      "Raspel",
+      "Zange"
+     ],
+     "correct": "A",
+     "part": 1
+    },
+    {
+     "text": "Beim Bohren trägt man eine Schutzbrille.",
+     "correct": true,
+     "part": 1
+    },
+    {
+     "text": "Wozu dient eine Schraubzwinge?",
+     "options": [
+      "Bohren",
+      "Festhalten",
+      "Messen"
+     ],
+     "correct": "B",
+     "part": 2
+    }
+   ]
+  }
+ ]
+}

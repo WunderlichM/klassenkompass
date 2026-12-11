@@ -1,0 +1,159 @@
+{
+ "lessons": [
+  {
+   "date": "2027-01-14",
+   "group": "6ab · Technik",
+   "title": "Beispielstunde mit allen Phasenarten",
+   "start": "07:50",
+   "follow": true,
+   "phases": [
+    {
+     "kind": "ankommen",
+     "min": 3,
+     "must": [
+      "Vor der Tür warten.",
+      "Nur das Mäppchen mitnehmen."
+     ]
+    },
+    {
+     "kind": "angebot",
+     "min": 2
+    },
+    {
+     "kind": "checkin",
+     "min": 3,
+     "must": "Wie geht es dir heute? Nenne eine Zahl von 1 bis 5.",
+     "imgs": [
+      "potm:checkin_pizza"
+     ]
+    },
+    {
+     "kind": "quiz",
+     "min": 4,
+     "title": "Wiederholung: Kartenquiz",
+     "set": "Beispiel: Werkzeugkunde",
+     "part": 1
+    },
+    {
+     "kind": "wiederholung",
+     "min": 3,
+     "must": "Womit sägt man quer zur Faser?",
+     "extra": [
+      "Feinsäge",
+      "Feile",
+      "Raspel",
+      "Zange"
+     ],
+     "sol": "A",
+     "imgs": [
+      "potm:feinsaege",
+      "",
+      "",
+      ""
+     ]
+    },
+    {
+     "kind": "werkstueck",
+     "min": 2,
+     "title": "Werkstück heute: Katamaran",
+     "must": [
+      "Anzeichnen",
+      "Sägen",
+      "Feilen",
+      "Bohren"
+     ],
+     "cur": 2,
+     "imgs": [
+      "potm:katamaran"
+     ]
+    },
+    {
+     "kind": "bild",
+     "min": 3,
+     "title": "Stiller Impuls",
+     "must": "Was ist das?",
+     "build": true,
+     "imgs": [
+      "potm:schleifklotz",
+      "potm:schleifpapier_foto"
+     ]
+    },
+    {
+     "kind": "frage",
+     "min": 3,
+     "title": "Frage mit Lösung",
+     "must": [
+      "Warum schleift man mit der Faser?",
+      "→ Sonst gibt es Kratzer quer zur Maserung."
+     ]
+    },
+    {
+     "kind": "text",
+     "min": 2,
+     "title": "Zwischenstopp",
+     "must": [
+      "Werkzeug ablegen.",
+      "Zuhören."
+     ]
+    },
+    {
+     "kind": "vorarbeit",
+     "min": 2
+    },
+    {
+     "kind": "gruppen",
+     "min": 2,
+     "view": "tische"
+    },
+    {
+     "kind": "arbeit",
+     "min": 25,
+     "title": "Arbeitsphase",
+     "must": [
+      "1. Platten anzeichnen.",
+      "2. Ablängen."
+     ],
+     "extra": "Kanten brechen.",
+     "material": [
+      "Feinsäge",
+      "Flachfeile"
+     ],
+     "help": "Hilfeheft S. 10"
+    },
+    {
+     "kind": "kurztest",
+     "min": 5,
+     "must": "Beantworte die drei Fragen auf dem Blatt."
+    },
+    {
+     "kind": "vortrag",
+     "min": 5,
+     "must": "Stelle dein Ergebnis vor.",
+     "extra": "1–12"
+    },
+    {
+     "kind": "pause",
+     "min": 5
+    },
+    {
+     "kind": "spiel",
+     "min": 5,
+     "must": [
+      "Zwei Teams.",
+      "Wer den Ball fängt, darf werfen."
+     ]
+    },
+    {
+     "kind": "aufraeumen",
+     "min": 10
+    },
+    {
+     "kind": "abschluss",
+     "min": 6,
+     "title": "Abschluss",
+     "must": "Was hat heute gut geklappt?"
+    }
+   ]
+  }
+ ]
+}

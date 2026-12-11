@@ -63,6 +63,31 @@ const fmtHM = mins => `${Math.floor(mins / 60)}:${pad(mins % 60)}`;
 const dateLabel = iso => { if (!iso) return 'ohne Datum'; const d = new Date(iso + 'T12:00:00'); return d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }); };
 
 // Stunde für eine Lerngruppe an einem Tag (für den Stundenplan)
+// Bereitschafts-Check (seit 2.62.0): Was fehlt, bevor die Stunde läuft? Steht in „Heute“ unter der Stunde, damit es
+// vor dem Unterricht auffällt und nicht erst am Beamer. Ergebnis: Liste kurzer Hinweise (leer = alles da).
+export function readiness(l, slotMin = 0) {
+  if (!l) return [];
+  const out = [], q = store.get().quiz, low = v => String(v || '').trim().toLowerCase();
+  const needsGroup = l.phases.some(p => ['gruppen', 'aufraeumen', 'quiz'].includes(p.kind));
+  if (!l.gid && needsGroup) out.push('Keine Lerngruppe verknüpft – Gruppen, Dienste und Teams bleiben leer.');
+  else if (l.gid && !groups.byId(l.gid)) out.push('Die Lerngruppe der Stunde gibt es nicht mehr.');
+  l.phases.forEach((p, i) => {
+    const at = `Phase ${i + 1}`;
+    if (p.kind === 'quiz') {
+      if (!p.set) out.push(`${at}: Quiz ohne Fragensatz.`);
+      else if (!boardOf(p)) {
+        const t = (q.sets || []).find(x => low(x.title) === low(p.set));
+        if (!t) out.push(`${at}: Fragensatz „${p.set}“ fehlt.`);
+        else if (p.part && !t.questions.some(x => x.part === p.part)) out.push(`${at}: „${p.set}“ hat keine Fragen in Abschnitt ${p.part}.`);
+      }
+    }
+    if (p.kind === 'spiel' && p.hall && !hall.planList().some(x => x.id === p.hall)) out.push(`${at}: Der Hallenplan fehlt.`);
+    (p.imgs || []).forEach(v => { if (v && !images.knownImg(v)) out.push(`${at}: Bild „${v}“ gibt es nicht.`); });
+  });
+  const total = l.phases.reduce((a, p) => a + (p.min || 0), 0);
+  if (slotMin && Math.abs(total - slotMin) > 5) out.push(`Die Phasen dauern ${total} Min., die Stunde im Stundenplan ${slotMin} Min.`);
+  return [...new Set(out)];
+}
 export function forGroupOn(gid, iso = todayISO()) { return data().list.find(l => l.gid === gid && l.date === iso) || null; }
 // Anfangszeit aus dem Stundenplan (Datum und Lerngruppe)
 function startFromTimetable(iso, gid) {
