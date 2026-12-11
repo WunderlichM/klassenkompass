@@ -3214,7 +3214,7 @@ body.presenting .stage-wrap.solo .widget.sl-look:not(.ov) { background: #fff; }
 body.presenter-on .topbar, body.presenter-on .foot, body.presenter-on .nowbar { display: none !important; }
 body.presenter-on #view { padding: env(safe-area-inset-top) 12px 0; max-width: none; }
 .presenter { min-height: 100dvh; box-sizing: border-box; padding-top: 10px; gap: 10px; }
-.presenter .pr-head { order: 1; } .presenter .pr-pv { order: 2; } .presenter .pr-coming { order: 3; } .presenter .pr-timer { order: 4; }
+.presenter .pr-head { order: 1; } .presenter .pr-pv { order: 2; } .presenter .pr-coming { order: 3; } .presenter .pr-fit, .presenter .pr-timer { order: 4; }
 .presenter .pr-mic { order: 5; } .presenter .pr-nav { order: 6; } .presenter .pr-list { order: 7; } .presenter .pr-foot { order: 8; }
 .presenter .pr-head h1 { font-size: 1.3rem; }
 .presenter .pr-nav { flex: 1 0 auto; min-height: 190px; grid-template-columns: 1fr 1.7fr; gap: 12px; }
@@ -3338,3 +3338,5 @@ body.presenting .probe-badge { bottom: 4px; opacity: .55; }
 .cl-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
 .cl-row:hover { background: var(--line); } .cl-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cl-hint { background: var(--surface-2, #f3efe6); border-radius: 10px; padding: 8px 12px; font-size: 14px; }
+/* Timer nach der Restzeit der Stunde (seit 2.65.0) */
+.presenter .pr-fit { margin: 0; font-size: 13.5px; color: var(--muted); text-align: center; }

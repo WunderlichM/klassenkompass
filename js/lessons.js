@@ -197,17 +197,14 @@ function buildPhase0(l, idx, now) {
     default: ws.push(task({ must: p.must, extra: '', material: '', help: '' }, { must: titleOf(p), extra: '', material: '', help: '' }));
   }
   if (hasTimer) {
-    // Seit 2.46.2 passt sich der Timer der Uhr an: Während der Stunde (Tag der Stunde, mit Anfangszeit) endet er zur
-    // geplanten Endzeit der Phase – wer früher weiterklickt, bekommt mehr Zeit, wer später kommt, weniger. Ist die Zeit
-    // der Phase schon um oder hat die Stunde noch nicht begonnen, läuft er mit der geplanten Länge.
-    const win = phaseWindow(l, idx, now), first = phaseWindow(l, 0, now);
-    const fit = win && first && now >= first[0] - 5 * 60000 && win[1] - now >= 60000;
-    const dur = fit ? Math.round((win[1] - now) / 1000) * 1000 : ms;
+    // Seit 2.46.2 passt sich der Timer der Uhr an, seit 2.65.0 an die Restzeit der ganzen Stunde (Lehrkraft 11.12.2026):
+    // siehe fitDuration – die Stunde soll pünktlich enden, Aufräumen, Abschluss und Pause behalten ihre Minuten.
+    const dur = fitDuration(l, idx, now) ?? ms;
     // seit 2.49.0 ohne Stundenablauf daneben (der steht auf „Heute im Angebot“); beim Aufräumen darunter, wer Dienst hat
     const duty = p.kind === 'aufraeumen' && l.gid && groups.byId(l.gid);
     // seit 2.57.3: Vortrag mit Zufallszahl (z. B. „1–12“) – wer als Nächstes vorträgt, rechts unter dem Timer (Lehrkraft 11.12.2026)
     const rng = p.kind === 'vortrag' && /^\s*(\d{1,3})\s*(?:-|–|bis)\s*(\d{1,3})\s*$/.exec(p.extra || '');
-    const tm = { id: uid(), label: timer === 'egg' ? 'Ei' : 'Kreis', type: 'timer', look: 'sl', fam: K.fam, style: timer === 'egg' ? 'egg' : 'circle', durationMs: dur, remainingMs: dur, endsAt: now + dur, sound: true };
+    const tm = { id: uid(), label: timer === 'egg' ? 'Ei' : 'Kreis', type: 'timer', look: 'sl', fam: K.fam, style: timer === 'egg' ? 'egg' : 'circle', durationMs: dur, remainingMs: dur, endsAt: now + dur, sound: true, ...(Math.abs(dur - ms) >= 60000 ? { fit: [Math.round(dur / 60000), Math.round(ms / 60000)] } : {}) };
     if (ws[0].type === 'task') {
       // seit 2.55.0 (Rückmeldung 10.12.2026): Die Karte füllt den ganzen Bildschirm, Timer (und Dienste) liegen als kleine
       // Karten oben rechts darüber; die Karte lässt dort Platz (ovt: oben in der Materialspalte, ovr: rechts)
@@ -372,6 +369,22 @@ function phaseWindow(l, idx, now) {
   const d = new Date(now); d.setHours(0, 0, 0, 0);
   let t = s; for (let i = 0; i < idx; i++) t += l.phases[i].min || 0;
   return [d.getTime() + t * 60000, d.getTime() + (t + (l.phases[idx].min || 0)) * 60000];
+}
+// Timerlänge (ms) nach der Restzeit der Stunde (seit 2.65.0); null = geplante Länge (anderer Tag, keine Anfangszeit,
+// Stunde hat noch nicht begonnen oder ist schon vorbei). Stundenende = Anfangszeit + alle Phasen.
+// Feste Phasen (Aufräumen, Abschluss, Pause) behalten ihre Minuten (früher dran: bis zur geplanten Endzeit).
+// Die übrige Zeit bis zum Ende, abzüglich der festen Phasen danach, wird anteilig auf diese und die restlichen
+// übrigen Phasen verteilt – wer hinterher ist, bekommt kürzere Arbeitsphasen, wer vorne liegt, längere. Mindestens 3 Min.
+export const FIXED_KINDS = new Set(['aufraeumen', 'abschluss', 'pause']);
+export function fitDuration(l, idx, now = clockNow()) {
+  const p = l.phases[idx], win = p && phaseWindow(l, idx, now), first = phaseWindow(l, 0, now), last = phaseWindow(l, l.phases.length - 1, now);
+  if (!win || !first || !last || now < first[0] - 5 * 60000 || now >= last[1]) return null;
+  const plan = Math.max(1, p.min || KINDS[p.kind].min) * 60000, rest = l.phases.slice(idx + 1);
+  if (FIXED_KINDS.has(p.kind)) return Math.max(plan, Math.round((win[1] - now) / 1000) * 1000);
+  const fixedAfter = rest.filter(x => FIXED_KINDS.has(x.kind)).reduce((a, x) => a + (x.min || 0), 0) * 60000;
+  const flexAfter = rest.filter(x => !FIXED_KINDS.has(x.kind)).reduce((a, x) => a + (x.min || 0), 0) * 60000;
+  const budget = last[1] - now - fixedAfter, floor = Math.min(plan, 3 * 60000);
+  return Math.max(floor, Math.round(budget * plan / (plan + flexAfter) / 1000) * 1000);
 }
 // Phase nach der Uhr (nur am Tag der Stunde und mit Anfangszeit); null = keine
 export function phaseByClock(l, now = clockNow()) {

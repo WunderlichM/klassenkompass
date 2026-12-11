@@ -2,6 +2,10 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.65.0
+
+- **Timer nach der Restzeit der Stunde (`lessons.fitDuration`):** Am Tag der Stunde mit Anfangszeit soll die Stunde pünktlich enden (Anfangszeit + alle Phasen). Aufräumen, Abschluss und Pause behalten ihre Minuten. Die übrige Zeit bis zum Ende wird anteilig auf die laufende und die restlichen Phasen verteilt, mindestens 3 Min. je Phase. Bisher lief der Timer bis zur geplanten Endzeit der Phase und, wenn die schon vorbei war, wieder mit voller Länge. Weicht der Timer ab, steht auf der Fernbedienung zum Beispiel „Hinter dem Plan: Timer 20 statt 30 Min.“.
+
 ## Neu in 2.64.0
 
 - **Fehlerprotokoll (`js/errlog.js`):** Fehler der App und gelbe Hinweise landen mit Bereich (z. B. „bildschirm (Folie)“), Gerät (PC oder Handy/Tablet mit Fenstergröße) und Version in `public.error_log` im eigenen Konto. Ohne Namen und ohne Inhalte: Text in Anführungszeichen und lange Kennungen werden entfernt, höchstens 20 Meldungen je Sitzung. Nicht im Probelauf und nicht ohne Konto. Datenbank: `supabase/setup.sql`, Abschnitt „Fehlerprotokoll“.
