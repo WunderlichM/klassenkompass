@@ -23,6 +23,7 @@ import { startSet as quizStartSet } from './quiz.js';
 import { startBoard as jeoStartBoard } from './jeopardy.js';
 import { create as lgwCreate } from './lgwidget.js';
 import * as exporter from './export.js';
+import * as hall from './hall.js';
 
 // Phasenarten: Name, Folienart (Farbe wie in der POTM: info blau, allg grün, auftrag terrakotta), Felder, Standardminuten, Timer
 export const KINDS = {
@@ -44,6 +45,8 @@ export const KINDS = {
   werkstueck: { label: 'Werkstück heute', fam: 'info', fields: { must: 'Arbeitsfolge (eine Zeile je Schritt)', extra: 'Maße und Hinweise (unter dem Bild)' }, min: 3, timer: 'none', imgs: 1, slide: true },
   bild: { label: 'Erklärbild / Tafelbild / Bildfolge', fam: 'info', fields: { must: 'Text (optional; je Bild eine Zeile = Bildfolge)' }, min: 5, timer: 'none', imgs: 4, slide: true },
   // seit 2.45.0: Frage mit Lösung per Klick (POTM 17 Wiederholung, 19 Abschluss – Methode)
+  // seit 2.58.0 für Sport: Spiel oder Station mit Hallenplan und Regeln als Folie (Lehrkraft 11.12.2026)
+  spiel: { label: 'Spiel / Station (Hallenplan)', fam: 'auftrag', fields: { must: 'Ablauf und Regeln in Stichpunkten (leer = Regeln des Hallenplans)', extra: 'Variation oder Hinweis (optional)' }, min: 10, timer: 'circle' },
   frage: { label: 'Frage mit Lösung', fam: 'allg', fields: { must: 'Fragen (Lösung in eigener Zeile mit → davor)', extra: 'Antwortform, z. B. „Erst still denken – dann Finger zeigen.“' }, min: 5, timer: 'none', imgs: 4, slide: true },
 };
 // Reihenfolge der Knöpfe „Phase hinzufügen“ (wie der Ablauf einer Stunde)
@@ -56,7 +59,7 @@ function quizLabel(p) {
   const n = t ? t.questions.filter(q => q.options.length >= 2 && (!p.part || q.part === p.part)).length : 0;
   return `Kartenquiz${p.set ? ': ' + p.set : ''}${p.part ? ` · Abschnitt ${p.part}` : ''}${n ? ` · ${n} ${n === 1 ? 'Frage' : 'Fragen'}` : ''}`;
 }
-const ADD_ORDER = ['ankommen', 'angebot', 'checkin', 'wiederholung', 'frage', 'werkstueck', 'text', 'bild', 'vorarbeit', 'arbeit', 'kurztest', 'vortrag', 'aufraeumen', 'gruppen', 'quiz', 'abschluss', 'pause'];
+const ADD_ORDER = ['ankommen', 'angebot', 'checkin', 'wiederholung', 'frage', 'werkstueck', 'text', 'bild', 'vorarbeit', 'arbeit', 'kurztest', 'vortrag', 'aufraeumen', 'gruppen', 'spiel', 'quiz', 'abschluss', 'pause'];
 // Bausteine: Vorgabe aus den KWS-Vorlagen (Stand 12.11.2026), in „Bausteine“ änderbar
 export const BLOCKS = {
   // seit 2.51.0 als kurze Stichpunkte (Rückmeldung 10.12.2026: wenige Wörter je Punkt)
@@ -177,6 +180,8 @@ function buildPhase0(l, idx, now) {
       ws.push({ id: uid(), label: 'Check-in', ...c, ...look(titleOf(p), 'allg'), x: 20, y: 20, width: 860, height: 680 }); break;
     }
     case 'arbeit': ws.push(task({ must: p.must, extra: p.extra, material: p.material, help: p.help })); break;
+    // seit 2.58.0: Hallenplan groß, daneben Ablauf und Regeln (ohne eigene Stichpunkte die Regeln des Hallenplans)
+    case 'spiel': ws.push({ id: uid(), label: titleOf(p), type: 'slide', fam: 'auftrag', head: titleOf(p), layout: 'hall', planId: p.hall || '', hint: textLines(p.extra).join(' · '), items: textLines(p.must).slice(0, 8).map(t => ({ t: noDot(t.replace(/^\d+[.)]\s*/, '')) })), x: 20, y: 20, width: 860, height: 680 }); break;
     // seit 2.51.0 ohne Dienstnamen auf der Karte, wenn rechts die Einteilung steht (Rückmeldung 10.12.2026)
     case 'aufraeumen': { const duty = hasTimer && l.gid && groups.byId(l.gid), ex = duty ? '' : lines(p.extra, 'dienste'); ws.push(task({ must: lines(p.must, 'aufraeumen'), extra: ex.trim() ? ex : '', material: '', help: '' }, { must: 'Aufräumen', extra: 'Dienste', material: '', help: '' })); break; }
     case 'ankommen': case 'vorarbeit': ws.push(task({ must: lines(p.must, K.block), extra: '', material: '', help: '' }, { must: titleOf(p), extra: '', material: '', help: '' })); break;
@@ -299,7 +304,9 @@ function slideWidget(l, p) {
   if (p.kind === 'abschluss') {
     const t = textLines(p.must);
     // ohne eigene Fragen: Arbeitsübersicht (Standard); eigene Fragen bekommen Bilder nach ihren Stichwörtern
-    if (!t.length) return { ...base, layout: 'two', hint: AF_AUE.hint, items: AF_AUE.items, alt: 0, alts: [AF_AUE, ...ABSCHLUSS_FORMS] };
+    const g0 = groups.list().find(x => x.id === l.gid), tech0 = !g0 || /technik/i.test(`${g0.subject || ''} ${g0.name || ''}`);
+    // ohne eigene Fragen: Technik die Arbeitsübersicht, andere Fächer (z. B. Sport, seit 2.58.0) die erste Abschlussform
+    if (!t.length) { const al = tech0 ? [AF_AUE, ...ABSCHLUSS_FORMS] : [...ABSCHLUSS_FORMS, AF_AUE]; return { ...base, layout: 'two', hint: al[0].hint, items: al[0].items, alt: 0, alts: al }; }
     const own = (p.imgs || []).some(Boolean), hint = textLines(p.extra).join(' ') || 'Erst still denken – dann antworten alle gleichzeitig.';
     const items = [0, 1].map(i => ({ t: t[i] || (i ? 'Frage zum zweiten Lernziel' : 'Frage zum ersten Lernziel'), img: own ? imgs[i] || '' : abschlussImg(t[i] || '', i) }));
     // Technik: die Arbeitsübersicht kommt zuerst, die eigenen Fragen sind die zweite Form (Pfeil bzw. „Zufall“);
@@ -325,6 +332,18 @@ export function show(l, idx, { from, big = false } = {}) {
   store.update(s => { s.screen.background = 'paper'; s.screen.widgets = buildPhase(l, idx); s.screen.lesson = { id: l.id, idx }; });
   if (!location.hash.startsWith('#/bildschirm')) location.hash = '#/bildschirm' + (big ? '?ansicht=gross' : '');   // Große Ansicht über den Direktlink (navigate setzt sie sonst zurück)
   if (before) toast(`${l.title || 'Stunde'} – ${titleOf(p)}.`, { action: 'Rückgängig', onAction: () => store.update(s => { s.screen.background = before.background; s.screen.widgets = before.widgets; delete s.screen.lesson; }) });
+}
+// seit 2.58.0 (Lehrkraft 11.12.2026, Sport): Ablauf zum Durchschauen – alle Folien der Stunde untereinander mit Uhrzeit,
+// z. B. auf dem Handy in der Halle; nichts ändert sich am Bildschirm
+export function flip(l) {
+  if (!l) return;
+  const s0 = hm(l.start), w = Math.max(280, Math.min(900, innerWidth - 72));
+  let t = 0;
+  const rows = l.phases.map((p, i) => { const at = s0 !== null ? fmtHM(s0 + t) : ''; t += p.min || 0;
+    let pv = ''; try { pv = previewHtml(buildPhase(l, i), { width: w }); } catch { pv = ''; }
+    return `<li class="fl-item"><p class="fl-head"><b>${at ? esc(at) + ' · ' : ''}${esc(titleOf(p))}</b><span class="muted">${p.min || 0} Min.</span></p>${pv}</li>`; }).join('');
+  dialog({ title: `Ablauf: ${l.title || 'Stunde'}`, wide: true, submit: null, cancel: 'Schließen', body: `<ol class="fl-list">${rows}</ol>`,
+    onOpen: el => { images.hydrate(el); el.querySelectorAll('.hall-mini').forEach(hall.hydrateSvg); } });
 }
 export function present(l, idx) {
   // Seit 2.46.2 ohne Sprung nach der Uhr: Beginn mit der ersten Phase, eine schon laufende Stunde geht an ihrer Stelle weiter
@@ -423,7 +442,7 @@ function lessonRow(l) {
   const g = groupName(l), sum = l.phases.reduce((a, p) => a + (p.min || 0), 0);
   return `<li class="ls-row" data-id="${esc(l.id)}"><div class="ls-meta"><b>${esc(dateLabel(l.date))}${l.start ? ' · ' + esc(l.start) : ''}</b><span>${esc(g || 'ohne Lerngruppe')}</span></div>
     <div class="ls-main"><b>${esc(l.title || 'Stunde')}</b><span class="muted">${l.phases.length} Phasen · ${sum} Min. · ${esc(l.phases.map(titleOf).slice(0, 6).join(' · '))}${l.phases.length > 6 ? ' …' : ''}</span></div>
-    <div class="ls-act"><button type="button" class="btn primary sm" data-a="present" title="Wie in PowerPoint: Klick, Leertaste oder → weiter, ← zurück">${icon('play', 14)} Stunde starten</button><button type="button" class="btn ghost sm" data-a="edit">${icon('edit', 14)} Bearbeiten</button><button type="button" class="icon-btn sm" data-a="folder" title="${l.folder ? 'Ordner mit den Unterlagen öffnen (Google Drive)' : 'Unterlagen in Google Drive suchen (Ordner mit dem Datum)'}">${icon('folder', 15)}</button><button type="button" class="icon-btn sm" data-a="dl" title="Folien herunterladen (PDF oder JPG)">${icon('download', 15)}</button><button type="button" class="icon-btn sm" data-a="copy" title="Kopieren">${icon('layers', 15)}</button><button type="button" class="icon-btn sm" data-a="del" title="Löschen">${icon('trash', 15)}</button></div></li>`;
+    <div class="ls-act"><button type="button" class="btn primary sm" data-a="present" title="Wie in PowerPoint: Klick, Leertaste oder → weiter, ← zurück">${icon('play', 14)} Stunde starten</button><button type="button" class="btn ghost sm" data-a="flip" title="Alle Folien untereinander ansehen">${icon('list', 14)} Ablauf</button><button type="button" class="btn ghost sm" data-a="edit">${icon('edit', 14)} Bearbeiten</button><button type="button" class="icon-btn sm" data-a="folder" title="${l.folder ? 'Ordner mit den Unterlagen öffnen (Google Drive)' : 'Unterlagen in Google Drive suchen (Ordner mit dem Datum)'}">${icon('folder', 15)}</button><button type="button" class="icon-btn sm" data-a="dl" title="Folien herunterladen (PDF oder JPG)">${icon('download', 15)}</button><button type="button" class="icon-btn sm" data-a="copy" title="Kopieren">${icon('layers', 15)}</button><button type="button" class="icon-btn sm" data-a="del" title="Löschen">${icon('trash', 15)}</button></div></li>`;
 }
 // Unterlagen der Stunde (seit 2.50.0): gespeicherter Link zum Ordner, sonst die Suche in Google Drive nach dem Datum
 // im Ordnernamen (Ablage in KWS: „2026.12.10 - Thema“) – findet den Stundenordner ohne Einrichten
@@ -506,6 +525,12 @@ function blank(o = {}) {
     a.title = 'Projektarbeit'; a.min = Math.max(10, 45 - phases.reduce((n, p) => n + (p === a ? 0 : p.min || 0), 0));
     return { id: uid(), date, gid: '', title: o.subject, start: o.start || '', follow: true, phases };
   }
+  // Sport (seit 2.58.0): Aufwärmen, Hauptteil, Abschlussspiel als Spiel / Station mit Hallenplan, dann Abschluss
+  if (groups.isSport(g)) {
+    const sp = (title, min) => ({ ...ph('spiel'), title, min });
+    return { id: uid(), date, gid: g.id, title: '', start: o.start || startFromTimetable(date, g.id), follow: true,
+      phases: [{ ...ph('text'), title: 'Begrüßung', min: 5, must: 'Thema der Stunde\nWas heute wichtig ist' }, sp('Aufwärmen', 10), sp('Hauptteil', 20), sp('Abschlussspiel', 10), { ...ph('abschluss'), min: 5 }] };
+  }
   return { id: uid(), date, gid: g?.id || '', title: '', start: o.start || startFromTimetable(date, g?.id), follow: true,
     phases: ['ankommen', 'angebot', 'checkin', 'vorarbeit', 'arbeit', 'aufraeumen', 'quiz', 'abschluss'].map(ph) };
 }
@@ -552,6 +577,7 @@ function drawEditor() {
         return id && !images.knownImg(id) ? `<span class="ph-img missing" title="Dieses Bild gibt es in der App nicht: ${esc(id)}"><small>fehlt</small><button type="button" class="icon-btn xs" data-p="img-del" data-k="${k}" aria-label="Bild entfernen">${icon('x', 12)}</button></span>` : id ? `<span class="ph-img"><img data-img="${esc(id)}" alt=""><small>${lab}</small><button type="button" class="icon-btn xs" data-p="img-del" data-k="${k}" aria-label="Bild entfernen">${icon('x', 12)}</button></span>` : `<button type="button" class="ph-img add" data-p="img" data-k="${k}">${icon('plus', 14)}<small>${lab}</small></button>`; }).join('')}<span class="muted small-text">Bild aus Datei – transparente PNG bleiben transparent</span></div>` : ''}
       ${p.kind === 'wiederholung' ? `<label class="field ph-inline">Richtige Antwort<select class="select sm" data-f="sol"><option value="-1">– keine (ohne Aufdecken) –</option>${[0, 1, 2, 3].map(i => `<option value="${i}" ${p.sol === i ? 'selected' : ''}>${'ABCD'[i]}</option>`).join('')}</select><small class="muted">Der erste Klick deckt sie auf, der nächste blättert weiter.</small></label>` : ''}
       ${p.kind === 'werkstueck' ? `<label class="field ph-inline">Heute bei Schritt<select class="select sm" data-f="cur"><option value="-1">– noch keiner –</option>${String(p.must || '').split('\n').filter(x => x.trim()).map((x, i) => `<option value="${i}" ${p.cur === i ? 'selected' : ''}>${i + 1}. ${esc(x.trim().slice(0, 40))}</option>`).join('')}</select><small class="muted">Davor: erledigt, dieser: heute, danach: offen.</small></label>` : ''}
+      ${p.kind === 'spiel' ? `<label class="field ph-inline">Hallenplan<select class="select sm" data-f="hall"><option value="">– ohne Hallenplan –</option>${hall.planList().map(x => `<option value="${esc(x.id)}" ${x.id === p.hall ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select></label>` : ''}
       ${p.kind === 'gruppen' ? `<label class="field ph-inline">Ansicht<select class="select sm" data-f="view"><option value="plan" ${p.view === 'plan' ? 'selected' : ''}>Fester Sitzplan im Raum</option><option value="tische" ${!p.view || p.view === 'tische' ? 'selected' : ''}>Gruppentische (gemischt)</option><option value="teams" ${p.view === 'teams' ? 'selected' : ''}>Teams (z. B. vor Jeopardy)</option></select></label><p class="muted small-text">Zeigt die Lerngruppe der Stunde. Namen antippen = fehlt heute; Tische und Teams passen sich an.</p>` : ''}
       ${KINDS[p.kind]?.slide ? `<label class="field ph-inline">Link <small class="muted">(z. B. Video in Google Drive – auf der Folie als Knopf „Öffnen“)</small><input class="input sm" type="url" data-f="url" value="${esc(p.url || '')}" placeholder="https://drive.google.com/file/d/…"></label>` : ''}
       ${p.kind === 'text' ? `<label class="check"><input type="checkbox" data-f="build" ${p.cur >= 0 ? 'checked' : ''}> Bilder Stück für Stück einblenden (stiller Impuls)</label>` : ''}${p.kind === 'bild' ? `<label class="check"><input type="checkbox" data-f="grid" ${p.grid ? 'checked' : ''}> Kariert wie ein Tafelbild</label> <label class="check"><input type="checkbox" data-f="build" ${p.cur >= 0 ? 'checked' : ''}> Stück für Stück einblenden (stiller Impuls)</label><small class="muted">Bilder als Ebenen gleicher Größe (transparente PNG): jeder Klick legt das nächste darüber, danach erscheint der Text.</small>` : ''}
@@ -578,7 +604,7 @@ function drawEditor() {
       <p class="ls-sum ${avail !== null && sum > avail ? 'warn' : ''}">${sum} Min. geplant${avail !== null ? ` von ${avail} Min. laut Stundenplan` : ''}${end ? ` · Ende ${end}` : ''}</p>
     </div>
     <ol class="ph-list">${l.phases.map(phaseCard).join('')}</ol>
-    <div class="ph-add"><button type="button" class="btn primary sm" data-a="from-muster">${icon('layers', 14)} Aus Vorlage …</button><span class="muted small-text">oder leer:</span>${ADD_ORDER.map(k => `<button type="button" class="chip fam-${KINDS[k].fam}" data-add="${k}">${esc(KINDS[k].label)}</button>`).join('')}</div>
+    <div class="ph-add"><button type="button" class="btn primary sm" data-a="from-muster">${icon('layers', 14)} Aus Vorlage …</button><button type="button" class="btn ghost sm" data-a="from-hall">${icon('hall', 14)} Aus Hallenplänen …</button><span class="muted small-text">oder leer:</span>${ADD_ORDER.map(k => `<button type="button" class="chip fam-${KINDS[k].fam}" data-add="${k}">${esc(KINDS[k].label)}</button>`).join('')}</div>
     <datalist id="ls-sets">${sets.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
   </section>`;
   images.hydrate(root);
@@ -626,6 +652,7 @@ async function onClick(e) {
       inp.click(); return;
     }
     if (b.dataset.p === 'show') { const l = save(); if (l) present(l, i); return; }
+    if (b.dataset.a === 'from-hall') return hallDialog(ps => { editing.phases.push(...ps); drawEditor(); root.querySelector('.ph-list > li:last-child')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
     if (b.dataset.a === 'from-muster') return musterDialog(p => { editing.phases.push(p); drawEditor(); root.querySelector('.ph-list > li:last-child')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
     if (b.dataset.a === 'like-prev') {
       const pv = prevOf(editing); if (!pv) return;
@@ -652,6 +679,7 @@ async function onClick(e) {
     case 'tt': return timetable.editDialog();
     case 'edit': if (l) { editing = structuredClone(l); drawEditor(); scrollTo(0, 0); } return;
     case 'present': if (l) present(l); return;
+    case 'flip': return flip(l);
     case 'folder': if (l) openFolder(l); return;
     case 'dl': if (l) downloadDialog(l); return;
     case 'copy': if (l) { editing = { ...structuredClone(l), id: uid(), date: '', phases: l.phases.map(p => ({ ...p, id: uid() })) }; drawEditor(); scrollTo(0, 0); } return;
@@ -667,6 +695,21 @@ async function onClick(e) {
 function allMuster() {
   const own = (data().patterns || []).map(x => ({ ...x, own: true })), names = new Set(own.map(x => x.name.toLowerCase()));
   return [...own, ...MUSTER.filter(m => !names.has(m.name.toLowerCase()))];
+}
+// seit 2.58.0 (Sport): die Hallenpläne einer Stunde (Sammlung „nach Stunden“) als Phasen „Spiel / Station“ einfügen,
+// in der Reihenfolge ihrer Phase; Regeln kommen live aus dem Hallenplan
+function hallDialog(onPick) {
+  const all = store.get().sport.halls || [], names = [...new Set(all.map(h => h.lesson).filter(Boolean))].sort((a, b) => b.localeCompare(a, 'de'));
+  const plansOf = n => all.filter(h => h.lesson === n).sort((a, b) => (a.phase || 99) - (b.phase || 99));
+  const toPhase = h => ({ ...newPhase('spiel'), title: h.title.slice(0, 60), hall: h.id });
+  dialog({ title: 'Aus Hallenplänen', submit: null, cancel: 'Schließen', body: names.length || all.length ? `<p class="muted small-text">Eine ganze Stunde übernimmt alle ihre Hallenpläne als Phasen „Spiel / Station“ – Regeln und Plan kommen aus dem Bereich Hallenpläne.</p>
+    ${names.length ? `<h4>Ganze Stunde</h4><ul class="hl-pick">${names.map(n => `<li><button type="button" class="btn ghost sm" data-hl="${esc(n)}">${icon('hall', 14)} ${esc(n)} <small class="muted">· ${plansOf(n).length} ${plansOf(n).length === 1 ? 'Plan' : 'Pläne'}</small></button></li>`).join('')}</ul>` : ''}
+    <h4>Einzelner Hallenplan</h4><ul class="hl-pick">${hall.planList().map(x => `<li><button type="button" class="link" data-hp="${esc(x.id)}">${esc(x.title)}</button></li>`).join('')}</ul>` : '<p class="muted">Noch keine Hallenpläne – im Bereich Hallenpläne anlegen.</p>',
+    onOpen: (el, close) => { el.onclick = e => {
+      const a = e.target.closest('[data-hl]'), b = e.target.closest('[data-hp]');
+      if (a) { close(); onPick(plansOf(a.dataset.hl).map(toPhase)); }
+      else if (b) { const h = all.find(x => x.id === b.dataset.hp); if (h) { close(); onPick([toPhase(h)]); } }
+    }; } });
 }
 function musterDialog(onPick) {
   const list = allMuster();

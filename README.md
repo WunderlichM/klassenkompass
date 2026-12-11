@@ -4,6 +4,13 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.58.0
+
+- **Sport-Stunden als Ablauf:** neue Phase „Spiel / Station (Hallenplan)“. Die Folie zeigt den Hallenplan groß, daneben Ablauf und Regeln in Stichpunkten (ohne eigene Stichpunkte die Regeln des Hallenplans) und unten die Variation. Timer wie überall oben rechts.
+- **Aus Hallenplänen …** im Stunden-Editor übernimmt alle Hallenpläne einer Stunde (Sammlung nach Stunden) in der Reihenfolge ihrer Phase, oder einen einzelnen Plan.
+- **Neue Sport-Stunde:** Begrüßung, Aufwärmen, Hauptteil, Abschlussspiel, Abschluss. Der Abschluss beginnt außerhalb von Technik mit „Blitzlicht“ statt der Arbeitsübersicht.
+- **Ablauf:** Knopf bei jeder Stunde (Heute und Liste) zeigt alle Folien untereinander mit Uhrzeit, z. B. auf dem Handy in der Halle. Der Bildschirm ändert sich dabei nicht.
+
 ## Neu in 2.57.5
 
 - **Sitzordnung im Raum:** Das Objekt „Lerngruppe“ (Phase „Gruppen einteilen“) zeigt jetzt auch den festen Sitzplan im Raumplan mit den Gruppentischen (Ansicht „Sitzplan“). Platz antippen = fehlt heute. Namen im dunklen Design gut lesbar.

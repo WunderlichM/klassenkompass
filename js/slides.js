@@ -5,10 +5,12 @@
 //   media    Erklärbild bzw. Tafelbild: ein oder zwei Bilder, daneben Text; „kariert“ zeigt Karopapier wie an der Tafel
 //   two      Abschluss: zwei Karten nebeneinander, je Frage und Bild darunter
 //   ci       Check-in (seit 2.49.0): Frage oben, darunter groß das Bild (Skala 1–5) bzw. bei „Entweder – oder“ zwei Bildkarten A und B
+//   hall     Spiel / Station (seit 2.58.0, Sport): Hallenplan groß, daneben Ablauf und Regeln, unten die Variation
 //   agenda   Heute im Angebot (seit 2.49.0): die Phasen der Stunde mit Symbol, Uhrzeit und Minuten wie in der POTM
 // Farbfamilie wie in der POTM: info blau, allg grün, auftrag terrakotta. Bilder: <img data-img> (images.hydrate).
 import { esc, icon } from './ui.js';
 import { imgTag } from './images.js';
+import { planById, boardSvg } from './hall.js';
 
 const arr = v => (Array.isArray(v) ? v : []);
 const LETTERS = 'ABCD';
@@ -36,6 +38,11 @@ export function html(w) {
       ${warn.length ? `<div class="sl-wcard warn"><b>⚠ Achtung</b>${warn.map(n => `<span>${esc(n)}</span>`).join('')}</div>` : ''}
       ${!now && !notes.length ? `<div class="sl-wcard"><span>Was ist heute dein nächster Schritt? Schau in die Arbeitsfolge und ins Hilfeheft.</span></div>` : ''}</div></div>
       <ol class="sl-wstrip n${Math.min(12, steps.length)}">${steps.map((it, i) => `<li class="${cur < 0 ? 'open' : i < cur ? 'done' : i === cur ? 'cur' : 'open'}"><span class="sl-wsn">${cur >= 0 && i < cur ? '✓' : i + 1}</span><span>${esc(it.t)}</span></li>`).join('')}</ol>`;
+  } else if (w.layout === 'hall') {
+    const p = w.planId ? planById(w.planId) : null, own = items.filter(i => i.t).map(i => i.t), rules = own.length ? own : arr(p?.rules?.items).slice(0, 8);
+    body = `<div class="sl-hall ${p ? 'with-plan' : 'no-plan'}">${p ? `<div class="sl-hplan hall-mini">${boardSvg(p, { crop: true })}</div>` : ''}
+      <div class="sl-hcol">${rules.length ? `<ol class="sl-num n${Math.min(10, rules.length)}">${rules.map((t, i) => `<li><span class="sl-no">${i + 1}</span><span>${esc(t)}</span></li>`).join('')}</ol>` : `<p class="muted">${p ? 'Noch keine Regeln – im Hallenplan oder hier in der Phase ergänzen.' : 'Kein Hallenplan gewählt.'}</p>`}
+      ${w.hint ? `<p class="sl-hvar"><b>Variation</b><span>${esc(w.hint)}</span></p>` : ''}</div></div>`;
   } else if (w.layout === 'steps') {
     // Ankommen, Vor der praktischen Arbeit (POTM 20/16): nummerierte Schritte, rechts die Bilder
     const imgs = arr(w.imgs).filter(Boolean), steps = items.filter(i => i.t);
