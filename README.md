@@ -4,6 +4,10 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 
 **Rechte:** © 2026 WunderlichM – alle Rechte vorbehalten. Kopieren, Weitergeben oder Wiederverwenden des Codes, der Gestaltung oder der Zeichnungen nur mit schriftlicher Erlaubnis (siehe [LICENSE](LICENSE)).
 
+## Neu in 2.59.2
+
+- **Heute:** bei jeder geplanten Stunde der Knopf „Unterlagen in Google Drive“ (Ordner öffnen bzw. suchen).
+
 ## Neu in 2.59.1
 
 - **Heute:** zeigt jetzt alle Tage der Woche (vergangene blass), oben „Nächste Woche“ und zurück.
