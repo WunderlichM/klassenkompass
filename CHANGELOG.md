@@ -2,6 +2,13 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.67.0
+
+- **Start immer auf „Stunden“:** Beim Öffnen der App (erstes Laden im Fenster) erscheint „Stunden“, auch wenn Browser oder installierte App die zuletzt offene Seite (z. B. „Mehr“) wiederherstellen. Neu laden im selben Fenster und Direktlinks behalten ihre Seite.
+- **Kreis-Timer schlicht:** nur ein ruhiger Ring mit runden Enden (läuft im Uhrzeigersinn ab) und die große Zeit in der Mitte – keine Striche, kein Knopf, kein Rand.
+- **Kreis-Timer bedienen:** Zahl antippen = Zeit ändern, Ring antippen = Start/Pause (bisher startete auch ein Tipp auf die Zahl).
+- **Timer auf Stunden-Folien ohne Rahmen:** Sie gehören zur Folie und stehen frei darauf (ohne Karte, Rand und Schatten).
+
 ## Neu in 2.66.0
 
 - **Timer größer:** Am Bildschirm und auf den Folien nutzen alle Timer ihr Objekt fast ganz (kein Platz mehr für versteckte Knöpfe, „Bereit“ und „läuft“ nur noch, wenn die Zeit abgelaufen ist). Ei-Timer: Ei und Zeit deutlich größer, Digital-Timer: Zahl so groß wie möglich.

@@ -3382,3 +3382,18 @@ body.presenting .probe-badge { bottom: 4px; opacity: .55; }
 /* Digital: Zahl so groß wie möglich */
 .stage-wrap:not(.stack) .widget.timer.digital .time.big { font-size: max(16px, min(30cqw, calc((100cqh - 30px) / .95))); }
 [data-theme="dark"] .circle-timer .time { background: none; box-shadow: none; }
+
+/* 2.67.0: Kreis-Timer schlicht – ruhiger Ring, große Zeit, keine Striche, kein Rahmen */
+.circle-timer svg { filter: none; overflow: visible; }
+.circle-timer .ct-track { fill: none; stroke: color-mix(in srgb, var(--tcol, var(--accent)) 12%, #eef0f3); stroke-width: 6; }
+.circle-timer .ct-arc { stroke-width: 6; }
+.widget.timer.low .circle-timer .ct-arc { animation: none; }
+.circle-timer .ct-center .time, .stage-wrap:not(.stack) .widget.timer.circle .ct-center .time, .stage-wrap:not(.stack) .circle-timer .time { font-size: 23cqw; font-weight: 700; letter-spacing: -.02em; color: #262833; }
+.widget.timer.low .circle-timer .time { color: var(--tcol); }
+[data-theme="dark"] .circle-timer .ct-track { stroke: color-mix(in srgb, var(--tcol, var(--accent)) 14%, #2a2c35); }
+[data-theme="dark"] .circle-timer .time, [data-theme="dark"] .stage-wrap:not(.stack) .widget.timer.circle .ct-center .time { color: #f3f4f8; }
+/* 2.67.0: Timer auf Stunden-Folien ohne Rahmen – sie gehören zur Folie (Lehrkraft 11.12.2026) */
+.widget.sl-look.timer, .widget.sl-look.timer.ov, body.presenting .stage-wrap .widget.sl-look.timer { background: transparent; border: 0; box-shadow: none; }
+[data-theme="dark"] .widget.sl-look.timer { background: transparent; }
+/* 2.67.0: Zahl antippen = Zeit ändern, Ring antippen = Start/Pause */
+.circle-timer .ct-center .time { pointer-events: auto; cursor: pointer; }

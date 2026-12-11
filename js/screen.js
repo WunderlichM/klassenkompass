@@ -460,7 +460,7 @@ function widgetHtml(w) {
   if (w.type === 'timer') {
     const running = w.endsAt !== null;
     const sound = `<button class="round-btn" data-act="sound" aria-label="Ton ein/aus" title="${w.sound ? 'Ton an' : 'Ton aus'}">${icon(w.sound ? 'volume' : 'mute', 18)}</button>`;
-    if (w.style === 'circle') return frame(w, `<div class="circle-timer"><svg viewBox="0 0 100 100" data-act="toggle" role="button" aria-label="Start oder Pause"><circle cx="50" cy="50" r="49.4" class="ct-rim"/>${CT_TICKS}<circle cx="50" cy="50" r="35" class="ct-track"/><circle data-live="arc" cx="50" cy="50" r="35" pathLength="100" class="ct-arc" transform="rotate(-90 50 50)"/><circle cx="50" cy="50" r="27.5" class="ct-hole"/><circle data-live="knob" cx="50" cy="15" r="3.6" class="ct-knob"/></svg><div class="ct-center"><div class="time" data-live="time" data-act="settings" role="button" title="Zeit ändern"></div><small class="ct-total" data-live="total"></small></div></div>${ctrl(w, running)}<p class="w-state" data-live="state"></p>${endPickHtml(w)}`, 'timer circle' + (running ? ' running' : ''));
+    if (w.style === 'circle') return frame(w, `<div class="circle-timer"><svg viewBox="0 0 100 100" data-act="toggle" role="button" aria-label="Start oder Pause"><circle cx="50" cy="50" r="44" class="ct-track"/><circle data-live="arc" cx="50" cy="50" r="44" pathLength="100" class="ct-arc" transform="rotate(-90 50 50)"/></svg><div class="ct-center"><div class="time" data-live="time" data-act="settings" role="button" title="Zeit ändern"></div><small class="ct-total" data-live="total"></small></div></div>${ctrl(w, running)}<p class="w-state" data-live="state"></p>${endPickHtml(w)}`, 'timer circle' + (running ? ' running' : ''));
     const ep = endPickHtml(w);
     if (w.style === 'egg') return frame(w, `<div class="egg-wrap"><div class="egg-timer" data-live="egg" data-act="toggle" role="button" aria-label="Start oder Pause">${eggSvg()}</div><div class="time" data-live="time" data-act="settings" role="button" title="Zeit ändern"></div></div>${ctrl(w, running)}<p class="w-state" data-live="state"></p>${ep}`, 'timer egg' + (running ? ' running' : ''));
     // seit 2.31.0: Mochi wird Biss für Biss gegessen, die Maus frisst ihren Käse
@@ -504,10 +504,8 @@ function widgetHtml(w) {
 // Zifferblatt des Kreis-Timers (seit 2.19.0, neu gestaltet 2.41.0): Ring mit ablaufendem Sektor wie bei der Zeitdauer-Uhr
 // in PowerPoint, innen eine weiße Scheibe mit der Restzeit (nichts verdeckt mehr den Sektor), 12 Punkte auf dem Rand
 // (oben größer), ein Knopf an der Kante des Sektors zeigt, wo die Zeit gerade steht
-// seit 2.66.0 (Lehrkraft 11.12.2026: „größer, im Uhrzeigersinn, schöner“): 60 Striche wie bei einer Uhr (alle 5 Min. länger),
-// dicker Ring mit runden Enden, die Restzeit schrumpft im Uhrzeigersinn (die Kante wandert wie ein Uhrzeiger)
-const CT_TICKS = `<g class="ct-ticks">${Array.from({ length: 60 }, (_, i) => { const a = i * Math.PI / 30, m = i % 5 === 0, r0 = m ? 43.2 : 44.6, r1 = 47;
-  return `<line class="${i === 0 ? 'major top' : m ? 'major' : ''}" x1="${(50 + r0 * Math.sin(a)).toFixed(2)}" y1="${(50 - r0 * Math.cos(a)).toFixed(2)}" x2="${(50 + r1 * Math.sin(a)).toFixed(2)}" y2="${(50 - r1 * Math.cos(a)).toFixed(2)}"/>`; }).join('')}</g>`;
+// seit 2.67.0 schlicht (Lehrkraft 11.12.2026: „minimalistischer, aber schön“): nur ein ruhiger Ring mit runden Enden und die große
+// Zeit in der Mitte; die Restzeit läuft im Uhrzeigersinn ab (seit 2.66.0)
 // Farbe des Timers nach verbleibender Zeit (seit 2.19.0): Grün, dann Gelb, zuletzt Orange-Rot
 const T_STOPS = [[0, [229, 72, 77]], [0.12, [240, 138, 44]], [0.3, [242, 178, 51]], [0.55, [88, 176, 74]], [1, [47, 158, 115]]];
 const timeColor = frac => {
@@ -768,8 +766,7 @@ function updateLive(now, withSound) {
       const petEl = q('pet'); if (petEl && pet >= 0 && petEl.dataset.pet !== String(pet)) { petEl.dataset.pet = pet; petEl.innerHTML = petSvg(pet); }
       if (pet >= 0) albumRecord(w, pet, now);
       const bar = q('bar'); if (bar) bar.style.width = clamp(frac * 100, 0, 100) + '%';
-      const arc = q('arc'); if (arc) { const f = clamp(frac, 0, 1), d = (f * 100).toFixed(3), cap = 2.84; if (arc.dataset.f !== d) { arc.dataset.f = d; arc.style.strokeDasharray = `${Math.max(0, f * 100 - 2 * cap).toFixed(3)} 200`; arc.style.strokeDashoffset = (-(Math.min(1 - f + cap / 100, 1 - cap / 100)) * 100).toFixed(3); arc.style.opacity = f > 0.002 ? '' : '0'; } }
-      const knob = q('knob'); if (knob) { const [kx, ky] = knobAt(frac); knob.setAttribute('cx', kx); knob.setAttribute('cy', ky); knob.style.display = frac > 0.004 ? '' : 'none'; }
+      const arc = q('arc'); if (arc) { const f = clamp(frac, 0, 1), d = (f * 100).toFixed(3), cap = 1.3; if (arc.dataset.f !== d) { arc.dataset.f = d; arc.style.strokeDasharray = `${Math.max(0, f * 100 - 2 * cap).toFixed(3)} 200`; arc.style.strokeDashoffset = (-(Math.min(1 - f + cap / 100, 1 - cap / 100)) * 100).toFixed(3); arc.style.opacity = f > 0.002 ? '' : '0'; } }
       setText(q('total'), w.durationMs ? 'von ' + mmss(w.durationMs) : '');
       const cracks = q('cracks'); if (cracks) setCracks(cracks, rem === w.durationMs ? 0 : 1 - frac);
       const egg = q('egg');
@@ -812,8 +809,6 @@ function updateLive(now, withSound) {
   }
 }
 function setText(el, t) { if (el && el.textContent !== t) el.textContent = t; }
-// Knopf an der Kante der Restzeit (mitten im Ring); sie wandert im Uhrzeigersinn
-const knobAt = frac => { const a = -Math.PI / 2 + (1 - clamp(frac, 0, 1)) * Math.PI * 2; return [(50 + 35 * Math.cos(a)).toFixed(2), (50 + 35 * Math.sin(a)).toFixed(2)]; };
 
 // ---------- Aktionen ----------
 function freeSpot(wd, ht) {

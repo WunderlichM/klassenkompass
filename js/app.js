@@ -28,7 +28,7 @@ import { PROBE, exitUrl } from './probe.js';
 import { hooks } from './ui.js';
 import { MUSIC_MODES, musicMode, musicSupported, setMusicMode, testMusic } from './sound.js';
 
-export const VERSION = '2.66.0';
+export const VERSION = '2.67.0';
 // Bereiche (seit 2.0.0 nach Werkzeugen statt nach Fächern)
 // Seit 2.57.0 nur drei Punkte: Stunden (Heute · Woche · Liste), Bildschirm und Mehr – Lerngruppen, Quiz und Sport liegen unter „Mehr“
 const ROUTES = { '': { mod: gruppen, title: 'Lerngruppen', theme: '#c4501e', cls: 't-technik', nav: 'mehr' },   // seit 2.57.0 unter „Mehr“
@@ -435,7 +435,12 @@ addEventListener('hashchange', navigate);
 links.listenLaunches();
 const startedWithLink = location.hash.includes('?');   // Direktlink (z. B. aus PowerPoint): nicht wegspringen
 // Startseite (seit 2.44.0, seit 2.46.0 immer): ohne Adresse „Heute“
-if (!/^#\/?./.test(location.hash)) history.replaceState(null, '', location.pathname + location.search + '#/heute');
+// seit 2.67.0 (Lehrkraft 11.12.2026: „wenn ich KlassenKompass öffne, geht es immer auf Mehr“): Beim Öffnen der App
+// (erster Start in diesem Fenster) immer „Stunden“ – auch wenn Browser oder installierte App die zuletzt offene Seite
+// wiederherstellen. Neu laden im selben Fenster (z. B. nach einem Update) und Direktlinks behalten ihre Seite.
+const FRESH_KEY = 'klassenkompass.opened';
+let fresh = false; try { fresh = !sessionStorage.getItem(FRESH_KEY); sessionStorage.setItem(FRESH_KEY, '1'); } catch {}
+if (!/^#\/?./.test(location.hash) || (fresh && !startedWithLink && !/^#\/(heute|bildschirm|stunden)\b/.test(location.hash))) history.replaceState(null, '', location.pathname + location.search + '#/heute');
 navigate();
 // ---------- Nur ein Tab steuert (seit 2.61.0, js/tabs.js) ----------
 // Wird dieser Tab zum Zuschauer: Ansicht abbauen (Timer, Töne, Kamera aus) und den Hinweis zeigen.
