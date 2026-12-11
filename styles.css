@@ -1435,11 +1435,11 @@ body.presenting .quiz-rank .rank-table { font-size: clamp(18px, 2vw, 28px); }
 @keyframes ql-glow { 0%, 100% { box-shadow: 0 4px 0 rgba(0,0,0,.28), 0 0 0 0 rgba(255,255,255,.5); } 50% { box-shadow: 0 4px 0 rgba(0,0,0,.28), 0 0 0 16px rgba(255,255,255,0); } }
 
 body.presenting .quiz-run .run-head h1, body.presenting .quiz-podium .run-head h1 { font-size: clamp(24px, 2.6vw, 40px); }
-body.presenting .qs { border-radius: 28px; }
-body.presenting .qs-q p { font-size: clamp(28px, 3.4vw, 60px); }
-body.presenting .qs-opt { min-height: clamp(96px, 15vh, 200px); font-size: clamp(22px, 2.4vw, 44px); border-radius: 20px; }
-body.presenting .qs-img img { max-height: 40vh; }
-body.presenting .qs-lobby { min-height: calc(100dvh - 150px); justify-content: center; }
+body.presenting .page.quiz .qs { border-radius: 28px; }
+body.presenting .page.quiz .qs-q p { font-size: clamp(28px, 3.4vw, 60px); }
+body.presenting .page.quiz .qs-opt { min-height: clamp(96px, 15vh, 200px); font-size: clamp(22px, 2.4vw, 44px); border-radius: 20px; }
+body.presenting .page.quiz .qs-img img { max-height: 40vh; }
+body.presenting .page.quiz .qs-lobby { min-height: calc(100dvh - 150px); justify-content: center; }
 body.presenting .quiz-run .qs + .card { margin-top: 12px; padding: 12px 16px; }
 @media (max-width: 760px) {
   .qs { border-radius: 18px; }
@@ -1653,7 +1653,7 @@ dialog.import-dlg form.drag { outline: 3px dashed var(--accent); outline-offset:
 .qs-lvtag { margin: 0; align-self: flex-start; padding: 2px 16px; border-radius: 99px; background: #fff; color: #3a1f66; font-weight: 850; font-size: clamp(16px, 1.6vw, 26px); box-shadow: 0 4px 0 rgba(0,0,0,.22); }
 .qs-lvtag.g { background: #f2c14e; color: #4a3200; }
 .qs-lvq { margin: 0; background: rgba(255,255,255,.14); border-radius: 12px; padding: 8px 14px; font-size: clamp(16px, 1.7vw, 27px); font-weight: 700; line-height: 1.2; }
-body.presenting .qs-lv .qs-opt { min-height: clamp(70px, 10.5vh, 140px); font-size: clamp(19px, 2vw, 36px); }
+body.presenting .page.quiz .qs-lv .qs-opt { min-height: clamp(70px, 10.5vh, 140px); font-size: clamp(19px, 2vw, 36px); }
 .qs-right small { font-size: .8em; opacity: .85; font-weight: 600; }
 .qs.pod-card.no-podium { padding-bottom: 34px; text-align: center; }
 .pod-class { display: grid; justify-items: center; gap: 4px; margin: clamp(20px, 5vh, 70px) 0 clamp(12px, 2vh, 26px); animation: qs-pop .7s cubic-bezier(.3,1.5,.5,1) both; }
@@ -2834,7 +2834,7 @@ body.gated { overflow: hidden; }
 .qw-kid i svg { width: 70%; height: 70%; }
 .qw-big .qs-lobby { justify-content: center; padding: 3cqh 3cqw; }
 .qw-big .ql-title { font-size: min(9cqh, 6cqw); } .qw-big .ql-sub { font-size: min(3cqh, 2.2cqw); }
-.qw-big .ql-animals { margin: 2.4cqh 0; gap: .8cqw; } .qw-big .ql-animals .ql-a { width: min(8cqh, 5cqw); cursor: default; }
+.qw-big .ql-animals { margin: 2.4cqh 0; gap: .8cqw; } .qw-big .ql-animals .ql-a { width: min(8cqh, 5cqw); cursor: pointer; }
 .qw-big .ql-ready { font-size: min(3.6cqh, 2.6cqw); margin-bottom: 1.6cqh; }
 .qw-big .qs-lobby .qw-ctl { align-items: center; }
 .widget.quiz-w .qw-big .qw-ctl .btn.ghost { background: rgba(255,255,255,.13); border-color: rgba(255,255,255,.26); color: #fff; }

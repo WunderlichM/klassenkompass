@@ -94,6 +94,12 @@ const seenAns = new Set(); let seenQ = '', revealAnim = '', confettiFor = '';
 // Bühne: Animationen laufen ab einem festen Startzeitpunkt. Weil bei jeder Änderung neu gezeichnet wird, setzt die
 // Zeichnung sie mit negativer Verzögerung (CSS-Variable) an der richtigen Stelle fort, statt sie neu zu starten.
 const animAt = new Map(), begun = new Set();
+// Zurück zum Startbildschirm (seit 2.60.3): z. B. um nachträglich ein Kind als fehlend zu markieren. Punkte, Antworten und
+// die aktuelle Frage bleiben; „Los geht's“ macht an derselben Stelle weiter.
+const back = new Set();
+const go1 = s => { begun.add(bkey(s)); back.delete(bkey(s)); };
+const toLobby = s => { begun.delete(bkey(s)); back.add(bkey(s)); };
+const readyText = s => (back.has(bkey(s)) ? `Weiter mit Frage ${s.index - from(s) + 1}` : 'Karten bereithalten!');
 const animT = key => { const now = performance.now(), first = !animAt.has(key); if (first) animAt.set(key, now); return { first, t: `-${Math.round(now - animAt.get(key))}ms` }; };
 let boardFor = '', allInFor = '';
 // Formen der Antworten (zusätzlich zur Farbe): A Dreieck, B Raute, C Kreis, D Quadrat
@@ -127,7 +133,7 @@ function onKey(e) {
   const sol = e.key === 'Enter' || e.key === 'l' || e.key === 'L';
   if (!next && !prev && !sol) return;
   e.preventDefault();
-  if (!begun.has(bkey(s))) { if (next || sol) { begun.add(bkey(s)); sound.quizFx('go'); draw(); } return; }
+  if (!begun.has(bkey(s))) { if (next || sol) { go1(s); sound.quizFx('go'); draw(); } return; }
   if (sol) { boardFor = ''; return updateRun(x => setReveal(x, !x.reveal)); }
   if (next && s.index >= s.questions.length - 1) return toast(s.part && nextPart(s) ? `Das war die letzte Frage von Abschnitt ${s.part}. „Abschnitt ${s.part} fertig“ pausiert das Quiz.` : 'Das war die letzte Frage. „Beenden“ oben rechts zeigt die Auswertung.');
   go(next ? 1 : -1);
@@ -429,7 +435,7 @@ function drawRun(s) {
   const phone = account.loggedIn() ? (Date.now() - live.phoneAt < 8000 ? `${icon('check', 14)} Handy verbunden` : `${icon('camera', 14)} Handy: auf dem Handy mit demselben Konto anmelden → Quiz → „Karten scannen“`) : `${icon('camera', 14)} Ohne Konto: auf diesem Gerät scannen oder das Quiz auf dem Handy starten`;
 
   // Startbildschirm, bis „Los geht's“ gedrückt oder die erste Antwort erfasst ist
-  if (!begun.has(bkey(s)) && (s.index > from(s) || s.reveal || partQs(s).some(x => Object.keys(x.answers).length))) begun.add(bkey(s));
+  if (!begun.has(bkey(s)) && !back.has(bkey(s)) && (s.index > from(s) || s.reveal || partQs(s).some(x => Object.keys(x.answers).length))) begun.add(bkey(s));
   if (!begun.has(bkey(s))) {
     sound.quizMusic(false);
     const a = animT('lobby|' + s.id);
@@ -444,8 +450,8 @@ function drawRun(s) {
       <h2 class="ql-title">${esc(s.title)}</h2>
       <p class="ql-sub">${lobbySub(s, pres)}</p>
       <div class="ql-animals">${pres.slice().sort((x, y) => x.card - y.card).map((x, k) => `<button type="button" class="ql-a" data-act="ql-out" data-id="${esc(x.id)}" style="--d:${(k * 0.06).toFixed(2)}s" title="${esc(x.name)} (Karte ${x.card}) – antippen, wenn das Kind heute fehlt" aria-label="${esc(x.name)} fehlt heute">${sym(x.card, '1em')}</button>`).join('')}<button type="button" class="ql-a ql-add" data-act="ql-add" style="--d:${(pres.length * 0.06).toFixed(2)}s" title="Kind hinzufügen" aria-label="Kind hinzufügen">${icon('plus', 26)}</button></div>
-      <p class="ql-ready">Karten bereithalten!</p>
-      <button class="btn primary big ql-go" data-act="begin">${icon('play', 20)} Los geht's</button>
+      <p class="ql-ready">${readyText(s)}</p>
+      <button class="btn primary big ql-go" data-act="begin">${icon('play', 20)} ${back.has(bkey(s)) ? 'Weiter geht\'s' : 'Los geht\'s'}</button>
     </div>
     <p class="hint no-present">${phone}${live.error ? ` · <span class="warn-text">${esc(live.error)}</span>` : ''}</p>
   </section>`;
@@ -489,6 +495,7 @@ function drawRun(s) {
       <div><p class="eyebrow">Kartenquiz · ${esc(s.className)} · ${esc(s.title)}${s.part ? ' · ' + partNote(s) : ''}</p><h1>Frage ${s.index - from(s) + 1}<span class="muted"> / ${partQs(s).length}</span></h1>
         ${partQs(s).length > 1 ? `<div class="run-dots" aria-hidden="true">${partQs(s).map((_, k) => `<i class="${k + from(s) < s.index ? 'past' : k + from(s) === s.index ? 'now' : ''}"></i>`).join('')}</div>` : ''}</div>
       <div class="tools">
+        <button class="btn ghost sm" data-act="lobby" title="Zum Startbildschirm (z. B. ein Kind als fehlend markieren) – Punkte und Fortschritt bleiben">${icon('users', 16)} Startbildschirm</button>
         <button class="btn ghost sm" data-act="scan-here">${icon('camera', 16)} Hier scannen</button>
         <button class="btn ghost sm no-present" data-act="add-q" title="Weitere Frage spontan anhängen">${icon('plus', 16)} Frage</button>
         ${snd}${fs}
@@ -615,7 +622,8 @@ function onClick(e) {
     // Startbildschirm (seit 2.44.2): Tier antippen = Kind fehlt heute (fliegt raus), „+“ = Kind wieder bzw. neu dabei
     case 'ql-out': { const id = b.dataset.id; b.classList.add('ql-fly'); b.disabled = true; setTimeout(() => setAbsent(id, true), 420); return; }
     case 'ql-add': return lobbyAddDialog();
-    case 'begin': { const s = running(); if (s) begun.add(bkey(s)); sound.quizFx('go'); return draw(); }
+    case 'lobby': { const s = running(); if (s) toLobby(s); return draw(); }
+    case 'begin': { const s = running(); if (s) go1(s); sound.quizFx('go'); return draw(); }
     case 'board': { const s = running(); if (!s) return; const id = s.questions[s.index].id; boardFor = boardFor === id ? '' : id; return draw(); }
     case 'sound': return soundDialog();
     case 'end': return endRun();
@@ -1467,15 +1475,15 @@ export function widgetHtml() {
       <a class="link small-text no-present" href="#/quiz">Zum Bereich Quiz</a></div>`;
   }
   const pres = present(s);
-  if (!begun.has(bkey(s)) && (s.index > from(s) || s.reveal || partQs(s).some(x => Object.keys(x.answers).length))) begun.add(bkey(s));
+  if (!begun.has(bkey(s)) && !back.has(bkey(s)) && (s.index > from(s) || s.reveal || partQs(s).some(x => Object.keys(x.answers).length))) begun.add(bkey(s));
   if (!begun.has(bkey(s))) {
     const a = animT('lobby|' + s.id);
     return `<div class="qw qw-big"><div class="qs qs-lobby" style="--ti:${a.t}">
       <p class="ql-kicker">Kartenquiz${s.part ? ' · ' + partNote(s) : ''}</p><h2 class="ql-title">${esc(s.title)}</h2>
       <p class="ql-sub">${lobbySub(s, pres)}</p>
-      <div class="ql-animals">${pres.slice().sort((x, y) => x.card - y.card).map((x, k) => `<span class="ql-a" style="--d:${(k * 0.06).toFixed(2)}s" title="${esc(x.name)}">${sym(x.card, '1em')}</span>`).join('')}</div>
-      <p class="ql-ready">Karten bereithalten!</p>
-      <div class="qw-ctl"><button class="btn primary ql-go" data-act="qw-begin">${icon('play', 18)} Los geht's</button><button type="button" class="btn ghost sm qw-end no-present" data-act="qw-end">${icon('x', 14)} Beenden</button></div></div></div>`;
+      <div class="ql-animals">${pres.slice().sort((x, y) => x.card - y.card).map((x, k) => `<button type="button" class="ql-a" data-act="qw-out" data-id="${esc(x.id)}" style="--d:${(k * 0.06).toFixed(2)}s" title="${esc(x.name)} – antippen, wenn das Kind heute fehlt" aria-label="${esc(x.name)} fehlt heute">${sym(x.card, '1em')}</button>`).join('')}<button type="button" class="ql-a ql-add" data-act="qw-add" style="--d:${(pres.length * 0.06).toFixed(2)}s" title="Kind wieder dazunehmen oder neu aufnehmen" aria-label="Kind hinzufügen">${icon('plus', 22)}</button></div>
+      <p class="ql-ready">${readyText(s)}</p>
+      <div class="qw-ctl"><button class="btn primary ql-go" data-act="qw-begin">${icon('play', 18)} ${back.has(bkey(s)) ? 'Weiter geht\'s' : 'Los geht\'s'}</button><button type="button" class="btn ghost sm qw-end no-present" data-act="qw-end">${icon('x', 14)} Beenden</button></div></div></div>`;
   }
   const q = s.questions[s.index], byStudent = q.answers, answered = pres.filter(x => byStudent[x.id] !== undefined).length, full = pres.length > 0 && answered === pres.length;
   const shown = s.reveal ? byStudent : null, counts = shown ? countsOf(shown, q.options.length) : [], votes = counts.reduce((x, y) => x + y, 0), pct = i => (votes ? Math.round(counts[i] / votes * 100) : 0);
@@ -1492,7 +1500,7 @@ export function widgetHtml() {
       ${shape(i)}${q.optImgs?.[i] ? `<span class="qs-opt-img">${images.imgTag(q.optImgs[i])}</span>` : ''}<span class="qs-text">${esc(t)}</span>
       ${shown ? `<span class="qs-stat"><b>${counts[i]}</b><small>${pct(i)} %</small></span><span class="qs-fill" style="--w:${pct(i)}%"></span>` : ''}${s.reveal && q.correct === i ? `<span class="qs-ok">${icon('check', 20)}</span>` : ''}</div>`).join('')}</div>
     <div class="qs-foot"><div class="qs-info">${right !== null ? `<span class="qs-right"><b>${right} %</b> richtig</span>` : s.reveal ? '' : full ? '<span class="qs-wait done">Alle haben geantwortet!</span>' : '<span class="qs-wait">Karten hochhalten …</span>'}</div>
-      <div class="qw-ctl"><button type="button" class="btn ghost sm" data-act="qw-prev" ${s.index > from(s) ? '' : 'disabled'}>${icon('back', 15)}</button>
+      <div class="qw-ctl"><button type="button" class="btn ghost sm" data-act="qw-lobby" title="Zum Startbildschirm (z. B. ein Kind als fehlend markieren) – Punkte und Fortschritt bleiben">${icon('users', 15)}</button><button type="button" class="btn ghost sm" data-act="qw-prev" ${s.index > from(s) ? '' : 'disabled'}>${icon('back', 15)}</button>
         <button type="button" class="btn ${s.reveal ? 'ghost' : 'primary'} sm" data-act="qw-reveal">${s.reveal ? 'Verbergen' : 'Auflösen'}</button>
         ${last ? `<button type="button" class="btn ${s.reveal ? 'primary' : 'ghost'} sm" data-act="qw-end">${icon('check', 15)} ${s.part && nextPart(s) ? `Abschnitt ${s.part} fertig` : 'Fertig'}</button>` : `<button type="button" class="btn ${s.reveal ? 'primary' : 'ghost'} sm" data-act="qw-next">Weiter ${icon('forward', 15)}</button>`}
         ${last ? '' : `<button type="button" class="btn ghost sm qw-end no-present" data-act="qw-end" title="Quiz beenden">${icon('x', 14)}</button>`}</div></div>
@@ -1523,7 +1531,7 @@ export const widgetRunning = () => !!running();
 // false = nicht zuständig (keine laufende Runde) oder letzte Frage → der Bildschirm blättert zur nächsten Phase
 export function widgetKey(dir, sol = false) {
   const s = running(); if (!s) return false;
-  if (!begun.has(bkey(s))) { if (dir > 0 || sol) { begun.add(bkey(s)); sound.quizFx('go'); store.update(() => {}); return true; } return false; }
+  if (!begun.has(bkey(s))) { if (dir > 0 || sol) { go1(s); sound.quizFx('go'); store.update(() => {}); return true; } return false; }
   if (sol) { updateRun(x => setReveal(x, !x.reveal)); return true; }
   if (dir > 0 && s.index >= s.questions.length - 1) return false;
   if (dir < 0 && s.index <= from(s)) return false;
@@ -1541,7 +1549,10 @@ export function widgetAct(act, b) {
     start(false);
     return;
   }
-  if (act === 'qw-begin') { const s = running(); if (s) begun.add(bkey(s)); sound.quizFx('go'); return store.update(() => {}); }
+  if (act === 'qw-begin') { const s = running(); if (s) go1(s); sound.quizFx('go'); return store.update(() => {}); }
+  if (act === 'qw-lobby') { const s = running(); if (s) toLobby(s); return store.update(() => {}); }
+  if (act === 'qw-out') { const id = b.dataset.id; b.classList.add('ql-fly'); b.disabled = true; setTimeout(() => setAbsent(id, true), 420); return; }
+  if (act === 'qw-add') return lobbyAddDialog();
   if (act === 'qw-prev' || act === 'qw-next') return go(act === 'qw-next' ? 1 : -1);
   if (act === 'qw-reveal') return updateRun(x => setReveal(x, !x.reveal));
   if (act === 'qw-end') { const s = running(); return endRun({ keepView: true }).then(() => { const x = s && Q().sessions.find(y => y.id === s.id && y.done); if (x && stats(x).answered) { wPodium = x.id; store.update(() => {}); } }); }
