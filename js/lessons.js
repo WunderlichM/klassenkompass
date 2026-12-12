@@ -494,6 +494,35 @@ function downloadDialog(l) {
       catch (e) { toast('Herunterladen nicht möglich: ' + (e.message || e), { kind: 'warn' }); }
     }) });
 }
+// Archiv (seit 2.70.0, Lehrkraft 12.12.2026: „Vergangene Stunden nicht löschen, sondern als Vorlage für die nächsten Jahre“):
+// vergangene Stunden nach Schuljahr (ab 1. August) und Lerngruppe, mit Suche; „Als Vorlage verwenden“ legt eine Kopie ohne Datum an.
+export function schoolYear(iso) { const y = +iso.slice(0, 4), s = iso.slice(5) >= '08-01' ? y : y - 1; return `${s}/${String(s + 1).slice(2)}`; }
+function archiveHtml(past) {
+  if (!past.length) return '';
+  const years = new Map();
+  past.forEach(l => { const y = schoolYear(l.date); if (!years.has(y)) years.set(y, new Map()); const g = groupName(l) || 'ohne Lerngruppe', m = years.get(y); if (!m.has(g)) m.set(g, []); m.get(g).push(l); });
+  const cur = schoolYear(todayISO());
+  const yearHtml = [...years].map(([y, gs]) => `<details class="ls-sec ls-year" ${y === cur ? 'open' : ''}><summary>Schuljahr ${esc(y)} <span class="badge">${[...gs.values()].reduce((n, x) => n + x.length, 0)}</span></summary>
+    ${[...gs].sort((a, b) => a[0].localeCompare(b[0], 'de')).map(([g, list]) => `<h3 class="ls-grp">${esc(g)} <small class="muted">${list.length}</small></h3><ul class="ls-list">${list.map(archiveRow).join('')}</ul>`).join('')}</details>`).join('');
+  return `<details class="ls-sec ls-archive"><summary>Archiv · vergangene Stunden <span class="badge">${past.length}</span></summary>
+    <p class="muted small-text">Vergangene Stunden bleiben hier als Vorlage für die nächsten Jahre. „Als Vorlage verwenden“ legt eine Kopie an, das Original bleibt unverändert.</p>
+    <input type="search" class="input ls-search" data-a="archq" placeholder="Im Archiv suchen (Thema, Lerngruppe, Phase …)" aria-label="Im Archiv suchen">
+    <p class="muted small-text ls-nohit" hidden>Keine Stunde gefunden.</p>${yearHtml}</details>`;
+}
+function archiveRow(l) {
+  const hay = [l.title, groupName(l), dateLabel(l.date), l.date, ...l.phases.map(p => [titleOf(p), p.must, p.extra, p.note].join(' '))].join(' ').toLowerCase();
+  return lessonRow(l).replace('<li class="ls-row"', `<li class="ls-row ls-past" data-q="${esc(hay)}"`)
+    .replace('<button type="button" class="btn ghost sm" data-a="edit">', `<button type="button" class="btn primary sm" data-a="template" title="Kopie ohne Datum anlegen – Datum und Lerngruppe neu wählen">${icon('layers', 14)} Als Vorlage verwenden</button><button type="button" class="btn ghost sm" data-a="edit">`)
+    .replace('class="btn primary sm" data-a="present"', 'class="btn ghost sm" data-a="present"');
+}
+function filterArchive(q) {
+  const box = root?.querySelector('.ls-archive'); if (!box) return;
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean); let hits = 0;
+  box.querySelectorAll('.ls-past').forEach(li => { const ok = words.every(w => li.dataset.q.includes(w)); li.hidden = !ok; if (ok) hits++; });
+  box.querySelectorAll('.ls-grp').forEach(h => { const ul = h.nextElementSibling; h.hidden = ul.hidden = ![...ul.children].some(li => !li.hidden); });
+  box.querySelectorAll('.ls-year').forEach(d => { const any = [...d.querySelectorAll('.ls-past')].some(li => !li.hidden); d.hidden = !any; if (words.length && any) d.open = true; });
+  box.querySelector('.ls-nohit').hidden = !!hits;
+}
 function draw() {
   if (!root) return;
   if (editing) return drawEditor();
@@ -507,7 +536,7 @@ function draw() {
       <p class="sub">${tab === 'heute' ? esc(todayView.sub()) || 'Deine Stunden von heute – starten, planen, bearbeiten.' : 'Phasen wie in den Präsentationsvorlagen – die App baut daraus den Bildschirm mit Auftragskarte, Timer und Stundenablauf.'}</p></div>
       <div class="head-btns">${tab === 'heute' ? `<button type="button" class="btn ghost" data-a="tt">${icon('clock', 16)} Stundenplan</button>` : `<button type="button" class="btn ghost" data-a="blocks">${icon('list', 16)} Bausteine</button><button type="button" class="btn ghost" data-a="import">${icon('upload', 16)} Importieren</button>`}<button type="button" class="btn ${tab === 'heute' ? 'ghost' : 'primary'}" data-a="new">${icon('plus', 16)} Neue Stunde</button></div></div>
     ${tabs}
-    ${tab === 'heute' ? todayView.body() : tab === 'week' ? weekHtml(all) : all.length ? sec('Heute', todays) + sec('Kommende', next) + sec('Ohne Datum', none) + sec('Vergangene', past, false)
+    ${tab === 'heute' ? todayView.body() : tab === 'week' ? weekHtml(all) : all.length ? sec('Heute', todays) + sec('Kommende', next) + sec('Ohne Datum', none) + archiveHtml(past)
       : `<div class="card ls-empty"><p><b>Noch keine Stunde.</b> „Neue Stunde“ legt eine Stunde mit dem üblichen Ablauf an (Ankommen, Heute im Angebot, Check-in, Vor der praktischen Arbeit, Arbeitsphase, Aufräumen + Dienste, Abschluss) – Phasen lassen sich ändern, verschieben, löschen und ergänzen.</p><p class="muted small-text">Steht eine Stunde für heute im Stundenplan, öffnet die Leiste „Jetzt“ sie direkt.</p></div>`}
   </section>`;
 }
@@ -641,6 +670,7 @@ function drawEditor() {
   images.hydrate(root);
 }
 function onInput(e) {
+  if (!editing && e.target.dataset?.a === 'archq') return filterArchive(e.target.value);
   if (!editing) return;
   const t = e.target, card = t.closest('[data-i]');
   if (t.dataset.l) {
@@ -713,8 +743,9 @@ async function onClick(e) {
     case 'flip': return flip(l);
     case 'folder': if (l) openFolder(l); return;
     case 'dl': if (l) downloadDialog(l); return;
+    case 'template': if (l) { editing = { ...structuredClone(l), id: uid(), date: '', start: '', phases: l.phases.map(p => ({ ...p, id: uid() })) }; drawEditor(); scrollTo(0, 0); toast('Kopie aus dem Archiv – Datum und Lerngruppe wählen, dann speichern. Das Original bleibt.'); } return;
     case 'copy': if (l) { editing = { ...structuredClone(l), id: uid(), date: '', phases: l.phases.map(p => ({ ...p, id: uid() })) }; drawEditor(); scrollTo(0, 0); } return;
-    case 'del': if (l && await confirmDialog('Stunde löschen', `„${l.title || 'Stunde'}“ (${dateLabel(l.date)}) löschen?`)) store.update(s => { s.lessons.list = s.lessons.list.filter(x => x.id !== l.id); }); return;
+    case 'del': if (l && await confirmDialog('Stunde löschen', l.date && l.date < todayISO() ? `„${l.title || 'Stunde'}“ (${dateLabel(l.date)}) ist eine vergangene Stunde und bleibt sonst als Vorlage im Archiv. Wirklich löschen?` : `„${l.title || 'Stunde'}“ (${dateLabel(l.date)}) löschen?`)) store.update(s => { s.lessons.list = s.lessons.list.filter(x => x.id !== l.id); }); return;
     case 'blocks': return blocksDialog();
     case 'import': return importDialog();
   }

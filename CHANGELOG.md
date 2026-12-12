@@ -2,6 +2,14 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.70.0
+
+- **Vergangene Stunden bleiben (Lehrkraft 12.12.2026: „nicht einfach löschen, sondern als Vorlage für die nächsten Jahre“):** „Aufräumen“ (Mehr und Vorlagen-Dialog) bietet nur noch alte Bildschirm-Vorlagen an, keine Stunden mehr. Bisher waren dort Stunden, die länger als 30 Tage her sind, schon angehakt.
+- **Archiv statt „Vergangene“ (Stunden → Liste):** vergangene Stunden nach Schuljahr (ab 1. August) und Lerngruppe, das laufende Schuljahr aufgeklappt, mit Suche über Thema, Lerngruppe, Datum und Phasen.
+- **„Als Vorlage verwenden“** an jeder Stunde im Archiv: legt eine Kopie ohne Datum und Beginn an (Datum und Lerngruppe neu wählen); das Original bleibt unverändert. Der Ordnerlink der alten Stunde bleibt in der Kopie, bis ein neuer nachgetragen wird.
+- Löschen einer vergangenen Stunde einzeln fragt jetzt ausdrücklich nach („bleibt sonst als Vorlage im Archiv“).
+- Kein neuer Datenstand.
+
 ## Neu in 2.69.0
 
 - **Neuer Bereich Stoffverteilungsplan (Mehr → Stoffverteilungsplan, `#/stoffplan`, `js/stoffplan.js`, Format `js/stoffformat.js`):** Reiter je Fach (Technik, Sport, Informatik), darunter je Klasse ein Plan als Wochenliste mit Termin, Stunde, Überthema, Thema, Hinweisen (aufklappbar), Medien und Entfall. Die aktuelle Woche ist markiert, vergangene blass; Suche über alle Felder. KlassenKompass ist damit führend für die Stoffverteilung (Lehrkraft 12.12.2026), die Excel-Dateien werden einmal übernommen (`tools/stoffplan.py`).

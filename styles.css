@@ -2506,6 +2506,7 @@ body.t-lessons { --accent: #557a3e; --accent-dark: #4e713a; --accent-soft: #e8f0
 .lessons-page .head-btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .ls-sec { margin: 14px 0; } .ls-sec > summary { cursor: pointer; font-weight: 700; font-size: 15px; padding: 6px 2px; }
 .ls-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
+.ls-archive > .ls-search { width: 100%; max-width: 480px; margin: 6px 0 4px; } .ls-year { margin: 10px 0 10px 4px; } .ls-grp { font-size: 14px; margin: 12px 0 2px; } .ls-grp small { font-weight: 400; } .ls-grp[hidden], .ls-past[hidden], .ls-year[hidden], .ls-list[hidden] { display: none; }
 .ls-row { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 12px; align-items: center; background: var(--surface, #fff); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
 .ls-meta { display: flex; flex-direction: column; font-size: 13px; } .ls-meta span { color: var(--muted); }
 .ls-main { display: flex; flex-direction: column; min-width: 0; } .ls-main b { font-size: 15.5px; } .ls-main .muted { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

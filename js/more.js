@@ -48,7 +48,7 @@ function draw() {
     <h2 class="mo-h2">Einstellungen</h2>
     <div class="mo-grid">
       ${tile('', 'clock', 'Stundenplan', `${s.timetable?.rows?.length ? s.timetable.rows.length + ' Einträge · ' : ''}Zeiten und Unterricht eintragen`, 'data-a="tt"')}
-      ${(c => tile('', 'trash', 'Aufräumen', c ? `${c} alte ${c === 1 ? 'Sache' : 'Sachen'} · Vorlagen und Stunden vergangener Tage` : 'Alte Vorlagen und vergangene Stunden löschen', 'data-a="clean"'))(cleanup.count(s))}
+      ${(c => tile('', 'trash', 'Aufräumen', c ? `${c} alte Bildschirm-${c === 1 ? 'Vorlage' : 'Vorlagen'} · Stunden bleiben im Archiv` : 'Alte Bildschirm-Vorlagen löschen · Stunden bleiben im Archiv', 'data-a="clean"'))(cleanup.count(s))}
       ${tile('', 'gear', 'Daten, Konto und Hilfe', 'Konto, App-Sperre, Design, Sicherung, Import', 'data-a="menu"')}
     </div>
     <p class="muted small-text mo-foot">${sport ? (forced() && !groups.list().some(groups.isSport) ? '<button type="button" class="link" data-a="sport-off">Sport-Bereiche wieder ausblenden</button>' : 'Sport erscheint, weil eine Lerngruppe das Fach Sport hat.') : 'Turniere und Hallenpläne erscheinen, sobald eine Lerngruppe das Fach Sport hat. <button type="button" class="link" data-a="sport-on">Jetzt einblenden</button>'}</p>
