@@ -3454,7 +3454,7 @@ body.presenting .probe-badge { bottom: 4px; opacity: .55; }
   .sv-weeks { gap: 6px; } .sv-notes summary { display: none; } .sv-notes p { font-size: 11px; } .sv-theme { font-size: 13px; } .sv-media { font-size: 11px; }
   .sv-foot { border: 1px solid #bbb; padding: 6px 10px; }
 }
-/* 2.72.0: Stoffverteilungsplan lesbarer – Abschnitte nach Überthema, eine Zeile je Termin, Ferien als schmale Zeile */
+/* 2.73.0: Stoffverteilungsplan lesbarer – Abschnitte nach Überthema, eine Zeile je Termin, Ferien als schmale Zeile */
 .sv-nextbox { background: var(--accent-soft); border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; font-size: 15px; }
 .sv-secs { display: flex; flex-direction: column; gap: 10px; }
 .sv-sec { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }

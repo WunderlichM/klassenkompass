@@ -93,7 +93,7 @@ async function takeInbox(id, look = false) {
   if (msgs.length) toast(msgs.join(' '));
   await inbox.remove(id).catch(() => {});
 }
-// Punkt „Stoffverteilungsplan“ (seit 2.72.0, Lehrkraft 12.12.2026): je Klasse der nächste Termin laut Plan – ein Tipp öffnet den Plan
+// Punkt „Stoffverteilungsplan“ (seit 2.73.0, Lehrkraft 12.12.2026): je Klasse der nächste Termin laut Plan – ein Tipp öffnet den Plan
 function svpHtml() {
   const t = todayISO(), list = upcoming(t); if (!list.length) return '';
   return `<section class="td-svp-sec"><h2 class="td-h2">${icon('layers', 18)} Stoffverteilungsplan <a class="link small-text" href="#/stoffplan">alle Pläne</a></h2><div class="card td-svpbox"><ul>${list.map(x =>

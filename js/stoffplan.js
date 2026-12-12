@@ -100,7 +100,7 @@ function draw() {
   if (jump && p) { jump = false; requestAnimationFrame(() => root?.querySelector('.sv-day2.now, .sv-day2.next')?.scrollIntoView({ block: 'center', behavior: 'instant' })); }
 }
 
-// Darstellung seit 2.72.0 (Lehrkraft 12.12.2026: „noch etwas schwer zu lesen“): Abschnitte nach Überthema mit Zeitraum und
+// Darstellung seit 2.73.0 (Lehrkraft 12.12.2026: „noch etwas schwer zu lesen“): Abschnitte nach Überthema mit Zeitraum und
 // Fortschritt, darin eine Zeile je Termin (Datum links, Themen rechts, Medien und Hinweise hinter „Details“). Ferien und andere
 // ganz entfallende Termine werden zu einer schmalen Zeile zusammengefasst; vergangene Abschnitte sind zugeklappt.
 const shortDay = iso => dOf(iso).toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '');
@@ -185,7 +185,7 @@ function planHtml(p, today) {
     ${secs.length ? `<div class="sv-secs">${secs.map(secHtml).join('')}</div>` : `<p class="muted">${p.rows.length ? 'Nichts gefunden.' : 'Noch keine Termine – „+ Termin“ legt den ersten an.'}</p>`}${notes}${src}`;
 }
 const addDays = (iso, n) => { const d = dOf(iso); d.setDate(d.getDate() + n); return isoOf(d); };
-// Für „Heute“ (seit 2.72.0): je Plan mit Lerngruppe der nächste Termin ab heute – ein Punkt „Stoffverteilungsplan“
+// Für „Heute“ (seit 2.73.0): je Plan mit Lerngruppe der nächste Termin ab heute – ein Punkt „Stoffverteilungsplan“
 export function upcoming(today = todayISO()) {
   return plans().filter(p => p.gid).map(p => { const x = daysOf(p).find(d => d.d && d.d >= today && !d.off); return x ? { p, d: x.d, text: dayText(x.rows) } : null; })
     .filter(Boolean).sort((a, b) => a.d.localeCompare(b.d) || a.p.title.localeCompare(b.p.title, 'de'));
