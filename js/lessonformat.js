@@ -33,6 +33,7 @@ export const LESSON_FIELDS = ['date', 'group', 'gruppe', 'title', 'start', 'foll
 export const PHASE_FIELDS = ['kind', 'title', 'min', 'must', 'extra', 'material', 'help', 'timer', 'set', 'part', 'note', 'url', 'imgs', 'img', 'cur', 'build', 'sol', 'grid', 'view', 'hall'];
 // Felder, die nur bei bestimmten Phasenarten etwas bewirken
 const ONLY = { set: ['quiz'], part: ['quiz'], cur: ['werkstueck', 'bild', 'text'], build: ['bild', 'text'], sol: ['wiederholung'], grid: ['bild'], view: ['gruppen'], hall: ['spiel'] };
+const FOLDER_RE = /^https:\/\/\S{4,400}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/, HM_RE = /^\d{1,2}:\d{2}$/;
 const DATA_RE = /^data:image\/(png|jpe?g|webp|gif);base64,/, POTM_RE = /^potm:[a-z0-9_]{1,40}$/, IMGID_RE = /^img_[0-9a-f]{20}$/;
 const LIMITS = { title: 60, must: 1600, extra: 1600, material: 800, help: 800, note: 800 };
@@ -59,7 +60,21 @@ export function checkLessons(text, ctx = {}) {
   arr.slice(0, 60).forEach((x, i) => {
     const at = `Stunde ${i + 1}${x?.title ? ` („${String(x.title).slice(0, 40)}“)` : ''}`;
     if (!x || typeof x !== 'object') { errors.push(`${at}: ist kein Objekt.`); return; }
-    if (!Array.isArray(x.phases) || !x.phases.length) { errors.push(`${at}: „phases“ fehlt.`); return; }
+    // seit 2.68.0: Eintrag ohne Phasen, aber mit „folder“ = nur den Ordnerlink einer vorhandenen Stunde nachtragen
+    // (gleiche Lerngruppe und gleiches Datum); die Stunde selbst bleibt unverändert (Lehrkraft 12.12.2026).
+    const noPhases = !Array.isArray(x.phases) || !x.phases.length;
+    if (noPhases && x.folder) {
+      Object.keys(x).filter(k => !LESSON_FIELDS.includes(k)).forEach(k => warnings.push(`${at}: unbekanntes Feld „${k}“ wird übergangen.`));
+      const f = String(x.folder).trim(), gname = x.group ?? x.gruppe, gn = norm(gname);
+      if (!DATE_RE.test(String(x.date || ''))) { errors.push(`${at}: Ordnerlink nachtragen braucht ein Datum (JJJJ-MM-TT).`); return; }
+      if (!gn) { errors.push(`${at}: Ordnerlink nachtragen braucht die Lerngruppe („group“).`); return; }
+      if (!FOLDER_RE.test(f)) { errors.push(`${at}: „folder“ ist kein https-Link.`); return; }
+      const g = list.find(y => norm(y.name) === gn) || list.find(y => norm(y.name).includes(gn));
+      if (ctx.groups && !g) warnings.push(`${at}: Lerngruppe „${gname}“ gibt es nicht – der Ordnerlink wird übergangen.`);
+      lessons.push({ _folderOnly: true, date: String(x.date), _gid: g?.id || '', _group: gname || '', title: x.title, folder: f, phases: [], _min: 0 });
+      return;
+    }
+    if (noPhases) { errors.push(`${at}: „phases“ fehlt.`); return; }
     Object.keys(x).filter(k => !LESSON_FIELDS.includes(k)).forEach(k => warnings.push(`${at}: unbekanntes Feld „${k}“ wird übergangen.`));
     if (!DATE_RE.test(String(x.date || ''))) (x.date ? errors : warnings).push(`${at}: Datum „${x.date ?? ''}“ ${x.date ? 'ist nicht im Format JJJJ-MM-TT' : 'fehlt – die Stunde steht dann ohne Datum in der Liste'}.`);
     if (x.start && !HM_RE.test(String(x.start))) errors.push(`${at}: Beginn „${x.start}“ ist nicht im Format HH:MM.`);
@@ -68,7 +83,7 @@ export function checkLessons(text, ctx = {}) {
     const g = gn ? list.find(y => norm(y.name) === gn) || list.find(y => norm(y.name).includes(gn)) : null;
     if (!gn) warnings.push(`${at}: keine Lerngruppe („group“).`);
     else if (ctx.groups && !g) warnings.push(`${at}: Lerngruppe „${gname}“ gibt es nicht – die Stunde bleibt ohne Lerngruppe.`);
-    if (x.folder && !/^https:\/\/\S{4,400}$/.test(String(x.folder).trim())) warnings.push(`${at}: „folder“ ist kein https-Link und wird übergangen.`);
+    if (x.folder && !FOLDER_RE.test(String(x.folder).trim())) warnings.push(`${at}: „folder“ ist kein https-Link und wird übergangen.`);
     const phases = [];
     x.phases.forEach((p, k) => {
       const pat = `${at}, Phase ${k + 1}`, K = KINDS[p?.kind];
@@ -111,6 +126,7 @@ export function checkLessons(text, ctx = {}) {
 }
 // Zeilen für die Vorschau bzw. den Check: „2027-01-14 · 6ab · Technik · Schaufelrad … · 13 Phasen · 90 min · 07:50–09:20“
 export function lessonSummary(l) {
+  if (l._folderOnly) return [l.date, l._group || 'ohne Lerngruppe', 'nur Ordnerlink nachtragen'].join(' · ');
   let end = '';
   if (HM_RE.test(l.start)) { const [h, m] = l.start.split(':').map(Number), t = h * 60 + m + l._min; end = `–${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; }
   return [l.date || 'ohne Datum', l._group || 'ohne Lerngruppe', l.title || 'Stunde', `${l.phases.length} Phasen`, `${l._min} min`, l.start ? l.start + end : ''].filter(Boolean).join(' · ');

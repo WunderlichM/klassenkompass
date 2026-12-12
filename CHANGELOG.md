@@ -2,6 +2,13 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.68.0
+
+- **Ordnerlink nachtragen, ohne die Stunde zu ersetzen:** Ein Eintrag in `lessons` ohne `phases`, aber mit `date`, `group` und `folder` setzt nur den Link „Unterlagen in Google Drive“ der vorhandenen Stunde (gleiche Lerngruppe, gleiches Datum). Phasen und Änderungen in der App bleiben unangetastet. Geht über Importieren, Import-Link und Eingang; die Vorschau zeigt „Ordnerlink nachtragen“, die Meldung danach, bei wie vielen Stunden er eingetragen wurde.
+- **Ordnerlink bleibt beim Ersetzen:** Wird eine Stunde neu importiert und die neue Fassung hat kein `folder`, behält sie den bisherigen Ordnerlink.
+- Damit öffnet der Ordnerknopf (Heute und Stunden) direkt den Stundenordner statt der Suche nach dem Datum (Lehrkraft 12.12.2026).
+- **„Heute“ blättert auch zurück:** Neben „Nächste Woche“ steht jetzt „Vorige Woche“ (bis 30 Wochen zurück, „Ab morgen“ springt zurück). Vergangene Tage erscheinen blass wie in der Woche; Stunden lassen sich dort starten, bearbeiten und ihre Ordner öffnen.
+
 ## Neu in 2.67.0
 
 - **Start immer auf „Stunden“:** Beim Öffnen der App (erstes Laden im Fenster) erscheint „Stunden“, auch wenn Browser oder installierte App die zuletzt offene Seite (z. B. „Mehr“) wiederherstellen. Neu laden im selben Fenster und Direktlinks behalten ihre Seite.

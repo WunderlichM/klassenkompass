@@ -102,7 +102,8 @@ export function body() {
     ${weekHtml(today, now)}
   </div>`;
 }
-// seit 2.59.0 (Lehrkraft 11.12.2026): alle Tage der Woche statt nur des nächsten Tages, oben zur nächsten Woche springen
+// seit 2.59.0 (Lehrkraft 11.12.2026): alle Tage der Woche statt nur des nächsten Tages, oben zur nächsten Woche springen;
+// seit 2.68.0 auch zu vorigen Wochen (bis 30 Wochen zurück), z. B. um Unterlagen vergangener Stunden zu öffnen
 let weekOff = 0;
 function weekHtml(today, now) {
   // ab morgen bis zum selben Wochentag der nächsten Woche (einschließlich); heute steht schon oben, Vergangenes entfällt
@@ -118,8 +119,8 @@ function weekHtml(today, now) {
       ${slots.length || extra.length ? `<ol class="td-list small">${slots.map(r => slotHtml(r, di, now, false)).join('')}${extra.map(l => extraHtml(l)).join('')}</ol>` : '<p class="muted small-text">Kein Unterricht.</p>'}</section>`;
   };
   const wd = today.toLocaleDateString('de-DE', { weekday: 'long' });
-  return `<section class="td-week"><div class="td-weekhead"><h2 class="td-h2">${weekOff ? (weekOff === 1 ? 'Die Woche danach' : `${weekOff} Wochen weiter`) : `Bis ${esc(wd)} nächste Woche`} <small class="muted">${fmt(start)}–${fmt(last)}</small></h2>
-    <span class="td-wknav">${weekOff ? `<button type="button" class="icon-btn sm" data-a="td-wk" data-d="-1" title="Zurück" aria-label="Zurück">${icon('back', 16)}</button><button type="button" class="btn ghost sm" data-a="td-wk" data-d="0">Ab morgen</button>` : ''}<button type="button" class="btn ghost sm" data-a="td-wk" data-d="1">Nächste Woche ${icon('forward', 14)}</button></span></div>
+  return `<section class="td-week"><div class="td-weekhead"><h2 class="td-h2">${weekOff > 0 ? (weekOff === 1 ? 'Die Woche danach' : `${weekOff} Wochen weiter`) : weekOff < 0 ? (weekOff === -1 ? 'Eine Woche zurück' : `${-weekOff} Wochen zurück`) : `Bis ${esc(wd)} nächste Woche`} <small class="muted">${fmt(start)}–${fmt(last)}</small></h2>
+    <span class="td-wknav"><button type="button" class="btn ghost sm" data-a="td-wk" data-d="-1" title="Eine Woche zurück">${icon('back', 14)} Vorige Woche</button>${weekOff ? '<button type="button" class="btn ghost sm" data-a="td-wk" data-d="0">Ab morgen</button>' : ''}<button type="button" class="btn ghost sm" data-a="td-wk" data-d="1">Nächste Woche ${icon('forward', 14)}</button></span></div>
     ${days.map(dayHtml).join('')}</section>`;
 }
 function extraHtml(l) {
@@ -133,7 +134,7 @@ export function click(b) {
   if (a === 'tt') { timetable.editDialog(); return true; }
   if (a === 'inbox-take') { takeInbox(b.dataset.id); return true; }
   if (a === 'inbox-drop') { confirmDialog('Verwerfen', 'Diesen Eintrag löschen, ohne ihn zu übernehmen?', 'Verwerfen').then(ok => ok && inbox.remove(b.dataset.id).catch(e => toast(e.message, { kind: 'warn' }))); return true; }
-  if (a === 'td-wk') { const d = Number(b.dataset.d); weekOff = d ? Math.max(0, Math.min(30, weekOff + d)) : 0; return 'redraw'; }
+  if (a === 'td-wk') { const d = Number(b.dataset.d); weekOff = d ? Math.max(-30, Math.min(30, weekOff + d)) : 0; return 'redraw'; }   // seit 2.68.0 auch zurück (Lehrkraft 12.12.2026)
   if (a === 'folder') { const l = lessons.byId(b.dataset.id); if (l) window.open(lessons.folderUrl(l), '_blank', 'noopener'); return true; }
   if (a === 'flip') { lessons.flip(lessons.byId(b.dataset.id)); return true; }
   if (a === 'start') { const l = lessons.byId(b.dataset.id); if (l) lessons.present(l); return true; }

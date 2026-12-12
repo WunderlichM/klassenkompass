@@ -811,14 +811,22 @@ function importDialog(text = '', onDone) {
     <textarea class="input mono" name="t" rows="12" placeholder='{ "lessons": [ { "date": "2026-12-17", "group": "6ab", "title": "Bug fertig formen", "start": "07:45", "phases": [ { "kind": "arbeit", "min": 40, "must": "…" } ] } ] }'>${esc(text)}</textarea><p class="muted small-text" data-prev></p>`,
     onOpen: el => { const ta = el.querySelector('[name=t]'), pv = el.querySelector('[data-prev]');
       el.querySelector('[data-file]').onchange = async e => { const f = e.target.files?.[0]; if (!f) return; ta.value = await f.text(); ta.dispatchEvent(new Event('input')); }; const upd = () => { if (!ta.value.trim()) { pv.textContent = ''; return; } try { const ls = parseLessons(ta.value); const q = store.get().quiz, w = checkLessons(ta.value, { groups: groups.list(), sets: q.sets.map(t => t.title), boards: (q.boards || []).map(b => b.title), knownImg: images.knownImg }).warnings;   // seit 2.61.0 mit Hinweisen (js/lessonformat.js)
-        pv.innerHTML = esc(ls.map(l => `${dateLabel(l.date)} · ${l.title || 'Stunde'} · ${l.phases.length} Phasen`).join(' | ')) + (w.length ? `<span class="imp-warn">${w.slice(0, 8).map(m => '<br>⚠ ' + esc(m.replace(/^Stunde 1( \(„[^“]*“\))?, /, ''))).join('')}${w.length > 8 ? `<br>… und ${w.length - 8} weitere Hinweise` : ''}</span>` : ''); } catch (e) { pv.textContent = '⚠ ' + e.message; } }; ta.addEventListener('input', upd); upd(); },
+        pv.innerHTML = esc(ls.map(l => l._folderOnly ? `${dateLabel(l.date)} · ${l._group || ''} · Ordnerlink nachtragen` : `${dateLabel(l.date)} · ${l.title || 'Stunde'} · ${l.phases.length} Phasen`).join(' | ')) + (w.length ? `<span class="imp-warn">${w.slice(0, 8).map(m => '<br>⚠ ' + esc(m.replace(/^Stunde 1( \(„[^“]*“\))?, /, ''))).join('')}${w.length > 8 ? `<br>… und ${w.length - 8} weitere Hinweise` : ''}</span>` : ''); } catch (e) { pv.textContent = '⚠ ' + e.message; } }; ta.addEventListener('input', upd); upd(); },
     onSubmit: async fd => {
-      const raw = parseLessons(String(fd.get('t') || ''));
+      const all = parseLessons(String(fd.get('t') || ''));
+      // seit 2.68.0: Einträge ohne Phasen tragen nur den Ordnerlink in die vorhandene Stunde ein (gleiche Lerngruppe, gleiches Datum)
+      const links = all.filter(l => l._folderOnly), raw = all.filter(l => !l._folderOnly);
       for (const l of raw) for (const p of l.phases) p.imgs = await Promise.all(p.imgs.map(v => (images.DATA_RE.test(v) ? images.fromDataUrl(v).catch(() => '') : v)));
       const ls = raw.map(l => store.normLessons({ list: [l] }).list[0]);
-      let replaced = 0;
-      store.update(s => { s.lessons ||= { list: [], blocks: {} }; for (const l of ls) { const i = l.date && l.gid ? s.lessons.list.findIndex(x => x.date === l.date && x.gid === l.gid) : -1; if (i >= 0) { l.id = s.lessons.list[i].id; s.lessons.list[i] = l; replaced++; } else s.lessons.list.push(l); } });
-      toast(`${ls.length} Stunde${ls.length === 1 ? '' : 'n'} importiert${replaced ? ` (${replaced} ersetzt)` : ''}.`);
+      let replaced = 0, linked = 0;
+      store.update(s => { s.lessons ||= { list: [], blocks: {} };
+        // beim Ersetzen bleibt ein schon gesetzter Ordnerlink erhalten, wenn die neue Fassung keinen mitbringt (seit 2.68.0)
+        for (const l of ls) { const i = l.date && l.gid ? s.lessons.list.findIndex(x => x.date === l.date && x.gid === l.gid) : -1; if (i >= 0) { l.id = s.lessons.list[i].id; if (!l.folder && s.lessons.list[i].folder) l.folder = s.lessons.list[i].folder; s.lessons.list[i] = l; replaced++; } else s.lessons.list.push(l); }
+        for (const l of links) { const x = l.gid ? s.lessons.list.find(y => y.date === l.date && y.gid === l.gid) : null; if (x) { x.folder = l.folder; linked++; } } });
+      const parts = [];
+      if (ls.length) parts.push(`${ls.length} Stunde${ls.length === 1 ? '' : 'n'} importiert${replaced ? ` (${replaced} ersetzt)` : ''}`);
+      if (links.length) parts.push(`Ordnerlink bei ${linked} von ${links.length} Stunde${links.length === 1 ? '' : 'n'} eingetragen${linked < links.length ? ` (${links.length - linked} ohne passende Stunde)` : ''}`);
+      toast(parts.join(', ') + '.');
       onDone?.(ls);
     } });
 }
