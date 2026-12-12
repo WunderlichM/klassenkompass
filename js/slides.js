@@ -71,7 +71,8 @@ export function html(w) {
   } else if (w.layout === 'video') {
     // seit 2.72.0: Video in Google Drive oder YouTube direkt auf der Folie (Player mit Pause und Spulen); Stichpunkte als eine Zeile darunter
     const src = embedUrl(w.link), note = items.filter(i => i.t).map(i => i.t).join(' · ');
-    body = `<div class="sl-video">${src ? `<iframe src="${esc(src)}" title="${esc(head || 'Video')}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>` : '<p class="sl-vnone">Kein einbettbarer Video-Link</p>'}</div>${note ? `<p class="sl-vnote">${esc(note)}</p>` : ''}`;
+    // seit 2.74.0: eigener Knopf „Vollbild“ (nur das Video, die Präsentation bleibt danach im Vollbild); der Vollbild-Knopf des Players ist aus, „In neuem Tab öffnen“ entfällt (Lehrkraft 12.12.2026)
+    body = `<div class="sl-video">${src ? `<iframe src="${esc(src)}" title="${esc(head || 'Video')}" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe><button type="button" class="sl-vfull" data-act="sl-vfull" aria-label="Video im Vollbild" title="Video im Vollbild (noch einmal klicken: zurück)">${FULL_SVG}<span class="sl-von">Vollbild</span><span class="sl-voff">Zurück</span></button>` : '<p class="sl-vnone">Kein einbettbarer Video-Link</p>'}</div>${note ? `<p class="sl-vnote">${esc(note)}</p>` : ''}`;
   } else if (w.layout === 'pause') {
     const imgs = arr(w.imgs).filter(Boolean), rows = items.filter(i => i.t);
     body = `<div class="sl-pause">${imgs.length ? `<div class="sl-ppic">${pic(imgs[0])}</div>` : ''}<div class="sl-ptext">${rows.map((r, i) => `<p class="${i === rows.length - 1 && /^Weiter um/.test(r.t) ? 'sl-pback' : ''}">${esc(r.t)}</p>`).join('')}</div></div>`;
@@ -92,12 +93,20 @@ export function html(w) {
     body = `<div class="sl-media ${imgs.length ? 'with-img' : 'no-img'} ${text.length ? 'with-text' : 'no-text'} imgs${imgs.length}">${imgs.length ? `<div class="sl-pics">${imgs.map(i => pic(i.img)).join('')}</div>` : ''}${text.length ? `<ul class="sl-text">${text.map(i => `<li>${esc(i.t)}</li>`).join('')}</ul>` : ''}</div>`;
   }
   // seit 2.52.1: Link der Phase (z. B. Video in Google Drive) als Knopf – öffnet in einem neuen Tab, nichts wird in die App geladen
-  // seit 2.72.0 auf der Video-Folie klein „In neuem Tab“ als Ersatz, falls der Player nicht lädt
-  const vid = w.layout === 'video', link = /^https:\/\/\S+$/.test(String(w.link || '')) ? `<a class="btn ${vid ? 'ghost' : 'primary'} sm sl-link${vid ? ' sl-link-alt' : ''}" href="${esc(w.link)}" target="_blank" rel="noopener">${vid ? 'In neuem Tab öffnen' : /video|youtu|\.mp4|drive\.google/i.test(w.link + ' ' + head) ? '▶ Video öffnen' : 'Öffnen'}</a>` : '';
+  // seit 2.74.0 auf der Video-Folie kein Link-Knopf mehr
+  const link = w.layout !== 'video' && /^https:\/\/\S+$/.test(String(w.link || '')) ? `<a class="btn primary sm sl-link" href="${esc(w.link)}" target="_blank" rel="noopener">${/video|youtu|\.mp4|drive\.google/i.test(w.link + ' ' + head) ? '▶ Video öffnen' : 'Öffnen'}</a>` : '';
   return `<div class="sl sl-l-${esc(w.layout || 'media')} fam-${fam} ${w.grid ? 'grid' : ''}${ovr}"${ovs}>${head ? `<h3 class="sl-head">${esc(head)}</h3>` : ''}${w.q ? `<p class="sl-q">${esc(w.q)}</p>` : ''}${body}${link}</div>`;
 }
+// seit 2.74.0: nur das Video in den Vollbildmodus; läuft die Präsentation schon im Vollbild, kehrt sie beim Zurück dorthin zurück
+const FULL_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function videoFull(el) {
+  if (!el) return;
+  if (document.fullscreenElement === el) { document.exitFullscreen?.().catch(() => {}); return; }
+  el.requestFullscreen?.({ navigationUI: 'hide' })?.catch?.(() => {});
+}
 // Klick auf „Lösung zeigen“; true = erledigt
-export function click(act, w, patch) {
+export function click(act, w, patch, b) {
+  if (act === 'sl-vfull') { videoFull(b?.closest('.sl-video')); return true; }
   if (w && act === 'sl-alt-next') { const n = arr(w.alts).length; if (n > 1) patch(w.id, x => { const cur = Number(x.alt) || 0; let k = cur; while (k === cur) k = Math.floor(Math.random() * n); x.altPrev = cur; x.alt = k; }); return true; }
   if (w && act === 'sl-alt-step') { const n = arr(w.alts).length; if (n > 1) patch(w.id, x => { const cur = Number(x.alt) || 0; x.altPrev = cur; x.alt = (cur + 1) % n; }); return true; }   // seit 2.57.0
   if (w && act === 'sl-alt-back') { if (Number.isInteger(w.altPrev)) patch(w.id, x => { const c = Number(x.alt) || 0; x.alt = x.altPrev; x.altPrev = c; }); return true; }

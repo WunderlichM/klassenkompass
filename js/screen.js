@@ -930,7 +930,7 @@ async function onClick(e) {
   if (!b) { if (clickAdvances(e)) stepAny(1); return; }
   const act = b.dataset.act, id = wEl?.dataset.wid, w = id ? wid(id) : null, now = clockNow();
   if (act?.startsWith('pr-')) return presenterAct(act, b);
-  if (extra.click(act, w, b) || delaycam.click(act, w, b) || slides.click(act, w, patch)) return;
+  if (extra.click(act, w, b) || delaycam.click(act, w, b) || slides.click(act, w, patch, b)) return;
   if (act?.startsWith('qw-')) return quiz.widgetAct(act, b);
   if (act?.startsWith('jw-')) return jeopardy.widgetAct(act, b);
   if (lgw.click(act, w, b, patch)) return;
