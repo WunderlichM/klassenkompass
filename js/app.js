@@ -20,6 +20,7 @@ import * as links from './links.js';
 import * as timetable from './timetable.js';
 import * as lessons from './lessons.js';
 import * as more from './more.js';
+import * as stoffplan from './stoffplan.js';
 import * as offline from './offline.js';
 import * as tabs from './tabs.js';
 import * as inbox from './inbox.js';
@@ -28,7 +29,7 @@ import { PROBE, exitUrl } from './probe.js';
 import { hooks } from './ui.js';
 import { MUSIC_MODES, musicMode, musicSupported, setMusicMode, testMusic } from './sound.js';
 
-export const VERSION = '2.68.0';
+export const VERSION = '2.69.0';
 // Bereiche (seit 2.0.0 nach Werkzeugen statt nach Fächern)
 // Seit 2.57.0 nur drei Punkte: Stunden (Heute · Woche · Liste), Bildschirm und Mehr – Lerngruppen, Quiz und Sport liegen unter „Mehr“
 const ROUTES = { '': { mod: gruppen, title: 'Lerngruppen', theme: '#c4501e', cls: 't-technik', nav: 'mehr' },   // seit 2.57.0 unter „Mehr“
@@ -37,6 +38,7 @@ const ROUTES = { '': { mod: gruppen, title: 'Lerngruppen', theme: '#c4501e', cls
   quiz: { mod: quiz, title: 'Kartenquiz', theme: '#a65a2a', cls: 't-quiz', nav: 'mehr' },
   jeopardy: { mod: jeopardy, title: 'Jeopardy', theme: '#a65a2a', cls: 't-quiz', nav: 'mehr' },
   mehr: { mod: more, title: 'Mehr', theme: '#557a3e', cls: 't-today' },
+  stoffplan: { mod: stoffplan, title: 'Stoffverteilungsplan', theme: '#557a3e', cls: 't-today', nav: 'mehr' },   // seit 2.69.0
   heute: { mod: { mount: el => lessons.mount(el, 'heute') }, title: 'Heute', theme: '#557a3e', cls: 't-today' },   // Startseite; seit 2.57.0 Reiter „Heute“ der Seite Stunden
   stunden: { mod: lessons, title: 'Stunden', theme: '#557a3e', cls: 't-lessons', nav: 'heute' },   // seit 2.42.0
   bildschirm: { mod: screen, title: 'Unterrichtsbildschirm', theme: '#3d5a99', cls: 't-screen' },
@@ -44,7 +46,7 @@ const ROUTES = { '': { mod: gruppen, title: 'Lerngruppen', theme: '#c4501e', cls
   delaycam: { mod: { mount: el => screen.mountArea(el, 'dcam') }, title: 'Delay-Cam', theme: '#3d5a99', cls: 't-screen', nav: 'mehr' },
   ruhewelt: { mod: { mount: el => screen.mountArea(el, 'calm') }, title: 'Ruhe-Welt', theme: '#3d5a99', cls: 't-screen', nav: 'mehr' } };
 // Frühere Adressen: #/sport öffnet Gruppen → Teams, #/gruppen ist dasselbe wie #/
-const ALIASES = { 'ruhe-welt': 'ruhewelt', ruhe: 'ruhewelt', stunde: 'stunden', gruppen: '', sport: '', technik: '', hallenplan: 'hallenplaene', delay: 'delaycam', 'delay-cam': 'delaycam' };
+const ALIASES = { stoffverteilungsplan: 'stoffplan', svp: 'stoffplan', 'ruhe-welt': 'ruhewelt', ruhe: 'ruhewelt', stunde: 'stunden', gruppen: '', sport: '', technik: '', hallenplan: 'hallenplaene', delay: 'delaycam', 'delay-cam': 'delaycam' };
 
 let unmount = null, installEvent = null;
 let gateWait = account.enabled && account.hasSession(), toured = false;   // Anmeldung gespeichert: erst den Schlüssel laden lassen (seit 2.50.0)
@@ -255,6 +257,7 @@ function askBackupPassword(raw) {
 
 // Gemeinsamer Import (js/importer.js); eine Sicherung der ganzen App landet in importBackup
 const openImport = (o = {}) => importer.open({ ...o, onBackup: importBackup });
+document.addEventListener('kk-import', () => openImport());   // z. B. aus dem Stoffverteilungsplan (seit 2.69.0)
 hooks.importDialog = openImport;
 importer.listen(importBackup);
 

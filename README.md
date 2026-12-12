@@ -7,7 +7,7 @@ Web-App (PWA) für den Unterricht mit sechs Bereichen: **Gruppen** (Sitzordnung 
 ## Für Mitarbeit (auch Claude): wo steht was?
 
 - **Änderungen je Version:** [CHANGELOG.md](CHANGELOG.md) – neue Einträge dort oben anfügen, nicht mehr hier.
-- **Import-Formate** (Lerngruppen, Fragensätze, Hallenpläne, Jeopardy, Stunden): [docs/IMPORT.md](docs/IMPORT.md); Phasenarten der Stunden als Tabelle: [docs/PHASEN.md](docs/PHASEN.md) (erzeugt).
+- **Import-Formate** (Lerngruppen, Fragensätze, Hallenpläne, Jeopardy, Stunden, Stoffverteilungspläne): [docs/IMPORT.md](docs/IMPORT.md); Phasenarten der Stunden als Tabelle: [docs/PHASEN.md](docs/PHASEN.md) (erzeugt).
 - **Welche Datei macht was:** [docs/DATEIEN.md](docs/DATEIEN.md) (erzeugt aus dem ersten Kommentar jeder Datei).
 - **Prüfen vor dem Import:** `node tools/import-check.mjs Stunde.kk.json [Quiz.json]`.
 - **Folien ansehen ohne echte Daten:** `node tools/probe-run.mjs Stunde.kk.json [Quiz.json] --aus Ordner` oder im Browser `?probe=1`.

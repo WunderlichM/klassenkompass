@@ -6,6 +6,7 @@ import * as groups from './groups.js';
 import * as hall from './hall.js';
 import { applySets } from './quiz.js';
 import { applyBoards } from './jeopardy.js';
+import { applyStoff } from './stoffplan.js';
 import { esc, icon, dialog, toast } from './ui.js';
 import { readImport, rawParts, bundleText, summary, nq, FORMAT_HELP } from './importformat.js';
 
@@ -19,7 +20,7 @@ async function textOf(files) {
   if (list.some(f => f.size > MAX_SIZE)) throw new Error('Die Datei ist zu groß.');
   const texts = await Promise.all(list.map(f => f.text()));
   if (texts.length === 1) return texts[0];
-  const all = { groups: [], sets: [], plans: [], boards: [] };
+  const all = { groups: [], sets: [], plans: [], boards: [], stoff: [] };
   texts.forEach((t, i) => {
     let p; try { p = rawParts(t); } catch (e) { throw new Error(`${list[i].name}: ${e.message}`); }
     if (p.backup) throw new Error(`${list[i].name} ist eine Sicherung der ganzen App – bitte einzeln importieren.`);
@@ -85,6 +86,7 @@ function optionsHtml(c) {
   if (free) h += `<label class="field">Fragensätze gehören zu<select name="qclass" class="select">${q.classes.map(x => `<option value="${esc(x.id)}" ${x.id === q.activeClassId ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}<option value="*">Alle Klassen (bewusst freigeben)</option>${c.groups.length ? '<option value="@group">Quiz-Klasse der importierten Lerngruppe</option>' : ''}</select></label>`;
   if (c.sets.length) h += `<p class="muted small-text">Fragensätze kommen dazu, nichts wird überschrieben${c.sets.some(t => t.className && t.className !== '*') ? '; Sätze mit „class“ kommen zu der genannten Quiz-Klasse (fehlt sie, zur gewählten)' : ''}. Bilder kommen nur mit, wenn sie in der Datei stehen („img“).</p>`;
   if (c.boards?.length) h += `<p class="muted small-text">Jeopardy-Spielbretter kommen unter Quiz → Jeopardy dazu, nichts wird überschrieben.</p>`;
+  if (c.stoff?.length) h += `<p class="muted small-text">Stoffverteilungspläne kommen unter Mehr → Stoffverteilungsplan. Ein Plan mit gleichem Titel wird ersetzt, seine Lerngruppe bleibt.</p>`;
   if (c.plans.length) h += `<div class="two"><label class="field">Thema <small class="muted">– für Pläne ohne Thema in der Datei</small><input name="topic" class="input" maxlength="60" list="imp-topics"><datalist id="imp-topics">${hall.topicList().map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>
     <label class="check imp-check"><input type="checkbox" name="replace"> Vorhandene Pläne mit gleichem Namen ersetzen</label></div>`;
   return h;
@@ -113,6 +115,10 @@ function apply(c, fd) {
     applyBoards(c.boards);
     done.push(`${c.boards.length} Jeopardy-Spielbrett${c.boards.length === 1 ? '' : 'er'}`);
   }
+  if (c.stoff?.length) {
+    const r = applyStoff(c.stoff);
+    done.push(`${c.stoff.length} Stoffverteilungspl${c.stoff.length === 1 ? 'an' : 'äne'}${r.replaced ? ` (${r.replaced} aktualisiert)` : ''}`);
+  }
   toast('Importiert: ' + done.join(' · ') + '.');
 }
 
@@ -129,7 +135,7 @@ export function listen(onBackup) {
   document.addEventListener('paste', e => {
     if (busy() || e.target.closest?.('input,textarea,select,[contenteditable]')) return;
     const t = e.clipboardData?.getData('text') || '';
-    if (!/^\s*(```|[{[])/.test(t) || !/"(sets|plans|groups|boards|categories|questions|items|students|app)"/.test(t)) return;
+    if (!/^\s*(```|[{[])/.test(t) || !/"(sets|plans|groups|boards|stoffplan|categories|questions|items|students|app)"/.test(t)) return;
     e.preventDefault(); open({ text: t, onBackup });
   });
 }

@@ -2,6 +2,16 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.69.0
+
+- **Neuer Bereich Stoffverteilungsplan (Mehr → Stoffverteilungsplan, `#/stoffplan`, `js/stoffplan.js`, Format `js/stoffformat.js`):** Reiter je Fach (Technik, Sport, Informatik), darunter je Klasse ein Plan als Wochenliste mit Termin, Stunde, Überthema, Thema, Hinweisen (aufklappbar), Medien und Entfall. Die aktuelle Woche ist markiert, vergangene blass; Suche über alle Felder. KlassenKompass ist damit führend für die Stoffverteilung (Lehrkraft 12.12.2026), die Excel-Dateien werden einmal übernommen (`tools/stoffplan.py`).
+- **Bearbeiten:** Thema antippen öffnet die Zeile (Datum, Stunde, Überthema, Thema, Hinweise, Medien, Gruppierung, Status geplant/gehalten/entfällt, löschen, darunter einfügen). „+ Termin“, „Neuer Plan“, Notizen zum Plan (Grundlage, Zeitplanung …).
+- **Termin entfällt:** markiert alle Stunden des Tages als entfallen und rückt auf Wunsch alle folgenden Themen je einen Termin weiter (Ferien bleiben, was hinten überläuft, kommt zu „Datum offen“) – wie in der Regel zum Ausfall.
+- **Mit den Stunden verknüpft:** Jeder Plan gehört zu einer Lerngruppe (beim Import geraten, sonst wählen). Je Termin „Stunde öffnen“ oder „Stunde planen“ (Thema aus dem Plan); unter „Heute“ und im Stunden-Editor steht das Thema laut Plan, „Stunde planen“ übernimmt es.
+- **Drucken:** ganzer Plan oder „bis Datum“ (z. B. Anhang zum Unterrichtsentwurf), mit allen Hinweisen, auch als PDF.
+- **Import:** `"stoffplan"` im gemeinsamen Import und im Eingang; gleicher Titel ersetzt den Plan, `"update": true` ändert nur die genannten Termine (docs/IMPORT.md).
+- Datenstand 38 (`stoff`). Ältere Fassungen speichern danach nichts mehr – alle Geräte einmal „Neue Version“ laden.
+
 ## Neu in 2.68.0
 
 - **Ordnerlink nachtragen, ohne die Stunde zu ersetzen:** Ein Eintrag in `lessons` ohne `phases`, aber mit `date`, `group` und `folder` setzt nur den Link „Unterlagen in Google Drive“ der vorhandenen Stunde (gleiche Lerngruppe, gleiches Datum). Phasen und Änderungen in der App bleiben unangetastet. Geht über Importieren, Import-Link und Eingang; die Vorschau zeigt „Ordnerlink nachtragen“, die Meldung danach, bei wie vielen Stunden er eingetragen wurde.

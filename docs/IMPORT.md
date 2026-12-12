@@ -150,6 +150,24 @@ Die verschlüsselte Sicherung („Daten exportieren“) und ältere unverschlüs
 - Fragen je Kategorie **von leicht (20) nach schwer (100)** ordnen: oben Wissen aus dem Alltag, dann Fachbegriffe und mehrteilige Antworten, unten Begründen oder Rechnen in mehreren Schritten.
 - Jede Frage braucht genau **eine** eindeutige Antwort, die die Lehrkraft mündlich prüfen kann.
 
+## Stoffverteilungspläne (`stoffplan`, seit 2.69.0)
+
+Seit 12.12.2026 ist KlassenKompass führend (Lehrkraft): Bearbeitet wird unter Mehr → Stoffverteilungsplan. Die Excel-Dateien wurden einmal mit `python3 tools/stoffplan.py <Stoffverteilungsplan.xlsx> … > Stoffplan.kk.json` übernommen.
+
+```json
+{ "stoffplan": [ { "title": "Technik 6", "subject": "Technik",
+    "rows": [ { "d": "2026-12-17", "n": 1, "topic": "Holz: Katamaran", "theme": "Bug fertig formen", "notes": "…", "media": "Raspel, Feile" },
+              { "d": "2026-12-24", "n": 1, "off": "Weihnachtsferien" },
+              { "w": "Woche 3", "n": 1, "theme": "…" } ],
+    "notes": [ { "k": "Grundlage", "t": "Bildungsplan …" } ] } ] }
+```
+
+- Zeile: `d` Datum (JJJJ-MM-TT, leer = Datum offen) oder `w` Projektwoche, `n` Stunde (1–12), `topic` Überthema, `theme` Thema, `notes` Hinweise, `media` Medien und Werkzeuge, `off` Entfallgrund (gesetzt = entfällt), `grp` Gruppierung (Sport), `st: "ok"` = gehalten (nur nach Rückmeldung).
+- Gleicher Titel und gleiches Fach ersetzt den ganzen Plan (Zeilen und Notizen); die zugeordnete Lerngruppe bleibt.
+- **Änderung statt Ersetzen:** `"update": true` ändert nur die genannten Zeilen (gleiches `d` bzw. `w` und gleiches `n`) und nur die genannten Felder (ein leerer Wert löscht das Feld); unbekannte Zeilen kommen dazu. So lassen sich Änderungen über den Eingang schicken, ohne Bearbeitungen in der App zu überschreiben:
+  `{ "stoffplan": [ { "title": "Technik 6", "update": true, "rows": [ { "d": "2027-01-14", "n": 1, "theme": "Schaufelrad mit Schlitzen", "notes": "…" } ] } ] }`
+- Lesen von außen: `#/stoffplan?plan=Technik%206&alles=1` zeigt den Plan mit allen Hinweisen aufgeklappt (z. B. im eingebauten Browser als Text lesen).
+
 ## Stunden (`lessons`, seit 2.42.0)
 
 **Vorab prüfen (seit 2.61.0):** `node tools/import-check.mjs Stunde.kk.json [Fragensätze.json]` – nennt Fehler und Hinweise (Tippfehler in Feldern, unbekannte Bilder, fehlender Fragensatz, „Stück für Stück“). Folien ansehen ohne echte Daten: `node tools/probe-run.mjs Stunde.kk.json [Fragensätze.json] --aus Ordner` (Probelauf mit Bildschirmfotos) oder im Browser `…/klassenkompass/?probe=1`.

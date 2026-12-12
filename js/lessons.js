@@ -5,6 +5,7 @@
 // Weiter/Zurück (Presenter: Bild ab/auf) oder – auf Wunsch – nach der Uhr. Bausteine (Ankommen, Vor der praktischen
 // Arbeit, Aufräumen, Dienste) werden einmal gepflegt; eine Phase ohne eigenen Text nimmt den Baustein.
 // Gespeichert in store.lessons ({ list, blocks }), mit Konto auf allen Geräten gleich. Import: docs/IMPORT.md („lessons“).
+import * as stoff from './stoffplan.js';
 import * as store from './store.js';
 import * as groups from './groups.js';
 import * as timetable from './timetable.js';
@@ -558,10 +559,10 @@ function blank(o = {}) {
   // Sport (seit 2.58.0): Aufwärmen, Hauptteil, Abschlussspiel als Spiel / Station mit Hallenplan, dann Abschluss
   if (groups.isSport(g)) {
     const sp = (title, min) => ({ ...ph('spiel'), title, min });
-    return { id: uid(), date, gid: g.id, title: '', start: o.start || startFromTimetable(date, g.id), follow: true,
+    return { id: uid(), date, gid: g.id, title: String(o.title || '').slice(0, 80), start: o.start || startFromTimetable(date, g.id), follow: true,
       phases: [{ ...ph('text'), title: 'Begrüßung', min: 5, must: 'Thema der Stunde\nWas heute wichtig ist' }, sp('Aufwärmen', 10), { ...ph('gruppen'), title: 'Teams', min: 2, view: 'teams' }, sp('Hauptteil', 18), sp('Abschlussspiel', 10), { ...ph('abschluss'), min: 5 }] };
   }
-  return { id: uid(), date, gid: g?.id || '', title: '', start: o.start || startFromTimetable(date, g?.id), follow: true,
+  return { id: uid(), date, gid: g?.id || '', title: String(o.title || '').slice(0, 80), start: o.start || startFromTimetable(date, g?.id), follow: true,
     phases: ['ankommen', 'angebot', 'checkin', 'vorarbeit', 'arbeit', 'aufraeumen', 'quiz', 'abschluss'].map(ph) };
 }
 
@@ -624,7 +625,7 @@ function drawEditor() {
       <div class="ls-grid">
         <label class="field">Datum<input class="input" type="date" data-l="date" value="${esc(l.date)}"></label>
         <label class="field">Lerngruppe<select class="select" data-l="gid"><option value="">– keine –</option>${list.map(g => `<option value="${esc(g.id)}" ${g.id === l.gid ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label>
-        <label class="field">Thema<input class="input" data-l="title" maxlength="80" value="${esc(l.title)}" placeholder="z. B. Bug raspeln und feilen"></label>
+        <label class="field">Thema${(t => t ? ` <small class="muted ls-svp" title="Laut Stoffverteilungsplan">${icon('layers', 12)} ${esc(t)}</small>` : '')(l.gid && l.date ? stoff.themeFor(l.gid, l.date) : '')}<input class="input" data-l="title" maxlength="80" value="${esc(l.title)}" placeholder="z. B. Bug raspeln und feilen"></label>
         <label class="field ls-folder">Unterlagen in Google Drive <small class="muted">(Link zum Stundenordner; leer = Suche nach dem Datum)</small><span class="ls-start"><input class="input" type="url" data-l="folder" value="${esc(l.folder || '')}" placeholder="https://drive.google.com/drive/folders/…"><button type="button" class="link small-text" data-a="ed-folder">öffnen</button></span></label>
         <label class="field">Schriftgröße der Folien<select class="select" data-l="size">${[['s', 'klein'], ['', 'normal'], ['l', 'groß']].map(([v, t]) => `<option value="${v}" ${(l.size || '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
         <label class="field">Beginn<span class="ls-start"><input class="input" type="time" data-l="start" value="${esc(l.start)}">${slot ? `<button type="button" class="link small-text" data-a="from-tt">aus Stundenplan</button>` : ''}</span></label>

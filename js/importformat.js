@@ -3,6 +3,7 @@
 // Beschreibung mit Beispielen: docs/IMPORT.md. Die Sicherung der ganzen App liest weiterhin store.parseImport.
 import { uid } from './engine.js';
 import { parsePlans } from './hallplan.js';
+import { readStoff, stoffSummary } from './stoffformat.js';
 
 const LETTERS = 'ABCD';
 const txt = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -152,7 +153,7 @@ export function normGroups(list) {
 const isBackup = raw => raw && !Array.isArray(raw) && (raw.kind === 'backup-encrypted' || (raw.data && typeof raw.data === 'object') || raw.technik || raw.classes || raw.screen
   || (Array.isArray(raw.groups) && raw.groups.some(g => g && typeof g === 'object' && g.id) && !raw.kind));
 function split(raw) {
-  const p = { sets: [], plans: [], groups: [], boards: [] };
+  const p = { sets: [], plans: [], groups: [], boards: [], stoff: [] };
   const put = v => {
     if (!v || typeof v !== 'object') return false;
     if (Array.isArray(v.categories) || Array.isArray(v.kategorien)) p.boards.push(v);
@@ -164,8 +165,8 @@ function split(raw) {
     if (raw.length && raw.every(v => typeof v === 'string')) p.groups.push({ name: '', students: raw });
     else raw.forEach(put);
   } else if (raw && typeof raw === 'object') {
-    for (const [key, to] of [['sets', p.sets], ['plans', p.plans], ['groups', p.groups], ['boards', p.boards]]) if (Array.isArray(raw[key])) to.push(...raw[key].filter(v => v && typeof v === 'object'));
-    if (!p.sets.length && !p.plans.length && !p.groups.length && !p.boards.length) put(raw);
+    for (const [key, to] of [['sets', p.sets], ['plans', p.plans], ['groups', p.groups], ['boards', p.boards], ['stoffplan', p.stoff]]) if (Array.isArray(raw[key])) to.push(...raw[key].filter(v => v && typeof v === 'object'));
+    if (!p.sets.length && !p.plans.length && !p.groups.length && !p.boards.length && !p.stoff.length) put(raw);
   }
   return p;
 }
@@ -180,21 +181,21 @@ export function rawParts(text) {
     if (/[{}[\]]/.test(src)) throw new Error('Der Inhalt ist kein gültiges JSON: ' + e.message);
     const names = src.split(/\n/).map(l => l.trim()).filter(Boolean);
     if (names.length < 2) throw new Error('Das ist weder eine KlassenKompass-Datei noch eine Namensliste.');
-    return { sets: [], plans: [], groups: [{ name: '', students: names }], boards: [] };
+    return { sets: [], plans: [], groups: [{ name: '', students: names }], boards: [], stoff: [] };
   }
   if (isBackup(raw)) return { backup: raw };
   const p = split(raw);
-  if (!p.sets.length && !p.plans.length && !p.groups.length && !p.boards.length) throw new Error('Darin wurden keine Fragensätze („sets“), Hallenpläne („plans“), Lerngruppen („groups“) oder Jeopardy-Spielbretter („boards“) gefunden.');
+  if (!p.sets.length && !p.plans.length && !p.groups.length && !p.boards.length && !p.stoff.length) throw new Error('Darin wurden keine Fragensätze („sets“), Hallenpläne („plans“), Lerngruppen („groups“), Jeopardy-Spielbretter („boards“) oder Stoffverteilungspläne („stoffplan“) gefunden.');
   return p;
 }
-export const bundleText = parts => JSON.stringify({ app: 'KlassenKompass', kind: 'bundle', v: 1, ...Object.fromEntries(Object.entries(parts).filter(([, v]) => v.length)) }, null, 1);
+export const bundleText = parts => JSON.stringify({ app: 'KlassenKompass', kind: 'bundle', v: 1, ...Object.fromEntries(Object.entries(parts).filter(([, v]) => v.length).map(([k, v]) => [k === 'stoff' ? 'stoffplan' : k, v])) }, null, 1);
 
 // Rohteile prüfen und in die Form der App bringen; Fehlermeldungen nennen Satz/Plan/Gruppe und Stelle.
 export function readImport(text) {
   const p = rawParts(text);
   if (p.backup) return { backup: p.backup };
   return { sets: p.sets.length ? normSets(p.sets) : [], plans: p.plans.length ? parsePlans(JSON.stringify(p.plans)) : [], groups: p.groups.length ? normGroups(p.groups) : [],
-    boards: p.boards.length ? normBoards(p.boards) : [] };
+    boards: p.boards.length ? normBoards(p.boards) : [], stoff: p.stoff.length ? readStoff(p.stoff) : [] };
 }
 export const nq = sets => { const n = sets.reduce((a, t) => a + t.questions.length, 0); return n + (n === 1 ? ' Frage' : ' Fragen'); };
 // Kurze Zusammenfassung in Zeilen, z. B. für die Vorschau
@@ -207,6 +208,7 @@ export function summary(c) {
   if (c.plans.length) out.push(`${c.plans.length} Hallenpl${c.plans.length === 1 ? 'an' : 'äne'}: ` + c.plans.map(x => x.title).join(', '));
   if (c.boards?.length) out.push(`${c.boards.length} Jeopardy-Spielbrett${c.boards.length === 1 ? '' : 'er'}: ` + c.boards.map(b => { const qs = b.categories.flatMap(k => k.questions), im = qs.filter(q => q.img).length;
     return `${b.title} (${b.categories.length} Kategorien, ${qs.length} Fragen${im ? `, ${im} mit Bild` : ''})`; }).join(', '));
+  if (c.stoff?.length) out.push(stoffSummary(c.stoff));
   return out;
 }
 
@@ -243,4 +245,5 @@ Regeln:
 - plans: Maße in Metern auf dem Hallenboden (x 0–27 von links, y 0–15 von vorn nach hinten); optional "gym": { "name", "len", "dep", "items" } = eigene Halle (len 6–60 m, dep 5–40 m; Meterangaben gelten dann darin, items = feste Geräte); kind = zone, gear, cone, kid, teacher, ball, cross, tag, text, arrow, path; lines = basketball, handball, volleyball, badminton, fussball. Alle Geräte: node tools/hallplan.mjs --list
 - boards (Jeopardy): 2 bis 6 Kategorien mit Namen, je 1 bis 5 Fragen mit "text" und "answer"; die Punkte ergeben sich aus der Reihenfolge (20, 40, 60, 80, 100). Jede Frage braucht genau eine eindeutige Antwort. Fragen je Kategorie von leicht (20) nach schwer (100) ordnen.
 - Bilder (sets und boards, optional): "img" = Bild als data:-URL (PNG, JPEG, WebP, GIF), z. B. eine Zeichnung, die die Frage erklärt; das Bild darf die Antwort nicht verraten.
+- stoffplan (Stoffverteilungspläne, seit 2.69.0): [ { "title": "Technik 6", "subject": "Technik", "rows": [ { "d": "2026-12-17", "n": 1, "topic": "Holz: Katamaran", "theme": "Bug fertig formen", "notes": "…", "media": "…", "off": "" } ] } ] – erzeugt mit tools/stoffplan.py aus den Excel-Dateien; gleicher Titel ersetzt den Plan.
 - Prüfen vor dem Import: node tools/import-check.mjs datei.json`;

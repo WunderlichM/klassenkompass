@@ -8,6 +8,7 @@ import * as lessons from './lessons.js';
 import { esc, icon, todayISO, confirmDialog, toast } from './ui.js';
 import * as inbox from './inbox.js';
 import * as importer from './importer.js';
+import { themeFor } from './stoffplan.js';
 
 const pad = n => String(n).padStart(2, '0');
 const isoOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -19,16 +20,18 @@ const lessonOf = (r, iso) => store.get().lessons?.list?.find(l => l.date === iso
 
 function slotHtml(r, iso, now, big, hero = false) {
   const l = lessonOf(r, iso), area = timetable.areaOf(r), sport = area === 'gruppen' && !l;
+  const svp = r.gid ? themeFor(r.gid, iso) : '';   // seit 2.69.0: Thema laut Stoffverteilungsplan
+  const svpHtml = svp ? `<p class="td-svp" title="Laut Stoffverteilungsplan">${icon('layers', 13)} ${esc(svp)}</p>` : '';
   const state = now >= r.end ? 'past' : now >= r.start - 5 * 60000 ? 'now' : 'later';
   const tpls = !l && area === 'bildschirm' && iso === todayISO() ? timetable.templatesFor(r) : [];
   let act = '', info = '';
   if (l) {
     info = `<p class="td-les"><b>${esc(l.title || 'Stunde')}</b><span class="muted">${l.phases.length} Phasen · ${sum(l)} Min.</span></p>
-      <p class="td-ph">${l.phases.map(p => `<span class="fam-${lessons.KINDS[p.kind]?.fam || 'allg'}">${esc(p.title || lessons.KINDS[p.kind]?.label || '')}</span>`).join('')}</p>${warnHtml(l, Math.round((r.end - r.start) / 60000))}`;
+      ${svpHtml}<p class="td-ph">${l.phases.map(p => `<span class="fam-${lessons.KINDS[p.kind]?.fam || 'allg'}">${esc(p.title || lessons.KINDS[p.kind]?.label || '')}</span>`).join('')}</p>${warnHtml(l, Math.round((r.end - r.start) / 60000))}`;
     act = `<button type="button" class="btn ${big ? 'primary' : 'ghost'} sm ${hero ? 'td-go' : ''}" data-a="start" data-id="${esc(l.id)}">${icon('play', 14)} Stunde starten</button><button type="button" class="btn ghost sm" data-a="flip" data-id="${esc(l.id)}">${icon('list', 14)} Ablauf</button><button type="button" class="icon-btn sm" data-a="folder" data-id="${esc(l.id)}" title="${l.folder ? 'Ordner mit den Unterlagen öffnen (Google Drive)' : 'Unterlagen in Google Drive suchen'}" aria-label="Unterlagen in Google Drive">${icon('folder', 15)}</button><button type="button" class="btn ghost sm" data-a="edit" data-id="${esc(l.id)}">${icon('edit', 14)} Bearbeiten</button>`;
   } else {
-    info = `<p class="td-les muted">${sport ? 'Sport – Gruppen, Teams und Hallenpläne' : tpls.length ? `${tpls.length} Bildschirm-Vorlage${tpls.length === 1 ? '' : 'n'} für heute` : 'Noch nicht geplant'}</p>`;
-    act = `${big && (sport || tpls.length) ? `<button type="button" class="btn primary sm" data-a="go" data-rid="${esc(r.id)}">${icon('play', 14)} ${sport ? 'Gruppen öffnen' : 'Vorlage öffnen'}</button>` : ''}${r.gid || !sport ? `<button type="button" class="btn ${sport || tpls.length ? 'ghost' : 'primary'} sm" data-a="plan" data-subject="${esc(r.subject || '')}" data-gid="${esc(r.gid || '')}" data-date="${iso}" data-start="${hmOf(r.start).padStart(5, '0')}">${icon('plus', 14)} Stunde planen</button>` : ''}`;
+    info = `<p class="td-les muted">${sport ? 'Sport – Gruppen, Teams und Hallenpläne' : tpls.length ? `${tpls.length} Bildschirm-Vorlage${tpls.length === 1 ? '' : 'n'} für heute` : 'Noch nicht geplant'}</p>${svpHtml}`;
+    act = `${big && (sport || tpls.length) ? `<button type="button" class="btn primary sm" data-a="go" data-rid="${esc(r.id)}">${icon('play', 14)} ${sport ? 'Gruppen öffnen' : 'Vorlage öffnen'}</button>` : ''}${r.gid || !sport ? `<button type="button" class="btn ${sport || tpls.length ? 'ghost' : 'primary'} sm" data-a="plan" data-subject="${esc(r.subject || '')}" data-gid="${esc(r.gid || '')}" data-date="${iso}" data-title="${esc(svp.startsWith('Entfällt') ? '' : svp)}" data-start="${hmOf(r.start).padStart(5, '0')}">${icon('plus', 14)} Stunde planen</button>` : ''}`;
   }
   return `<li class="td-slot ${big ? state : ''} ${l ? 'planned' : sport ? 'other' : 'open'}">
     <div class="td-time"><b>${l && /^\d{1,2}:\d{2}$/.test(l.start || '') ? l.start.replace(/^0/, '') : hmOf(r.start)}</b><span>${hmOf(r.end)}</span><small>${r.a}.${r.b > r.a ? '–' + r.b + '.' : ''} Std.</small></div>
@@ -139,7 +142,7 @@ export function click(b) {
   if (a === 'flip') { lessons.flip(lessons.byId(b.dataset.id)); return true; }
   if (a === 'start') { const l = lessons.byId(b.dataset.id); if (l) lessons.present(l); return true; }
   if (a === 'edit') { lessons.edit(b.dataset.id); return true; }
-  if (a === 'plan') { lessons.plan({ gid: b.dataset.gid, date: b.dataset.date, start: b.dataset.start, subject: b.dataset.subject }); return true; }
+  if (a === 'plan') { lessons.plan({ gid: b.dataset.gid, date: b.dataset.date, start: b.dataset.start, subject: b.dataset.subject, title: b.dataset.title || '' }); return true; }
   if (a === 'go') { const r = timetable.lessonsOn(Date.now()).find(x => x.id === b.dataset.rid); if (r) timetable.go(r); return true; }
   return false;
 }

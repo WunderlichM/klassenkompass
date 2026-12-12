@@ -56,6 +56,8 @@ Erzeugt mit `node tools/docs-gen.mjs` aus dem ersten Kommentar jeder Datei – n
 | `js/screen.js` | Bereich Bildschirm: frei anordnbare Timer, Stoppuhren, Intervalltimer und QR-Codes |
 | `js/slides.js` | Objekt „Folie“ (seit 2.43.0): die Bildfolien der KWS-PowerPoint-Vorlagen auf dem Bildschirm – entsteht aus einer Phase im Bereich Stunden (lessons.js), nicht über die Leiste des Bildschirms. abcd Wiederholung A–D: Frage, |
 | `js/sound.js` | Signaltöne werden im Browser erzeugt (Web Audio), keine Audiodateien nötig. |
+| `js/stoffformat.js` | Stoffverteilungsplan (seit 2.69.0, Lehrkraft 12.12.2026) – Format ohne Browser (auch von tools/import-check.mjs genutzt). |
+| `js/stoffplan.js` | Bereich Stoffverteilungsplan (seit 2.69.0, Lehrkraft 12.12.2026: |
 | `js/store.js` | Datenhaltung: alles bleibt im Browser dieses Geräts (localStorage) – mit App-Sperre nur verschlüsselt. |
 | `js/tabs.js` | Nur ein Tab steuert (seit 2.61.0). |
 | `js/theme.js` | Design hell/dunkel. Die Wahl gilt nur für dieses Gerät (localStorage) und wird nicht über das Konto abgeglichen. Die gleiche Auswertung steht als kleines Skript in index.html, damit beim Start nichts hell aufblitzt. |
@@ -81,5 +83,6 @@ Außerdem: `index.html` (Seite), `styles.css` (Gestaltung), `sw.js` (Offline-Spe
 | `tools/inbox-test.mjs` | Prüft den Eingang ohne Netz (seit 2.63.0): |
 | `tools/micsync-test.mjs` | Prüft die Übertragung Handy → PC (js/micsync.js) mit simuliertem Netz: |
 | `tools/probe-run.mjs` | Probelauf automatisch (seit 2.61.0): |
+| `tools/stoffplan.py` | Stoffverteilungspläne aus Excel einmalig nach KlassenKompass übernehmen (seit 2.69.0). |
 | `tools/stunden-link.py` | Import-Link für den Bereich Stunden (KlassenKompass 2.44.0). |
 | `tools/sync-test.mjs` | Prüft den Konto-Abgleich (js/account.js) mit zwei nachgestellten Geräten (Beamer-PC und Handy) gegen einen nachgebauten Supabase-Speicher: |
