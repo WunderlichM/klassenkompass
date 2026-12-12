@@ -6,6 +6,7 @@
 //   two      Abschluss: zwei Karten nebeneinander, je Frage und Bild darunter
 //   ci       Check-in (seit 2.49.0): Frage oben, darunter groß das Bild (Skala 1–5) bzw. bei „Entweder – oder“ zwei Bildkarten A und B
 //   hall     Spiel / Station (seit 2.58.0, Sport): Hallenplan groß, daneben Ablauf und Regeln, unten die Variation
+//   video    Video (seit 2.72.0): Google-Drive- oder YouTube-Video als eingebetteter Player über die ganze Folie
 //   agenda   Heute im Angebot (seit 2.49.0): die Phasen der Stunde mit Symbol, Uhrzeit und Minuten wie in der POTM
 // Farbfamilie wie in der POTM: info blau, allg grün, auftrag terrakotta. Bilder: <img data-img> (images.hydrate).
 import { esc, icon } from './ui.js';
@@ -67,6 +68,10 @@ export function html(w) {
     // Stiller Impuls (seit 2.51.0): Ebenen übereinander, w.step = sichtbare Bilder; danach erscheint der Text
     const imgs = arr(w.imgs).filter(Boolean), step = Math.max(0, Math.min(imgs.length + 1, stepOf(w))), rows = items.filter(i => i.t);
     body = `<div class="sl-build ${rows.length ? 'with-text' : ''}"><div class="sl-layers">${imgs.map((id, i) => `<span class="sl-layer ${i < step ? 'on' : ''}">${imgTag(id, 'sl-img')}</span>`).join('')}</div>${rows.length ? `<ul class="sl-btext ${step > imgs.length ? 'on' : ''}">${rows.map(r => `<li>${esc(r.t)}</li>`).join('')}</ul>` : ''}</div>`;
+  } else if (w.layout === 'video') {
+    // seit 2.72.0: Video in Google Drive oder YouTube direkt auf der Folie (Player mit Pause und Spulen); Stichpunkte als eine Zeile darunter
+    const src = embedUrl(w.link), note = items.filter(i => i.t).map(i => i.t).join(' · ');
+    body = `<div class="sl-video">${src ? `<iframe src="${esc(src)}" title="${esc(head || 'Video')}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>` : '<p class="sl-vnone">Kein einbettbarer Video-Link</p>'}</div>${note ? `<p class="sl-vnote">${esc(note)}</p>` : ''}`;
   } else if (w.layout === 'pause') {
     const imgs = arr(w.imgs).filter(Boolean), rows = items.filter(i => i.t);
     body = `<div class="sl-pause">${imgs.length ? `<div class="sl-ppic">${pic(imgs[0])}</div>` : ''}<div class="sl-ptext">${rows.map((r, i) => `<p class="${i === rows.length - 1 && /^Weiter um/.test(r.t) ? 'sl-pback' : ''}">${esc(r.t)}</p>`).join('')}</div></div>`;
@@ -87,7 +92,8 @@ export function html(w) {
     body = `<div class="sl-media ${imgs.length ? 'with-img' : 'no-img'} ${text.length ? 'with-text' : 'no-text'} imgs${imgs.length}">${imgs.length ? `<div class="sl-pics">${imgs.map(i => pic(i.img)).join('')}</div>` : ''}${text.length ? `<ul class="sl-text">${text.map(i => `<li>${esc(i.t)}</li>`).join('')}</ul>` : ''}</div>`;
   }
   // seit 2.52.1: Link der Phase (z. B. Video in Google Drive) als Knopf – öffnet in einem neuen Tab, nichts wird in die App geladen
-  const link = /^https:\/\/\S+$/.test(String(w.link || '')) ? `<a class="btn primary sm sl-link" href="${esc(w.link)}" target="_blank" rel="noopener">${/video|youtu|\.mp4|drive\.google/i.test(w.link + ' ' + head) ? '▶ Video öffnen' : 'Öffnen'}</a>` : '';
+  // seit 2.72.0 auf der Video-Folie klein „In neuem Tab“ als Ersatz, falls der Player nicht lädt
+  const vid = w.layout === 'video', link = /^https:\/\/\S+$/.test(String(w.link || '')) ? `<a class="btn ${vid ? 'ghost' : 'primary'} sm sl-link${vid ? ' sl-link-alt' : ''}" href="${esc(w.link)}" target="_blank" rel="noopener">${vid ? 'In neuem Tab öffnen' : /video|youtu|\.mp4|drive\.google/i.test(w.link + ' ' + head) ? '▶ Video öffnen' : 'Öffnen'}</a>` : '';
   return `<div class="sl sl-l-${esc(w.layout || 'media')} fam-${fam} ${w.grid ? 'grid' : ''}${ovr}"${ovs}>${head ? `<h3 class="sl-head">${esc(head)}</h3>` : ''}${w.q ? `<p class="sl-q">${esc(w.q)}</p>` : ''}${body}${link}</div>`;
 }
 // Klick auf „Lösung zeigen“; true = erledigt
@@ -109,4 +115,15 @@ export function reveal(widgets, patch) {
   if (!w) return false;
   patch(w.id, x => { x.shown = true; });
   return true;
+}
+// Einbett-Adresse für Videos (seit 2.72.0): Google-Drive-Datei → /preview, YouTube → youtube-nocookie (Startzeit t= bleibt).
+// Drive spielt eingebettet nur zuverlässig ab, wenn die Datei „Jeder mit dem Link“ freigegeben ist (Brave sperrt die Anmeldung in fremden Seiten).
+export function embedUrl(link) {
+  const u = String(link || '').trim();
+  if (!/^https:\/\//.test(u)) return '';
+  let m = u.match(/^https:\/\/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]{10,})/);
+  if (m) return `https://drive.google.com/file/d/${m[1]}/preview`;
+  m = u.match(/^https:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})/);
+  if (m) { const t = (u.match(/[?&](?:t|start)=(\d+)/) || [])[1]; return `https://www.youtube-nocookie.com/embed/${m[1]}?rel=0${t ? '&start=' + t : ''}`; }
+  return '';
 }
