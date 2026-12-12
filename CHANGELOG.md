@@ -2,6 +2,14 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.72.0
+
+- **Video direkt auf der Folie (Lehrkraft 12.12.2026: „ist es möglich, dass du das Drive-Video direkt in der Folie anzeigst?“):** Hat eine Phase „Impuls / Erklärung“ oder eine Bildfolie einen Link zu einem Video in **Google Drive** oder auf **YouTube**, läuft das Video jetzt als großer Player auf der Folie (Pause, Spulen, Vollbild im Player). Die Stichpunkte der Phase stehen als eine Zeile darunter. Rechts unten bleibt „In neuem Tab öffnen“ als Ersatz.
+- **Google Drive:** eingebettet wird `…/file/d/<ID>/preview`. Das klappt zuverlässig nur, wenn das Video in Drive auf **„Jeder, der über den Link verfügt“** (Betrachter) steht – Brave und andere Browser sperren die Google-Anmeldung in fremden Seiten. Sonst zeigt der Player „Anmelden“ bzw. „Kein Zugriff“; dann hilft der Knopf.
+- **YouTube:** über `youtube-nocookie.com`, eine Startzeit im Link (`t=39`) bleibt erhalten.
+- Phasen mit „Stück für Stück“ (stiller Impuls) und andere Links (z. B. ein Ordner) zeigen weiter nur den Knopf. Neues Folienlayout `video` (slides.js), `slides.embedUrl()`.
+- Kein neuer Datenstand. Wechselt man nach dem Start in die große Ansicht, lädt der Player neu – erst groß schalten, dann abspielen.
+
 ## Neu in 2.71.0
 
 - **Eingang mit einem Klick (Lehrkraft 12.12.2026: „nur einmal den Knopf drücken, ohne es anzusehen und nochmal zu bestätigen“):** Unter Heute → „Neu für dich“ übernimmt **„Übernehmen“** Stunden, Fragensätze, Spielbretter usw. sofort, ohne Import-Dialog und ohne zweite Bestätigung; eine Meldung sagt, was übernommen wurde. Gleiche Regeln wie beim Import (gleiche Lerngruppe und gleiches Datum ersetzt die Stunde, Ordnerlink bleibt).
