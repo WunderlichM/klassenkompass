@@ -1,6 +1,6 @@
 // Eingang (seit 2.63.0): Stunden und Fragensätze, die jemand für dieses Konto vorbereitet hat (z. B. Claude über
 // tools/eingang.mjs), landen verschlüsselt in Supabase (public.inbox) und erscheinen unter „Heute“ mit Vorschau.
-// Übernommen wird erst nach „Ansehen und übernehmen“ → Import-Dialog wie bisher; danach wird der Eintrag gelöscht.
+// „Übernehmen“ übernimmt seit 2.71.0 mit einem Klick (js/today.js), „Ansehen“ zeigt erst den Import-Dialog; danach wird der Eintrag gelöscht.
 // Verschlüsselung: Die App erzeugt einmal ein Schlüsselpaar (RSA-OAEP 2048). Der öffentliche Teil liegt in
 // public.inbox_keys, der private nur im verschlüsselten Stand (store.inboxKey) – also auf allen Geräten des Kontos.
 // Je Eintrag: AES-256-GCM mit zufälligem Schlüssel (ek = mit RSA verpackt), Inhalt vorher mit deflate-raw gepackt.

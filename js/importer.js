@@ -72,7 +72,7 @@ export function open({ text = '', files = null, onBackup, onDone } = {}) {
     onSubmit: fd => {
       found = readImport(String(fd.get('json') || ''));   // Fehler erscheinen im Dialog
       if (found.backup) { const t = JSON.stringify(found.backup); setTimeout(() => onBackup?.(t)); return; }
-      apply(found, fd);
+      toast(apply(found, fd));
       onDone?.();   // seit 2.63.0: z. B. Eintrag im Eingang löschen (js/inbox.js)
     } });
   return d;
@@ -119,7 +119,15 @@ function apply(c, fd) {
     const r = applyStoff(c.stoff);
     done.push(`${c.stoff.length} Stoffverteilungspl${c.stoff.length === 1 ? 'an' : 'äne'}${r.replaced ? ` (${r.replaced} aktualisiert)` : ''}`);
   }
-  toast('Importiert: ' + done.join(' · ') + '.');
+  return 'Importiert: ' + done.join(' · ') + '.';
+}
+// Ohne Dialog übernehmen (seit 2.71.0, Eingang „Übernehmen“ mit einem Klick): gleiche Wirkung wie „Importieren“ mit den
+// Voreinstellungen des Dialogs. Gibt die Meldung zurück, oder '' wenn eine Angabe fehlt (Lerngruppe ohne Namen, Sicherung) –
+// dann öffnet der Aufrufer den gewohnten Dialog.
+export function applyText(text) {
+  const c = readImport(text);
+  if (c.backup || c.groups.some(g => !g.name)) return '';
+  return apply(c, new FormData());
 }
 
 // Datei ins Fenster ziehen oder JSON mit Strg+V einfügen (wenn gerade kein Feld und kein Dialog offen ist)

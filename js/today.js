@@ -70,21 +70,27 @@ function inboxHtml() {
   return `<section class="td-inbox"><h2 class="td-h2">${icon('download', 18)} Neu für dich</h2><ol class="td-list">${it.map(x => {
     const nl = x.files.filter(f => inbox.isLessons(f.text)).length, nd = x.files.length - nl;
     return `<li class="td-slot planned"><div class="td-main"><h3>${esc(x.title)}</h3><p class="td-les muted">${[nl ? `${nl} Stunden-Datei${nl === 1 ? '' : 'en'}` : '', nd ? `${nd} weitere Datei${nd === 1 ? '' : 'en'} (z. B. Fragensätze)` : ''].filter(Boolean).join(' · ') || 'leer'} · eingegangen ${esc(when(x))}</p></div>
-      <div class="td-act">${x.broken ? '' : `<button type="button" class="btn primary sm" data-a="inbox-take" data-id="${esc(x.id)}">${icon('check', 14)} Ansehen und übernehmen</button>`}<button type="button" class="btn ghost sm" data-a="inbox-drop" data-id="${esc(x.id)}">${icon('trash', 14)} Verwerfen</button></div></li>`; }).join('')}</ol></section>`;
+      <div class="td-act">${x.broken ? '' : `<button type="button" class="btn primary sm" data-a="inbox-take" data-id="${esc(x.id)}">${icon('check', 14)} Übernehmen</button><button type="button" class="btn ghost sm" data-a="inbox-look" data-id="${esc(x.id)}" title="Erst im Import-Dialog ansehen">${icon('list', 14)} Ansehen</button>`}<button type="button" class="btn ghost sm" data-a="inbox-drop" data-id="${esc(x.id)}">${icon('trash', 14)} Verwerfen</button></div></li>`; }).join('')}</ol></section>`;
 }
-// Nacheinander: erst Fragensätze usw., dann Stunden – jeweils der gewohnte Import-Dialog mit Vorschau
-async function takeInbox(id) {
+// Seit 2.71.0 (Lehrkraft 12.12.2026: „nur einmal den Knopf drücken, ohne Ansehen und nochmal Bestätigen“): „Übernehmen“
+// übernimmt alles direkt, erst Fragensätze usw., dann Stunden. Nur wenn eine Angabe fehlt oder etwas nicht passt, kommt für
+// diese Datei der gewohnte Import-Dialog. Danach wird der Eintrag gelöscht.
+async function takeInbox(id, look = false) {
   const x = inbox.list().find(y => y.id === id); if (!x) return;
-  const files = [...x.files.filter(f => !inbox.isLessons(f.text)), ...x.files.filter(f => inbox.isLessons(f.text))];
+  const files = [...x.files.filter(f => !inbox.isLessons(f.text)), ...x.files.filter(f => inbox.isLessons(f.text))], msgs = [];
+  const viaDialog = f => new Promise(res => {
+    let ok = false; const fin = () => { ok = true; };
+    const d = inbox.isLessons(f.text) ? lessons.openImport(f.text, fin) : importer.open({ text: f.text, onDone: fin });
+    if (!d?.el) return res(false);
+    d.el.addEventListener('close', () => setTimeout(() => res(ok), 50));
+  });
   for (const f of files) {
-    const done = await new Promise(res => {
-      let ok = false; const fin = () => { ok = true; };
-      const d = inbox.isLessons(f.text) ? lessons.openImport(f.text, fin) : importer.open({ text: f.text, onDone: fin });
-      if (!d?.el) return res(false);
-      d.el.addEventListener('close', () => setTimeout(() => res(ok), 50));
-    });
-    if (!done) return toast('Nicht alles übernommen – der Eintrag bleibt unter „Neu für dich“.', { kind: 'warn' });
+    let msg = '';
+    if (!look) try { msg = inbox.isLessons(f.text) ? (await lessons.applyLessons(f.text)).msg : importer.applyText(f.text); } catch { msg = ''; }
+    if (msg) { msgs.push(msg); continue; }
+    if (!(await viaDialog(f))) { if (msgs.length) toast(msgs.join(' ')); return toast('Nicht alles übernommen – der Eintrag bleibt unter „Neu für dich“.', { kind: 'warn' }); }
   }
+  if (msgs.length) toast(msgs.join(' '));
   await inbox.remove(id).catch(() => {});
 }
 export function body() {
@@ -136,6 +142,7 @@ export function click(b) {
   const a = b.dataset.a;
   if (a === 'tt') { timetable.editDialog(); return true; }
   if (a === 'inbox-take') { takeInbox(b.dataset.id); return true; }
+  if (a === 'inbox-look') { takeInbox(b.dataset.id, true); return true; }
   if (a === 'inbox-drop') { confirmDialog('Verwerfen', 'Diesen Eintrag löschen, ohne ihn zu übernehmen?', 'Verwerfen').then(ok => ok && inbox.remove(b.dataset.id).catch(e => toast(e.message, { kind: 'warn' }))); return true; }
   if (a === 'td-wk') { const d = Number(b.dataset.d); weekOff = d ? Math.max(-30, Math.min(30, weekOff + d)) : 0; return 'redraw'; }   // seit 2.68.0 auch zurück (Lehrkraft 12.12.2026)
   if (a === 'folder') { const l = lessons.byId(b.dataset.id); if (l) window.open(lessons.folderUrl(l), '_blank', 'noopener'); return true; }

@@ -2,6 +2,12 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.71.0
+
+- **Eingang mit einem Klick (Lehrkraft 12.12.2026: „nur einmal den Knopf drücken, ohne es anzusehen und nochmal zu bestätigen“):** Unter Heute → „Neu für dich“ übernimmt **„Übernehmen“** Stunden, Fragensätze, Spielbretter usw. sofort, ohne Import-Dialog und ohne zweite Bestätigung; eine Meldung sagt, was übernommen wurde. Gleiche Regeln wie beim Import (gleiche Lerngruppe und gleiches Datum ersetzt die Stunde, Ordnerlink bleibt).
+- Nur wenn eine Angabe fehlt (z. B. Lerngruppe ohne Namen) oder eine Datei nicht passt, öffnet sich für diese Datei der gewohnte Dialog. Wer doch vorher schauen will: daneben **„Ansehen“** (der bisherige Weg).
+- Intern: `lessons.applyLessons(text)` und `importer.applyText(text)` übernehmen ohne Dialog; die Import-Dialoge nutzen dieselben Funktionen.
+
 ## Neu in 2.70.0
 
 - **Vergangene Stunden bleiben (Lehrkraft 12.12.2026: „nicht einfach löschen, sondern als Vorlage für die nächsten Jahre“):** „Aufräumen“ (Mehr und Vorlagen-Dialog) bietet nur noch alte Bildschirm-Vorlagen an, keine Stunden mehr. Bisher waren dort Stunden, die länger als 30 Tage her sind, schon angehakt.
