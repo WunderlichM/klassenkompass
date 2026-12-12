@@ -8,7 +8,7 @@ import * as lessons from './lessons.js';
 import { esc, icon, todayISO, confirmDialog, toast } from './ui.js';
 import * as inbox from './inbox.js';
 import * as importer from './importer.js';
-import { themeFor } from './stoffplan.js';
+import { themeFor, upcoming, dayShort } from './stoffplan.js';
 
 const pad = n => String(n).padStart(2, '0');
 const isoOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -93,10 +93,16 @@ async function takeInbox(id, look = false) {
   if (msgs.length) toast(msgs.join(' '));
   await inbox.remove(id).catch(() => {});
 }
+// Punkt „Stoffverteilungsplan“ (seit 2.73.0, Lehrkraft 12.12.2026): je Klasse der nächste Termin laut Plan – ein Tipp öffnet den Plan
+function svpHtml() {
+  const t = todayISO(), list = upcoming(t); if (!list.length) return '';
+  return `<section class="td-svp-sec"><h2 class="td-h2">${icon('layers', 18)} Stoffverteilungsplan <a class="link small-text" href="#/stoffplan">alle Pläne</a></h2><div class="card td-svpbox"><ul>${list.map(x =>
+    `<li><a href="#/stoffplan?plan=${encodeURIComponent(x.p.title)}"><b>${esc(x.p.title)}</b><span class="when ${x.d === t ? 'today' : ''}">${x.d === t ? 'heute' : esc(dayShort(x.d))}</span><span class="what">${esc(x.text)}</span></a></li>`).join('')}</ul></div></section>`;
+}
 export function body() {
   const t = store.get().timetable, now = Date.now(), today = new Date();
   if (!t?.rows?.length) return `<div class="today-body">${inboxHtml()}<div class="card ls-empty"><p><b>Noch kein Stundenplan.</b> Trag deinen Stundenplan einmal ein – dann steht hier jeden Morgen, was ansteht: deine Stunden mit „Stunde starten“ oder „Stunde planen“.</p>
-      <button type="button" class="btn primary sm" data-a="tt">${icon('clock', 14)} Stundenplan eintragen</button></div>${toolsHtml()}</div>`;
+      <button type="button" class="btn primary sm" data-a="tt">${icon('clock', 14)} Stundenplan eintragen</button></div>${toolsHtml()}${svpHtml()}</div>`;
   const iso = isoOf(today), slots = timetable.lessonsOn(today.getTime());
   const rest = slots.filter(r => now < r.end), hero = rest[0] || null, others = slots.filter(r => r !== hero);
   // Stunden von heute ohne Platz im Stundenplan (z. B. Vertretung) stehen auch hier
@@ -106,6 +112,7 @@ export function body() {
     ${inboxHtml()}
     ${hero ? `<p class="td-kicker">${now >= hero.start - 5 * 60000 ? 'Jetzt' : 'Als Nächstes'}</p><ol class="td-list td-hero">${slotHtml(hero, iso, now, true, true)}</ol>` : ''}
     ${toolsHtml()}
+    ${svpHtml()}
     ${others.length ? `<h2 class="td-h2">${hero ? 'Weitere Stunden heute' : 'Heute'}</h2><ol class="td-list">${others.map(r => slotHtml(r, iso, now, true)).join('')}</ol>` : ''}
     ${extra.length ? `<h2 class="td-h2">Außerdem heute</h2><ol class="td-list">${extra.map(l => extraHtml(l)).join('')}</ol>` : ''}
     ${weekHtml(today, now)}

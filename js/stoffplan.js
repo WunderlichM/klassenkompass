@@ -97,62 +97,100 @@ function draw() {
   const subTabs = `<div class="seg sv-tabs" role="tablist">${subs.map(s => `<button type="button" role="tab" class="${s === sel.subject ? 'on' : ''}" aria-selected="${s === sel.subject}" data-a="subject" data-s="${esc(s)}">${esc(s)} <span class="badge">${plans().filter(x => subjOf(x) === s).length}</span></button>`).join('')}</div>`;
   const planChips = `<div class="sv-chips">${list.map(x => `<button type="button" class="chip ${x.id === p?.id ? 'on' : ''}" data-a="plan" data-id="${esc(x.id)}">${esc(x.title)}</button>`).join('')}</div>`;
   root.innerHTML = `<section class="page stoff-page">${head}${subTabs}${planChips}${p ? planHtml(p, today) : ''}</section>`;
-  if (jump && p) { jump = false; requestAnimationFrame(() => root?.querySelector('.sv-week.now, .sv-week.next')?.scrollIntoView({ block: 'start', behavior: 'instant' })); }
+  if (jump && p) { jump = false; requestAnimationFrame(() => root?.querySelector('.sv-day2.now, .sv-day2.next')?.scrollIntoView({ block: 'center', behavior: 'instant' })); }
 }
 
-function planHtml(p, today) {
-  const g = groups.list();
-  const pick = `<label class="field sv-group">Lerngruppe <small class="muted">– für „Stunde öffnen/planen“ und das Thema in „Heute“</small><select class="select" data-f="gid"><option value="">– keine –</option>${g.map(x => `<option value="${esc(x.id)}" ${x.id === p.gid ? 'selected' : ''}>${esc(x.name)}${x.subject ? ' · ' + esc(x.subject) : ''}</option>`).join('')}</select></label>`;
-  const q = search.trim().toLowerCase();
-  const hit = r => !q || [r.topic, r.theme, r.notes, r.media, r.off, r.grp, r.w].some(v => v && v.toLowerCase().includes(q));
-  // Wochen: Zeilen mit Datum nach Montag gruppiert; Projektwochen (w) und „Datum offen“ je eigener Block
-  const blocks = [], byKey = new Map();
-  let topic = '';
+// Darstellung seit 2.73.0 (Lehrkraft 12.12.2026: „noch etwas schwer zu lesen“): Abschnitte nach Überthema mit Zeitraum und
+// Fortschritt, darin eine Zeile je Termin (Datum links, Themen rechts, Medien und Hinweise hinter „Details“). Ferien und andere
+// ganz entfallende Termine werden zu einer schmalen Zeile zusammengefasst; vergangene Abschnitte sind zugeklappt.
+const shortDay = iso => dOf(iso).toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '');
+const dm = iso => dOf(iso).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' });
+function daysOf(p) {
+  const days = [], byKey = new Map(); let topic = '';
   p.rows.forEach((r, i) => {
     if (r.topic) topic = r.topic;
-    if (until && (!r.d || r.d > until)) return;
-    const key = r.d ? 'd' + mondayOf(r.d) : r.w ? 'w' + r.w : 'offen';
-    if (!byKey.has(key)) { const b = { key, mon: r.d ? mondayOf(r.d) : '', w: r.w || '', rows: [] }; byKey.set(key, b); blocks.push(b); }
+    const key = r.d ? 'd' + r.d : r.w ? 'w' + r.w : 'offen';
+    if (!byKey.has(key)) { const x = { key, d: r.d || '', label: r.d ? '' : r.w || 'Datum offen', rows: [] }; byKey.set(key, x); days.push(x); }
     byKey.get(key).rows.push({ ...r, i, topicNow: topic });
   });
-  const thisMon = mondayOf(today), next = blocks.find(b => b.mon && b.mon >= thisMon);
+  days.forEach(x => { x.off = x.rows.every(r => r.off); x.topic = (x.rows.find(r => !r.off) || x.rows[0]).topicNow || ''; });
+  return days;
+}
+function sectionsOf(days) {
+  const secs = [];
+  for (const x of days) {
+    const last = secs[secs.length - 1];
+    if (x.off && last) { last.items.push(x); continue; }   // Ferien gehören zum laufenden Abschnitt
+    if (!last || (!x.off && x.topic !== last.topic)) secs.push({ topic: x.topic, items: [x] }); else last.items.push(x);
+  }
+  return secs;
+}
+function planHtml(p, today) {
+  const g = groups.list();
+  const pick = `<label class="field sv-group">Lerngruppe <small class="muted">– für „Stunde öffnen/planen“ und „Heute“</small><select class="select" data-f="gid"><option value="">– keine –</option>${g.map(x => `<option value="${esc(x.id)}" ${x.id === p.gid ? 'selected' : ''}>${esc(x.name)}${x.subject ? ' · ' + esc(x.subject) : ''}</option>`).join('')}</select></label>`;
+  const q = search.trim().toLowerCase();
+  const hit = r => !q || [r.topicNow, r.theme, r.notes, r.media, r.off, r.grp, r.w].some(v => v && v.toLowerCase().includes(q));
+  const thisMon = mondayOf(today);
   const lessonsList = store.get().lessons?.list || [];
-  const lessonOn = iso => (p.gid ? lessonsList.find(l => l.gid === p.gid && l.date === iso) : null);
-  let lastTopic = null, shown = 0, held = 0, planned = 0;
+  const lessonOn = iso => (p.gid && iso ? lessonsList.find(l => l.gid === p.gid && l.date === iso) : null);
+  const days = daysOf(p).filter(x => (!until || (x.d && x.d <= until)) && (!q || x.rows.some(hit)));
+  const nextDay = days.find(x => x.d && x.d >= today && !x.off);
+  const secs = sectionsOf(days);
+  let planned = 0, held = 0;
   p.rows.forEach(r => { if (r.d && !r.off) { planned++; if (r.st === 'ok') held++; } });
-  const weeks = blocks.map(b => {
-    const rows = b.rows.filter(hit); if (!rows.length) return '';
-    shown++;
-    const cls = b.mon ? (b.mon === thisMon ? 'now' : b === next ? 'next' : b.mon < thisMon ? 'past' : '') : '';
-    const head = b.mon ? `KW ${kwOf(b.mon)} <small class="muted">ab ${esc(dOf(b.mon).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' }))}</small>${b.mon === thisMon ? ' <span class="badge">diese Woche</span>' : ''}` : esc(b.w || 'Datum offen');
-    const days = [...new Set(rows.map(r => r.d || ''))];
-    const body = days.map(d => {
-      const rs = rows.filter(r => (r.d || '') === d), l = d ? lessonOn(d) : null, allOff = rs.every(r => r.off);
-      const act = d && p.gid ? (l ? `<button type="button" class="btn ghost sm" data-a="open" data-id="${esc(l.id)}">${icon('edit', 14)} Stunde öffnen</button>`
-        : allOff ? '' : `<button type="button" class="btn ${d >= today ? 'primary' : 'ghost'} sm" data-a="new" data-date="${d}" data-title="${esc(rs.find(r => !r.off && r.theme)?.theme || '')}">${icon('plus', 14)} Stunde planen</button>`) : '';
-      const offBtn = d && !allOff ? `<button type="button" class="btn ghost sm" data-a="cancel" data-date="${d}" title="Alle Stunden dieses Tages entfallen; die folgenden Themen rücken je einen Termin weiter">${icon('x', 14)} Termin entfällt</button>` : '';
-      return `<div class="sv-day ${d === today ? 'today' : ''}">
-        <div class="sv-dayhead">${d ? `<b>${esc(dayLabel(d))}</b>` : ''}${l ? `<span class="sv-les" title="Stunde in KlassenKompass">${icon('check', 13)} ${esc(l.title || 'Stunde geplant')}</span>` : ''}<span class="sv-sp"></span>${offBtn}${act}</div>
-        <ol class="sv-rows">${(allOff && rs.length > 1 && !rs.some(r => r.theme) && new Set(rs.map(r => r.off)).size === 1 ? [{ ...rs[0], n: 0 }] : rs).map(r => {
-          const showTopic = r.topicNow && r.topicNow !== lastTopic; lastTopic = r.topicNow || lastTopic;
-          const st = r.off ? '<span class="sv-st off">entfällt</span>' : r.st === 'ok' ? '<span class="sv-st ok">gehalten</span>' : '';
-          return `<li class="sv-row ${r.off ? 'off' : ''}" data-i="${r.i}">
-            <span class="sv-n">${r.n ? r.n + '.' : ''}</span>
-            <div class="sv-main">${showTopic ? `<span class="sv-topic">${esc(r.topicNow.replace(/\n/g, ' '))}</span>` : ''}
-              <button type="button" class="sv-edit" data-a="row" data-i="${r.i}" title="Bearbeiten"><b class="sv-theme">${esc(r.theme || (r.off ? '' : '–'))}${r.off ? `${r.theme ? ' – ' : ''}<span class="muted">${esc(r.off)}</span>` : ''}</b>${st}</button>
-              ${r.grp ? `<span class="muted small-text">Gruppierung: ${esc(r.grp)}</span>` : ''}
-              ${r.media ? `<p class="sv-media">${icon('clipboard', 13)} ${esc(r.media)}</p>` : ''}
-              ${r.notes ? `<details class="sv-notes" ${q || allOpen ? 'open' : ''}><summary>Hinweise</summary><p>${esc(r.notes).replace(/\n/g, '<br>')}</p></details>` : ''}</div></li>`; }).join('')}</ol></div>`;
-    }).join('');
-    return `<section class="sv-week ${cls}" data-key="${esc(b.key)}"><h3 class="sv-wh">${head}</h3>${body}</section>`;
-  }).join('');
+
+  const dayHtml = x => {
+    const now = x.d && mondayOf(x.d) === thisMon, past = x.d && x.d < today && !now, l = lessonOn(x.d);
+    const dateCell = x.d ? `<span class="sv-dw">${esc(shortDay(x.d))}</span><b>${esc(dm(x.d))}</b>` : `<b class="sv-dl">${esc(x.label)}</b>`;
+    // Gleiches Thema in mehreren Stunden (Doppelstunde) nur einmal, mit „1.–2.“
+    const groupsOfRows = [];
+    x.rows.forEach(r => { const last = groupsOfRows[groupsOfRows.length - 1]; if (last && !r.off && !last.off && r.theme && r.theme === last.theme) last.ns.push(r.n); else groupsOfRows.push({ ...r, ns: [r.n] }); });
+    const nLabel = ns => (ns.filter(Boolean).length ? (ns.length > 1 ? `${ns[0]}.–${ns[ns.length - 1]}.` : `${ns[0]}.`) : '');
+    const lines = groupsOfRows.map(r => `<li class="${r.off ? 'off' : ''}"><span class="sv-n">${nLabel(r.ns)}</span><button type="button" class="sv-edit" data-a="row" data-i="${r.i}" title="Bearbeiten"><span class="sv-theme">${esc(r.theme || (r.off ? 'entfällt' : '–'))}</span>${r.off ? `<span class="sv-st off">${esc(r.off)}</span>` : r.st === 'ok' ? `<span class="sv-st ok">gehalten</span>` : ''}</button></li>`).join('');
+    const det = x.rows.filter(r => r.media || r.notes || r.grp);
+    const details = det.length ? `<details class="sv-det" ${q || allOpen ? 'open' : ''}><summary>Details</summary>${det.map(r => `<div class="sv-detrow">${x.rows.length > 1 && r.n ? `<b>${r.n}. Stunde</b>` : ''}${r.grp ? `<p><span class="muted">Gruppierung:</span> ${esc(r.grp)}</p>` : ''}${r.media ? `<p class="sv-media">${icon('clipboard', 13)} ${esc(r.media)}</p>` : ''}${r.notes ? `<p class="sv-hint">${esc(r.notes).replace(/\n/g, '<br>')}</p>` : ''}</div>`).join('')}</details>` : '';
+    const acts = x.d && !x.off && (!past || l) ? `${l ? `<button type="button" class="sv-chip ok" data-a="open" data-id="${esc(l.id)}" title="Stunde in KlassenKompass öffnen">${icon('check', 13)} Stunde</button>` : p.gid ? `<button type="button" class="sv-chip ${x === nextDay ? 'go' : ''}" data-a="new" data-date="${x.d}" data-title="${esc(x.rows.find(r => !r.off && r.theme)?.theme || '')}">${icon('plus', 13)} planen</button>` : ''}${past ? '' : `<button type="button" class="icon-btn xs sv-x" data-a="cancel" data-date="${x.d}" title="Termin entfällt (folgende Themen rücken weiter)" aria-label="Termin entfällt">${icon('x', 13)}</button>`}` : '';
+    return `<li class="sv-day2 ${now ? 'now' : ''} ${past ? 'past' : ''} ${x === nextDay ? 'next' : ''}"><div class="sv-date">${dateCell}${x === nextDay ? '<small class="sv-nexttag">als Nächstes</small>' : ''}</div><div class="sv-body"><ol class="sv-lines">${lines}</ol>${details}</div><div class="sv-acts">${acts}</div></li>`;
+  };
+  // Ganz entfallende Termine nacheinander mit gleichem Grund → eine schmale Zeile „24.12.–7.1. Weihnachtsferien“
+  const itemsHtml = items => {
+    const out = []; let run = null;
+    const flush = () => { if (!run) return; const a = run[0], z = run[run.length - 1], why = a.rows[0].off;
+      out.push(`<li class="sv-break ${z.d && z.d < today ? 'past' : ''}">${icon('moon', 13)} <span>${a.d ? esc(dm(a.d)) + (run.length > 1 ? '–' + esc(dm(z.d)) : '') : esc(a.label)}</span> <b>${esc(why)}</b>${run.length === 1 ? `<button type="button" class="link small-text" data-a="row" data-i="${a.rows[0].i}">ändern</button>` : ''}</li>`); run = null; };
+    for (const x of items) {
+      const why = x.off && new Set(x.rows.map(r => r.off)).size === 1 && !x.rows.some(r => r.theme) ? x.rows[0].off : null;
+      if (why && run && run[0].rows[0].off === why) { run.push(x); continue; }
+      flush();
+      if (why) run = [x]; else out.push(dayHtml(x));
+    }
+    flush();
+    return out.join('');
+  };
+  const secHtml = sc => {
+    const dated = sc.items.filter(x => x.d && !x.off), first = dated[0]?.d, last = dated[dated.length - 1]?.d;
+    const rows = sc.items.flatMap(x => x.rows).filter(r => r.d && !r.off), h = rows.filter(r => r.st === 'ok').length;
+    const state = !first ? 'open' : last < thisMon ? 'past' : first > addDays(thisMon, 6) ? 'future' : 'now';
+    const open = q || allOpen || state !== 'past';
+    return `<details class="sv-sec ${state}" ${open ? 'open' : ''}><summary><span class="sv-sectitle">${esc((sc.topic || 'Ohne Überthema').replace(/\n/g, ' '))}</span>
+      <span class="sv-secmeta">${first ? `${esc(dm(first))}${last !== first ? '–' + esc(dm(last)) : ''} · ` : ''}${rows.length || sc.items.length} ${(rows.length || sc.items.length) === 1 ? 'Stunde' : 'Stunden'}${h ? ` · ${h} gehalten` : ''}${state === 'now' ? ' · <b>läuft</b>' : ''}</span></summary>
+      <ol class="sv-days">${itemsHtml(sc.items)}</ol></details>`;
+  };
   const notes = `<details class="card sv-foot" ${allOpen ? 'open' : ''}><summary>Grundlage und Notizen zum Plan</summary>${p.notes.map(n => `<p>${n.k ? `<b>${esc(n.k)}:</b> ` : ''}${esc(n.t).replace(/\n/g, '<br>')}</p>`).join('') || '<p class="muted">Noch keine Notizen.</p>'}<button type="button" class="btn ghost sm" data-a="plan-edit">${icon('edit', 14)} Plan und Notizen bearbeiten</button></details>`;
-  const src = `<p class="muted small-text sv-src">${planned} Termine · ${held} als gehalten markiert${p.src ? ` · übernommen aus ${esc(p.src)}${p.sheet ? ` (Blatt „${esc(p.sheet)}“)` : ''}` : ''}${p.at ? ` am ${esc(dOf(p.at).toLocaleDateString('de-DE'))}` : ''}</p>`;
+  const src = `<p class="muted small-text sv-src">${planned} Stunden geplant · ${held} als gehalten markiert${p.src ? ` · übernommen aus ${esc(p.src)}${p.sheet ? ` (Blatt „${esc(p.sheet)}“)` : ''}` : ''}${p.at ? ` am ${esc(dOf(p.at).toLocaleDateString('de-DE'))}` : ''}</p>`;
+  const nextBox = nextDay ? `<div class="sv-nextbox"><span class="muted">Als Nächstes</span> <b>${esc(shortDay(nextDay.d))} ${esc(dm(nextDay.d))}</b> · ${esc(dayText(nextDay.rows))}</div>` : '';
   return `<div class="sv-printhead"><h2>Stoffverteilungsplan ${esc(p.title)}</h2><p>${until ? `bis ${esc(dOf(until).toLocaleDateString('de-DE'))} · ` : ''}Stand ${esc(new Date().toLocaleDateString('de-DE'))}</p></div>
     <div class="sv-bar">${pick}<label class="field sv-search">Suchen<input class="input" type="search" data-f="q" value="${esc(search)}" placeholder="Thema, Hinweis, Werkzeug …"></label>
-      <button type="button" class="btn ghost sm sv-jump" data-a="jump">${icon('clock', 14)} Zur aktuellen Woche</button><button type="button" class="btn ghost sm" data-a="add">${icon('plus', 14)} Termin</button></div>
-    ${shown ? `<div class="sv-weeks">${weeks}</div>` : `<p class="muted">${p.rows.length ? 'Nichts gefunden.' : 'Noch keine Termine – „+ Termin“ legt den ersten an.'}</p>`}${notes}${src}`;
+      <button type="button" class="btn ghost sm sv-jump" data-a="jump">${icon('clock', 14)} Zu heute</button><button type="button" class="btn ghost sm" data-a="add">${icon('plus', 14)} Termin</button></div>
+    ${nextBox}
+    ${secs.length ? `<div class="sv-secs">${secs.map(secHtml).join('')}</div>` : `<p class="muted">${p.rows.length ? 'Nichts gefunden.' : 'Noch keine Termine – „+ Termin“ legt den ersten an.'}</p>`}${notes}${src}`;
 }
+const addDays = (iso, n) => { const d = dOf(iso); d.setDate(d.getDate() + n); return isoOf(d); };
+// Für „Heute“ (seit 2.73.0): je Plan mit Lerngruppe der nächste Termin ab heute – ein Punkt „Stoffverteilungsplan“
+export function upcoming(today = todayISO()) {
+  return plans().filter(p => p.gid).map(p => { const x = daysOf(p).find(d => d.d && d.d >= today && !d.off); return x ? { p, d: x.d, text: dayText(x.rows) } : null; })
+    .filter(Boolean).sort((a, b) => a.d.localeCompare(b.d) || a.p.title.localeCompare(b.p.title, 'de'));
+}
+export const dayShort = iso => `${shortDay(iso)} ${dm(iso)}`;
 
 // ---------- Bearbeiten ----------
 const field = (name, label, v, attr = '') => `<label class="field">${label}<input class="input" name="${name}" value="${esc(v ?? '')}" ${attr}></label>`;
@@ -240,7 +278,7 @@ function onClick(e) {
   const a = b.dataset.a, { p } = current();
   if (a === 'subject') { sel.subject = b.dataset.s; sel.id = ''; jump = true; remember(); return draw(); }
   if (a === 'plan') { sel.id = b.dataset.id; jump = true; remember(); return draw(); }
-  if (a === 'jump') { const w = root.querySelector('.sv-week.now, .sv-week.next'); if (w) w.scrollIntoView({ block: 'start', behavior: 'smooth' }); else toast('Keine kommende Woche im Plan.'); return; }
+  if (a === 'jump') { const w = root.querySelector('.sv-day2.now, .sv-day2.next'); if (w) w.scrollIntoView({ block: 'center', behavior: 'smooth' }); else toast('Keine kommende Woche im Plan.'); return; }
   if (a === 'open') return lessons.edit(b.dataset.id);
   if (a === 'new') { if (p?.gid) lessons.plan({ gid: p.gid, date: b.dataset.date, title: b.dataset.title }); return; }
   if (a === 'import') return document.dispatchEvent(new CustomEvent('kk-import'));

@@ -2,6 +2,11 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.73.0
+
+- **Stoffverteilungsplan lesbarer (Lehrkraft 12.12.2026):** Abschnitte nach Überthema (z. B. „Holz: Katamaran“) mit Zeitraum, Zahl der Stunden und „gehalten“; vergangene Abschnitte sind zugeklappt, der laufende ist markiert. Darin eine Zeile je Termin: Datum links, Themen rechts (Doppelstunde mit gleichem Thema nur einmal, „1.–2.“), Medien und Hinweise hinter „Details“. Ferien und andere ganz entfallende Termine stehen als eine schmale Zeile („24.12.–7.1. Weihnachtsferien“). Oben „Als Nächstes“, je Termin kleine Knöpfe „planen“/„Stunde“ und ✕ für „Termin entfällt“.
+- **Heute: Punkt „Stoffverteilungsplan“** – je Klasse der nächste Termin laut Plan mit Thema; ein Tipp öffnet den Plan dieser Klasse.
+
 ## Neu in 2.72.0
 
 - **Video direkt auf der Folie (Lehrkraft 12.12.2026: „ist es möglich, dass du das Drive-Video direkt in der Folie anzeigst?“):** Hat eine Phase „Impuls / Erklärung“ oder eine Bildfolie einen Link zu einem Video in **Google Drive** oder auf **YouTube**, läuft das Video jetzt als großer Player auf der Folie (Pause, Spulen, Vollbild im Player). Die Stichpunkte der Phase stehen als eine Zeile darunter. Rechts unten bleibt „In neuem Tab öffnen“ als Ersatz.
