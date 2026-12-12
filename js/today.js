@@ -8,7 +8,7 @@ import * as lessons from './lessons.js';
 import { esc, icon, todayISO, confirmDialog, toast } from './ui.js';
 import * as inbox from './inbox.js';
 import * as importer from './importer.js';
-import { themeFor, upcoming, dayShort } from './stoffplan.js';
+import { themeFor, planOf } from './stoffplan.js';
 
 const pad = n => String(n).padStart(2, '0');
 const isoOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -21,13 +21,15 @@ const lessonOf = (r, iso) => store.get().lessons?.list?.find(l => l.date === iso
 function slotHtml(r, iso, now, big, hero = false) {
   const l = lessonOf(r, iso), area = timetable.areaOf(r), sport = area === 'gruppen' && !l;
   const svp = r.gid ? themeFor(r.gid, iso) : '';   // seit 2.69.0: Thema laut Stoffverteilungsplan
-  const svpHtml = svp ? `<p class="td-svp" title="Laut Stoffverteilungsplan">${icon('layers', 13)} ${esc(svp)}</p>` : '';
+  // seit 2.74.0 führt die Zeile direkt zum Plan der Klasse (statt eigener Kasten „Stoffverteilungsplan“ darunter)
+  const plan = svp ? planOf(r.gid) : null;
+  const svpHtml = svp ? `<p class="td-svp"><a href="#/stoffplan?plan=${encodeURIComponent(plan?.title || '')}" title="Laut Stoffverteilungsplan – Plan öffnen">${icon('layers', 13)} ${esc(svp)}</a></p>` : '';
   const state = now >= r.end ? 'past' : now >= r.start - 5 * 60000 ? 'now' : 'later';
   const tpls = !l && area === 'bildschirm' && iso === todayISO() ? timetable.templatesFor(r) : [];
   let act = '', info = '';
   if (l) {
     info = `<p class="td-les"><b>${esc(l.title || 'Stunde')}</b><span class="muted">${l.phases.length} Phasen · ${sum(l)} Min.</span></p>
-      ${svpHtml}<p class="td-ph">${l.phases.map(p => `<span class="fam-${lessons.KINDS[p.kind]?.fam || 'allg'}">${esc(p.title || lessons.KINDS[p.kind]?.label || '')}</span>`).join('')}</p>${warnHtml(l, Math.round((r.end - r.start) / 60000))}`;
+      ${svpHtml}${warnHtml(l, Math.round((r.end - r.start) / 60000))}`;
     act = `<button type="button" class="btn ${big ? 'primary' : 'ghost'} sm ${hero ? 'td-go' : ''}" data-a="start" data-id="${esc(l.id)}">${icon('play', 14)} Stunde starten</button><button type="button" class="btn ghost sm" data-a="flip" data-id="${esc(l.id)}">${icon('list', 14)} Ablauf</button><button type="button" class="icon-btn sm" data-a="folder" data-id="${esc(l.id)}" title="${l.folder ? 'Ordner mit den Unterlagen öffnen (Google Drive)' : 'Unterlagen in Google Drive suchen'}" aria-label="Unterlagen in Google Drive">${icon('folder', 15)}</button><button type="button" class="btn ghost sm" data-a="edit" data-id="${esc(l.id)}">${icon('edit', 14)} Bearbeiten</button>`;
   } else {
     info = `<p class="td-les muted">${sport ? 'Sport – Gruppen, Teams und Hallenpläne' : tpls.length ? `${tpls.length} Bildschirm-Vorlage${tpls.length === 1 ? '' : 'n'} für heute` : 'Noch nicht geplant'}</p>${svpHtml}`;
@@ -40,15 +42,16 @@ function slotHtml(r, iso, now, big, hero = false) {
 }
 
 // Bereitschafts-Check (seit 2.62.0, lessons.readiness): was vor der Stunde noch fehlt – in Orange unter der Stunde
+// seit 2.74.0 gleiche Hinweise zusammengefasst („Phasen 3, 5, 7: Der Hallenplan fehlt.“ statt fünf Zeilen)
+export function groupWarnings(list) {
+  const by = new Map(), out = [];
+  list.forEach(m => { const x = /^Phase (\d+): (.+)$/.exec(m); if (!x) return out.push(m); if (!by.has(x[2])) { by.set(x[2], []); out.push(x[2]); } by.get(x[2]).push(x[1]); });
+  return out.map(m => { const n = by.get(m); return n ? `${n.length > 1 ? 'Phasen ' + n.join(', ') : 'Phase ' + n[0]}: ${m}` : m; });
+}
 function warnHtml(l, slotMin = 0) {
-  const w = lessons.readiness(l, slotMin); if (!w.length) return '';
+  const w = groupWarnings(lessons.readiness(l, slotMin)); if (!w.length) return '';
   return `<ul class="td-warn">${w.slice(0, 4).map(m => `<li>${icon('x', 13)} ${esc(m)}</li>`).join('')}${w.length > 4 ? `<li>… und ${w.length - 4} weitere</li>` : ''}</ul>`;
 }
-// Schnellstart (seit 2.46.0): die Werkzeuge, die man jeden Tag braucht – ein Tipp öffnet sie im Bildschirm
-const TOOLS = [['#/bildschirm?neu=egg', 'egg', 'Ei-Timer'], ['#/bildschirm?neu=circle', 'clock', 'Kreis-Timer'], ['#/bildschirm?neu=pick', 'dice', 'Zufallsname'],
-  ['#/sport', 'shuffle', 'Gruppen bilden'], ['#/bildschirm?neu=quizw', 'cards', 'Quiz'], ['#/bildschirm?checkin=wechsel&ansicht=gross', 'chat', 'Check-in'], ['#/bildschirm?neu=dcam', 'camera', 'Delay-Cam']];
-const toolsHtml = () => `<section class="td-tools" aria-label="Schnellstart"><h2 class="td-h2">Schnellstart</h2><div class="td-tool-row">${TOOLS.map(([h, ic, l]) => `<a class="td-tool" href="${h}">${icon(ic, 22)}<span>${l}</span></a>`).join('')}</div></section>`;
-
 // seit 2.57.0 ein Reiter der Seite „Stunden“ (js/lessons.js): Heute · Woche · Liste (Lehrkraft 10.12.2026:
 // „Stunden und Heute sollte man eigentlich sinnvoll zusammen machen können“)
 export const sub = () => { const t = store.get().timetable; if (!t?.rows?.length) return ''; const now = Date.now(), slots = timetable.lessonsOn(now), rest = slots.filter(r => now < r.end);
@@ -93,16 +96,10 @@ async function takeInbox(id, look = false) {
   if (msgs.length) toast(msgs.join(' '));
   await inbox.remove(id).catch(() => {});
 }
-// Punkt „Stoffverteilungsplan“ (seit 2.73.0, Lehrkraft 12.12.2026): je Klasse der nächste Termin laut Plan – ein Tipp öffnet den Plan
-function svpHtml() {
-  const t = todayISO(), list = upcoming(t); if (!list.length) return '';
-  return `<section class="td-svp-sec"><h2 class="td-h2">${icon('layers', 18)} Stoffverteilungsplan <a class="link small-text" href="#/stoffplan">alle Pläne</a></h2><div class="card td-svpbox"><ul>${list.map(x =>
-    `<li><a href="#/stoffplan?plan=${encodeURIComponent(x.p.title)}"><b>${esc(x.p.title)}</b><span class="when ${x.d === t ? 'today' : ''}">${x.d === t ? 'heute' : esc(dayShort(x.d))}</span><span class="what">${esc(x.text)}</span></a></li>`).join('')}</ul></div></section>`;
-}
 export function body() {
   const t = store.get().timetable, now = Date.now(), today = new Date();
   if (!t?.rows?.length) return `<div class="today-body">${inboxHtml()}<div class="card ls-empty"><p><b>Noch kein Stundenplan.</b> Trag deinen Stundenplan einmal ein – dann steht hier jeden Morgen, was ansteht: deine Stunden mit „Stunde starten“ oder „Stunde planen“.</p>
-      <button type="button" class="btn primary sm" data-a="tt">${icon('clock', 14)} Stundenplan eintragen</button></div>${toolsHtml()}${svpHtml()}</div>`;
+      <button type="button" class="btn primary sm" data-a="tt">${icon('clock', 14)} Stundenplan eintragen</button></div></div>`;
   const iso = isoOf(today), slots = timetable.lessonsOn(today.getTime());
   const rest = slots.filter(r => now < r.end), hero = rest[0] || null, others = slots.filter(r => r !== hero);
   // Stunden von heute ohne Platz im Stundenplan (z. B. Vertretung) stehen auch hier
@@ -111,33 +108,27 @@ export function body() {
   return `<div class="today-body">
     ${inboxHtml()}
     ${hero ? `<p class="td-kicker">${now >= hero.start - 5 * 60000 ? 'Jetzt' : 'Als Nächstes'}</p><ol class="td-list td-hero">${slotHtml(hero, iso, now, true, true)}</ol>` : ''}
-    ${toolsHtml()}
-    ${svpHtml()}
     ${others.length ? `<h2 class="td-h2">${hero ? 'Weitere Stunden heute' : 'Heute'}</h2><ol class="td-list">${others.map(r => slotHtml(r, iso, now, true)).join('')}</ol>` : ''}
     ${extra.length ? `<h2 class="td-h2">Außerdem heute</h2><ol class="td-list">${extra.map(l => extraHtml(l)).join('')}</ol>` : ''}
-    ${weekHtml(today, now)}
+    ${!slots.length && !extra.length ? '<div class="card ls-empty"><p class="muted">Heute kein Unterricht.</p></div>' : ''}
+    ${nextDayHtml(today, now)}
   </div>`;
 }
-// seit 2.59.0 (Lehrkraft 11.12.2026): alle Tage der Woche statt nur des nächsten Tages, oben zur nächsten Woche springen;
-// seit 2.68.0 auch zu vorigen Wochen (bis 30 Wochen zurück), z. B. um Unterlagen vergangener Stunden zu öffnen
-let weekOff = 0;
-function weekHtml(today, now) {
-  // ab morgen bis zum selben Wochentag der nächsten Woche (einschließlich); heute steht schon oben, Vergangenes entfällt
-  const start = new Date(today); start.setHours(12, 0, 0, 0); start.setDate(start.getDate() + 1 + 7 * weekOff);
-  const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return d; }).filter(d => d.getDay() >= 1 && d.getDay() <= 5);
-  const todayIso = isoOf(today), last = new Date(start); last.setDate(start.getDate() + 6);
-  const fmt = d => d.toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' });
+// Seit 2.74.0 (Lehrkraft 12.12.2026: „unübersichtlich mit Wiederholungen“) nur noch der nächste Unterrichtstag, knapp –
+// die ganze Woche (auch vorige Wochen) steht im Reiter „Woche“, alle Stunden im Reiter „Liste“.
+function nextDayHtml(today, now) {
   const list = store.get().lessons?.list || [];
-  const dayHtml = d => {
+  for (let i = 1; i <= 21; i++) {
+    const d = new Date(today); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + i);
     const di = isoOf(d), slots = timetable.lessonsOn(d.getTime()), inTt = new Set(slots.map(r => lessonOf(r, di)?.id).filter(Boolean));
-    const extra = list.filter(l => l.date === di && !inTt.has(l.id)), past = di < todayIso;
-    return `<section class="td-day ${past ? 'past' : ''} ${di === todayIso ? 'is-today' : ''}"><h3 class="td-dayh">${esc(d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }))}${di === todayIso ? ' <small>heute</small>' : ''}</h3>
-      ${slots.length || extra.length ? `<ol class="td-list small">${slots.map(r => slotHtml(r, di, now, false)).join('')}${extra.map(l => extraHtml(l)).join('')}</ol>` : '<p class="muted small-text">Kein Unterricht.</p>'}</section>`;
-  };
-  const wd = today.toLocaleDateString('de-DE', { weekday: 'long' });
-  return `<section class="td-week"><div class="td-weekhead"><h2 class="td-h2">${weekOff > 0 ? (weekOff === 1 ? 'Die Woche danach' : `${weekOff} Wochen weiter`) : weekOff < 0 ? (weekOff === -1 ? 'Eine Woche zurück' : `${-weekOff} Wochen zurück`) : `Bis ${esc(wd)} nächste Woche`} <small class="muted">${fmt(start)}–${fmt(last)}</small></h2>
-    <span class="td-wknav"><button type="button" class="btn ghost sm" data-a="td-wk" data-d="-1" title="Eine Woche zurück">${icon('back', 14)} Vorige Woche</button>${weekOff ? '<button type="button" class="btn ghost sm" data-a="td-wk" data-d="0">Ab morgen</button>' : ''}<button type="button" class="btn ghost sm" data-a="td-wk" data-d="1">Nächste Woche ${icon('forward', 14)}</button></span></div>
-    ${days.map(dayHtml).join('')}</section>`;
+    const extra = list.filter(l => l.date === di && !inTt.has(l.id));
+    if (!slots.length && !extra.length) continue;
+    const open = slots.filter(r => r.gid && timetable.areaOf(r) !== 'gruppen' && !lessonOf(r, di)).length;
+    return `<section class="td-next"><div class="td-weekhead"><h2 class="td-h2">${i === 1 ? 'Morgen' : 'Nächster Unterricht'} <small class="muted">${esc(dayLabel(d))}${open ? ` · <span class="td-open">${open} noch nicht geplant</span>` : ''}</small></h2>
+      <button type="button" class="btn ghost sm" data-a="to-week">${icon('clock', 14)} Ganze Woche ${icon('forward', 14)}</button></div>
+      <ol class="td-list small">${slots.map(r => slotHtml(r, di, now, false)).join('')}${extra.map(l => extraHtml(l)).join('')}</ol></section>`;
+  }
+  return '';
 }
 function extraHtml(l) {
   return `<li class="td-slot planned"><div class="td-time"><b>${esc((l.start || '–').replace(/^0/, ''))}</b></div>
@@ -151,7 +142,6 @@ export function click(b) {
   if (a === 'inbox-take') { takeInbox(b.dataset.id); return true; }
   if (a === 'inbox-look') { takeInbox(b.dataset.id, true); return true; }
   if (a === 'inbox-drop') { confirmDialog('Verwerfen', 'Diesen Eintrag löschen, ohne ihn zu übernehmen?', 'Verwerfen').then(ok => ok && inbox.remove(b.dataset.id).catch(e => toast(e.message, { kind: 'warn' }))); return true; }
-  if (a === 'td-wk') { const d = Number(b.dataset.d); weekOff = d ? Math.max(-30, Math.min(30, weekOff + d)) : 0; return 'redraw'; }   // seit 2.68.0 auch zurück (Lehrkraft 12.12.2026)
   if (a === 'folder') { const l = lessons.byId(b.dataset.id); if (l) window.open(lessons.folderUrl(l), '_blank', 'noopener'); return true; }
   if (a === 'flip') { lessons.flip(lessons.byId(b.dataset.id)); return true; }
   if (a === 'start') { const l = lessons.byId(b.dataset.id); if (l) lessons.present(l); return true; }

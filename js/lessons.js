@@ -475,7 +475,7 @@ function lessonRow(l) {
   const g = groupName(l), sum = l.phases.reduce((a, p) => a + (p.min || 0), 0);
   return `<li class="ls-row" data-id="${esc(l.id)}"><div class="ls-meta"><b>${esc(dateLabel(l.date))}${l.start ? ' · ' + esc(l.start) : ''}</b><span>${esc(g || 'ohne Lerngruppe')}</span></div>
     <div class="ls-main"><b>${esc(l.title || 'Stunde')}</b><span class="muted">${l.phases.length} Phasen · ${sum} Min. · ${esc(l.phases.map(titleOf).slice(0, 6).join(' · '))}${l.phases.length > 6 ? ' …' : ''}</span></div>
-    <div class="ls-act"><button type="button" class="btn primary sm" data-a="present" title="Wie in PowerPoint: Klick, Leertaste oder → weiter, ← zurück">${icon('play', 14)} Stunde starten</button><button type="button" class="btn ghost sm" data-a="flip" title="Alle Folien untereinander ansehen">${icon('list', 14)} Ablauf</button><button type="button" class="btn ghost sm" data-a="edit">${icon('edit', 14)} Bearbeiten</button><button type="button" class="icon-btn sm" data-a="folder" title="${l.folder ? 'Ordner mit den Unterlagen öffnen (Google Drive)' : 'Unterlagen in Google Drive suchen (Ordner mit dem Datum)'}">${icon('folder', 15)}</button><button type="button" class="icon-btn sm" data-a="dl" title="Folien herunterladen (PDF oder JPG)">${icon('download', 15)}</button><button type="button" class="icon-btn sm" data-a="copy" title="Kopieren">${icon('layers', 15)}</button><button type="button" class="icon-btn sm" data-a="del" title="Löschen">${icon('trash', 15)}</button></div></li>`;
+    <div class="ls-act"><button type="button" class="btn ${l.date === todayISO() ? 'primary' : 'ghost'} sm" data-a="present" title="Wie in PowerPoint: Klick, Leertaste oder → weiter, ← zurück">${icon('play', 14)} Starten</button><button type="button" class="btn ghost sm" data-a="edit">${icon('edit', 14)} Bearbeiten</button><span class="ls-icons"><button type="button" class="icon-btn sm" data-a="flip" title="Ablauf: alle Folien untereinander ansehen" aria-label="Ablauf">${icon('list', 15)}</button><button type="button" class="icon-btn sm" data-a="folder" title="${l.folder ? 'Ordner mit den Unterlagen öffnen (Google Drive)' : 'Unterlagen in Google Drive suchen (Ordner mit dem Datum)'}">${icon('folder', 15)}</button><button type="button" class="icon-btn sm" data-a="dl" title="Folien herunterladen (PDF oder JPG)">${icon('download', 15)}</button><button type="button" class="icon-btn sm" data-a="copy" title="Kopieren">${icon('layers', 15)}</button><button type="button" class="icon-btn sm" data-a="del" title="Löschen">${icon('trash', 15)}</button></span></div></li>`;
 }
 // Unterlagen der Stunde (seit 2.50.0): gespeicherter Link zum Ordner, sonst die Suche in Google Drive nach dem Datum
 // im Ordnernamen (Ablage in KWS: „2026.12.10 - Thema“) – findet den Stundenordner ohne Einrichten
@@ -515,7 +515,7 @@ function archiveRow(l) {
   const hay = [l.title, groupName(l), dateLabel(l.date), l.date, ...l.phases.map(p => [titleOf(p), p.must, p.extra, p.note].join(' '))].join(' ').toLowerCase();
   return lessonRow(l).replace('<li class="ls-row"', `<li class="ls-row ls-past" data-q="${esc(hay)}"`)
     .replace('<button type="button" class="btn ghost sm" data-a="edit">', `<button type="button" class="btn primary sm" data-a="template" title="Kopie ohne Datum anlegen – Datum und Lerngruppe neu wählen">${icon('layers', 14)} Als Vorlage verwenden</button><button type="button" class="btn ghost sm" data-a="edit">`)
-    .replace('class="btn primary sm" data-a="present"', 'class="btn ghost sm" data-a="present"');
+    .replace(/class="btn (primary|ghost) sm" data-a="present"/, 'class="btn ghost sm" data-a="present"');
 }
 function filterArchive(q) {
   const box = root?.querySelector('.ls-archive'); if (!box) return;
@@ -532,13 +532,13 @@ function draw() {
   const sec = (t, list, open = true) => list.length ? `<details class="ls-sec" ${open ? 'open' : ''}><summary>${t} <span class="badge">${list.length}</span></summary><ul class="ls-list">${list.map(lessonRow).join('')}</ul></details>` : '';
     const open = todayView.openCount();
     const tabs = `<div class="seg ls-tabs" role="tablist">${[['heute', 'Heute', 'play'], ['week', 'Woche', 'clock'], ['list', 'Liste', 'list']].map(([k, t, ic]) => `<button type="button" role="tab" class="${tab === k ? 'on' : ''}" aria-selected="${tab === k}" data-a="tab" data-tab="${k}">${icon(ic, 15)} ${t}${k === 'week' && open ? ` <span class="badge warn" title="Noch nicht geplant (bis Freitag)">${open}</span>` : ''}</button>`).join('')}</div>`;
-  const todays = all.filter(l => l.date === today), next = all.filter(l => l.date > today), none = all.filter(l => !l.date), past = all.filter(l => l.date && l.date < today).reverse();
+  const next = all.filter(l => l.date >= today), none = all.filter(l => !l.date), past = all.filter(l => l.date && l.date < today).reverse();
   root.innerHTML = `<section class="page lessons-page">
-    <div class="page-head"><div><p class="eyebrow">${tab === 'heute' ? esc(new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })) : 'Stunden · Ablauf statt Folien'}</p><h1>${tab === 'heute' ? 'Heute' : 'Stunden'}<span class="dot">.</span></h1>
-      <p class="sub">${tab === 'heute' ? esc(todayView.sub()) || 'Deine Stunden von heute – starten, planen, bearbeiten.' : 'Phasen wie in den Präsentationsvorlagen – die App baut daraus den Bildschirm mit Auftragskarte, Timer und Stundenablauf.'}</p></div>
-      <div class="head-btns">${tab === 'heute' ? `<button type="button" class="btn ghost" data-a="tt">${icon('clock', 16)} Stundenplan</button>` : `<button type="button" class="btn ghost" data-a="blocks">${icon('list', 16)} Bausteine</button><button type="button" class="btn ghost" data-a="import">${icon('upload', 16)} Importieren</button>`}<button type="button" class="btn ${tab === 'heute' ? 'ghost' : 'primary'}" data-a="new">${icon('plus', 16)} Neue Stunde</button></div></div>
+    <div class="page-head"><div><p class="eyebrow">${esc(new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }))}</p><h1>Stunden<span class="dot">.</span></h1>
+      <p class="sub">${esc(todayView.sub()) || 'Planen, starten, bearbeiten.'}</p></div>
+      <div class="head-btns"><button type="button" class="btn ghost" data-a="tt" title="Stundenplan eintragen oder ändern" aria-label="Stundenplan">${icon('clock', 16)}<span class="ls-btxt"> Stundenplan</span></button><button type="button" class="btn ghost" data-a="blocks" title="Texte für Ankommen, Aufräumen, Dienste …" aria-label="Bausteine">${icon('list', 16)}<span class="ls-btxt"> Bausteine</span></button><button type="button" class="btn ghost" data-a="import" title="Stunden importieren" aria-label="Importieren">${icon('upload', 16)}<span class="ls-btxt"> Importieren</span></button><button type="button" class="btn primary" data-a="new">${icon('plus', 16)} Neue Stunde</button></div></div>
     ${tabs}
-    ${tab === 'heute' ? todayView.body() : tab === 'week' ? weekHtml(all) : all.length ? sec('Heute', todays) + sec('Kommende', next) + sec('Ohne Datum', none) + archiveHtml(past)
+    ${tab === 'heute' ? todayView.body() : tab === 'week' ? weekHtml(all) : all.length ? sec('Geplant · ab heute', next) + sec('Ohne Datum', none) + archiveHtml(past)
       : `<div class="card ls-empty"><p><b>Noch keine Stunde.</b> „Neue Stunde“ legt eine Stunde mit dem üblichen Ablauf an (Ankommen, Heute im Angebot, Check-in, Vor der praktischen Arbeit, Arbeitsphase, Aufräumen + Dienste, Abschluss) – Phasen lassen sich ändern, verschieben, löschen und ergänzen.</p><p class="muted small-text">Steht eine Stunde für heute im Stundenplan, öffnet die Leiste „Jetzt“ sie direkt.</p></div>`}
   </section>`;
 }
@@ -558,15 +558,15 @@ function weekHtml(all) {
     const iso = isoOf(d), slots = timetable.lessonsOn(d.getTime()), used = new Set();
     const cards = slots.map(r => {
       const l = all.find(x => x.date === iso && (r.gid ? x.gid === r.gid : !x.gid && x.start === hmOf(r.start))); if (l) used.add(l.id);
-      const sport = timetable.areaOf(r) === 'gruppen' && !l;
+      const sport = timetable.areaOf(r) === 'gruppen' && !l, svp = !l && r.gid ? stoff.themeFor(r.gid, iso) : '';
       if (!l && !sport && iso >= today) open++;
       return `<div class="wk-slot ${l ? 'planned' : sport ? 'other' : 'open'}" ${l ? `data-id="${esc(l.id)}"` : ''}>
         <span class="wk-time">${r.a}.${r.b > r.a ? '–' + r.b + '.' : ''} · ${hmOf(r.start)}</span><b class="wk-what">${esc(timetable.labelOf(r))}</b>
-        ${l ? `<button type="button" class="wk-les" data-a="edit" title="Bearbeiten">${esc(l.title || 'Stunde')}<small>${l.phases.length} Phasen · ${sum(l)} Min.</small></button><button type="button" class="icon-btn xs wk-play" data-a="present" title="Stunde starten">${icon('play', 13)}</button>`
-          : `<button type="button" class="link wk-plan" data-a="plan" data-date="${iso}" data-gid="${esc(r.gid || '')}" data-subject="${esc(r.subject || '')}" data-start="${hmOf(r.start)}">${icon('plus', 13)} planen</button>`}
+        ${l ? `<button type="button" class="wk-les" data-a="edit" title="Bearbeiten">${esc(l.title || 'Stunde')}<small>${l.phases.length} Phasen · ${sum(l)} Min.</small></button><span class="wk-btns"><button type="button" class="icon-btn xs" data-a="folder" title="Unterlagen in Google Drive">${icon('folder', 13)}</button><button type="button" class="icon-btn xs" data-a="present" title="Stunde starten">${icon('play', 13)}</button></span>`
+          : `${svp ? `<small class="wk-svp" title="Laut Stoffverteilungsplan">${esc(svp)}</small>` : ''}<button type="button" class="link wk-plan" data-a="plan" data-date="${iso}" data-gid="${esc(r.gid || '')}" data-subject="${esc(r.subject || '')}" data-start="${hmOf(r.start)}" data-title="${esc(svp.startsWith('Entfällt') ? '' : svp)}">${icon('plus', 13)} planen</button>`}
       </div>`;
     }).join('');
-    const extra = all.filter(x => x.date === iso && !used.has(x.id)).map(l => `<div class="wk-slot planned" data-id="${esc(l.id)}"><span class="wk-time">${l.start ? esc(l.start) : 'ohne Zeit'}</span><b class="wk-what">${esc(groupName(l) || 'ohne Lerngruppe')}</b><button type="button" class="wk-les" data-a="edit">${esc(l.title || 'Stunde')}<small>${l.phases.length} Phasen · ${sum(l)} Min.</small></button><button type="button" class="icon-btn xs wk-play" data-a="present" title="Stunde starten">${icon('play', 13)}</button></div>`).join('');
+    const extra = all.filter(x => x.date === iso && !used.has(x.id)).map(l => `<div class="wk-slot planned" data-id="${esc(l.id)}"><span class="wk-time">${l.start ? esc(l.start) : 'ohne Zeit'}</span><b class="wk-what">${esc(groupName(l) || 'ohne Lerngruppe')}</b><button type="button" class="wk-les" data-a="edit">${esc(l.title || 'Stunde')}<small>${l.phases.length} Phasen · ${sum(l)} Min.</small></button><span class="wk-btns"><button type="button" class="icon-btn xs" data-a="folder" title="Unterlagen in Google Drive">${icon('folder', 13)}</button><button type="button" class="icon-btn xs" data-a="present" title="Stunde starten">${icon('play', 13)}</button></span></div>`).join('');
     const free = !slots.length && !extra;
     return `<div class="wk-day ${iso === today ? 'today' : ''} ${iso < today ? 'past' : ''}"><h3>${esc(dateLabel(iso))}</h3>${cards}${extra}${free ? '<p class="muted small-text wk-free">kein Unterricht</p>' : ''}</div>`;
   }).join('');
@@ -732,13 +732,14 @@ async function onClick(e) {
     if (b.dataset.a === 'ed-folder') return openFolder(editing);
     return;
   }
-  if (tab === 'heute' && b.closest('.today-body')) { const r = todayView.click(b); if (r === 'redraw') return draw(); if (r) return; }
+  if (tab === 'heute' && b.closest('.today-body') && b.dataset.a !== 'to-week') { const r = todayView.click(b); if (r === 'redraw') return draw(); if (r) return; }
   const row = b.closest('[data-id]'), l = row ? byId(row.dataset.id) : null;
   switch (b.dataset.a) {
     case 'new': editing = blank(); return drawEditor();
     case 'tab': tab = b.dataset.tab; try { localStorage.setItem(VIEW_KEY, tab); } catch {} history.replaceState(null, '', tab === 'heute' ? '#/heute' : '#/stunden'); return draw();
+    case 'to-week': tab = 'week'; week = 0; try { localStorage.setItem(VIEW_KEY, tab); } catch {} history.replaceState(null, '', '#/stunden'); draw(); return scrollTo(0, 0);   // seit 2.74.0 von „Heute“ aus
     case 'wk': week = b.dataset.d === '0' ? 0 : week + Number(b.dataset.d); return draw();
-    case 'plan': editing = blank({ date: b.dataset.date, gid: b.dataset.gid, start: b.dataset.start, subject: b.dataset.subject }); drawEditor(); scrollTo(0, 0); return;
+    case 'plan': editing = blank({ date: b.dataset.date, gid: b.dataset.gid, start: b.dataset.start, subject: b.dataset.subject, title: b.dataset.title || '' }); drawEditor(); scrollTo(0, 0); return;
     case 'tt': return timetable.editDialog();
     case 'edit': if (l) { editing = structuredClone(l); drawEditor(); scrollTo(0, 0); } return;
     case 'present': if (l) present(l); return;

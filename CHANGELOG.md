@@ -2,6 +2,16 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.75.0
+
+- **Stunden übersichtlicher (Lehrkraft 12.12.2026: „recht unübersichtlich mit Wiederholungen … Die Schnellstarts brauche ich auch eigentlich nicht“):** Jede Stunde steht nur noch einmal je Reiter.
+  - **Heute:** Neu für dich, Jetzt bzw. Als Nächstes, weitere Stunden heute und darunter nur noch der **nächste Unterrichtstag** („Morgen“) mit „Ganze Woche“. Die lange Wochenliste (die den Reiter „Woche“ wiederholte), der **Schnellstart** und der Kasten „Stoffverteilungsplan“ (wiederholte das Thema, das schon an jeder Stunde steht) sind weg. Die Themenzeile an der Stunde öffnet jetzt den Plan der Klasse.
+  - **Ohne Phasenliste:** Die Phasen-Chips unter den Stunden entfallen („Ablauf“ zeigt sie). Gleiche Hinweise werden zusammengefasst („Phasen 3, 5, 7, 8, 9: Der Hallenplan fehlt.“ statt fünf Zeilen).
+  - **Woche:** offene Stunden zeigen das Thema laut Stoffverteilungsplan („planen“ übernimmt es), geplante haben den Ordnerknopf (für vergangene Wochen, bisher unter Heute → „Vorige Woche“).
+  - **Liste:** „Heute“ und „Kommende“ zu „Geplant · ab heute“ zusammengelegt; je Stunde „Starten“ und „Bearbeiten“, der Rest (Ablauf, Ordner, Herunterladen, Kopieren, Löschen) als kleine Symbole. Grün nur bei Stunden von heute.
+  - **Kopf gleich in allen Reitern:** „Stunden“, Datum, Stundenplan, Bausteine, Importieren, Neue Stunde (auf dem Handy die drei ersten nur als Symbol).
+- Direktlinks wie `#/bildschirm?neu=egg` funktionieren weiter. Kein neuer Datenstand.
+
 ## Neu in 2.74.0
 
 - **Video-Folie: eigener Knopf „Vollbild“ (Lehrkraft 12.12.2026: „beim Video stimmt der Vollbildmodus noch nicht ganz und das in neuen Tab öffnen ist zu groß“):** Oben rechts im Video holt „Vollbild“ nur das Video auf den ganzen Bildschirm; noch ein Klick darauf (oder Esc) führt zurück. Läuft die Präsentation schon im Vollbild, bleibt sie es danach. Der Vollbild-Knopf im Drive-/YouTube-Player selbst ist aus, damit es nur einen Weg gibt. „In neuem Tab öffnen“ entfällt auf der Video-Folie.
