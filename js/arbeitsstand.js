@@ -110,13 +110,13 @@ function boardHtml(g, b) {
     <p class="muted small-text work-hint">Orange umrandet: der nächste offene Schritt des Kindes. Ein Tipp auf einen Haken nimmt ihn wieder weg.</p>`;
 }
 
-function tick(b, kid, i) {
+function tick(b, kid, i, mode = sel.mode) {
   const s = b.steps[i]; if (!s) return;
   const today = todayISO();
   store.update(st => {
     const x = st.work.list.find(y => y.id === b.id); if (!x) return;
     const row = x.done[kid] ||= {};
-    if (sel.mode === 'bis') {
+    if (mode === 'bis') {
       if (row[s.id] && x.steps.slice(i + 1).every(t => !row[t.id])) delete row[s.id];   // letzter Haken erneut getippt → weg
       else x.steps.forEach((t, j) => { if (j <= i) row[t.id] ||= today; else delete row[t.id]; });
     } else if (row[s.id]) delete row[s.id]; else row[s.id] = today;
@@ -124,6 +124,25 @@ function tick(b, kid, i) {
     x.at = today;
   });
 }
+
+// ---------- Abschluss der Stunde (seit 2.78.0, Ideenliste 13.12.2026 Nr. 1) ----------
+// Die Tabelle als Form „Arbeitsstand“ auf der Abschlussfolie: am Beamer oder Tablet direkt abhaken (immer „Einzeln“).
+// Passt ein Werkstück zum Titel der Stunde (z. B. „Katamaran“), kommt es zuerst, sonst das zuletzt geänderte.
+export function boardFor(gid, ...words) {
+  const list = boardsOf(gid); if (!list.length) return null;
+  const t = words.filter(Boolean).join(' ').toLowerCase();
+  return list.find(b => t.includes(b.title.toLowerCase())) || [...list].sort((a, b) => String(b.at).localeCompare(String(a.at)))[0];
+}
+export function slideTable(bid) {
+  const b = boards().find(x => x.id === bid), g = b && groups.list().find(x => x.id === b.gid);
+  if (!b || !g) return '<p class="sl-vnone">Dieses Werkstück gibt es im Arbeitsstand nicht mehr.</p>';
+  const kids = g.students, row = k => b.done[k.id] || {};
+  const th = b.steps.map((s, i) => `<th title="${esc(s.t)}"><span class="slw-t">${esc(s.t)}</span><b>${esc(stepNr(s, i))}</b></th>`).join('');
+  const rows = kids.map(k => { const d = row(k), nx = b.steps.findIndex(s => !d[s.id]);
+    return `<tr><th>${esc(k.name)}</th>${b.steps.map((s, i) => `<td><button type="button" class="slw-c ${d[s.id] ? 'on' : ''} ${i === nx ? 'next' : ''}" data-act="sl-work" data-b="${esc(b.id)}" data-k="${esc(k.id)}" data-i="${i}" aria-label="${esc(k.name)}: ${esc(s.t)}">${d[s.id] ? icon('check', 14) : ''}</button></td>`).join('')}</tr>`; }).join('');
+  return `<div class="slw n${Math.min(30, kids.length)}"><table><thead><tr><th class="slw-corner">${esc(b.title)}</th>${th}</tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+export function slideTick(bid, kid, i) { const b = boards().find(x => x.id === bid); if (b && kid && Number.isInteger(i)) tick(b, kid, i, 'eins'); }
 
 const field = (name, label, v, attr = '') => `<label class="field">${label}<input class="input" name="${name}" value="${esc(v ?? '')}" ${attr}></label>`;
 function boardDialog(g, b = null) {

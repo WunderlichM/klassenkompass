@@ -2,6 +2,11 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.78.0
+
+- **Arbeitsstand im Abschluss der Stunde:** Hat die Lerngruppe einen Arbeitsstand, gibt es auf der Abschlussfolie neben „Arbeitsübersicht“ den Knopf **Arbeitsstand** (auch über die Pfeile erreichbar). Er zeigt die Tabelle der Klasse groß am Beamer; ein Tipp hakt ab, noch ein Tipp nimmt den Haken weg. Passt ein Werkstück zum Titel der Stunde (z. B. „Katamaran“), kommt es zuerst, sonst das zuletzt geänderte.
+- **Stunde gehalten:** Sobald eine Stunde begonnen hat, steht unter „Heute“ der Knopf **Gehalten** und in der Woche „gehalten?“. Er trägt die Termine des Tages im Stoffverteilungsplan als „gehalten“ ein, auf Wunsch mit einer Notiz in einer Zeile („Gehalten 17.12.: …“ bei den Hinweisen). „Rückgängig“ direkt danach; ein Tipp auf „gehalten“ setzt wieder auf „geplant“. Nur bei Lerngruppen mit Stoffverteilungsplan. Kein neuer Datenstand.
+
 ## Neu in 2.77.2
 
 - **Arbeitsstand im dunklen Design:** Die leeren Felder hatten kaum sichtbare Ränder; jetzt sind sie in Hell und Dunkel deutlich zu sehen. Kein neuer Datenstand.

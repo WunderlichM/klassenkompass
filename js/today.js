@@ -8,7 +8,7 @@ import * as lessons from './lessons.js';
 import { esc, icon, todayISO, confirmDialog, toast } from './ui.js';
 import * as inbox from './inbox.js';
 import * as importer from './importer.js';
-import { themeFor, planOf } from './stoffplan.js';
+import { themeFor, planOf, heldState, heldClick } from './stoffplan.js';
 
 const pad = n => String(n).padStart(2, '0');
 const isoOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -26,6 +26,10 @@ function slotHtml(r, iso, now, big, hero = false) {
   const svpHtml = svp ? `<p class="td-svp"><a href="#/stoffplan?plan=${encodeURIComponent(plan?.title || '')}" title="Laut Stoffverteilungsplan – Plan öffnen">${icon('layers', 13)} ${esc(svp)}</a></p>` : '';
   const state = now >= r.end ? 'past' : now >= r.start - 5 * 60000 ? 'now' : 'later';
   const tpls = !l && area === 'bildschirm' && iso === todayISO() ? timetable.templatesFor(r) : [];
+  // seit 2.78.0: nach Beginn der Stunde „Gehalten“ – setzt die Termine im Stoffverteilungsplan auf gehalten (mit Notiz)
+  const hs = big && r.gid && state !== 'later' ? heldState(r.gid, iso) : null;
+  const held = hs ? hs.held ? `<button type="button" class="chip on td-held" data-a="unheld" data-gid="${esc(r.gid)}" data-date="${iso}" title="Im Stoffverteilungsplan als gehalten eingetragen – antippen nimmt es zurück">${icon('check', 13)} gehalten</button>`
+    : `<button type="button" class="btn ${state === 'past' ? 'primary' : 'ghost'} sm" data-a="held" data-gid="${esc(r.gid)}" data-date="${iso}" title="Im Stoffverteilungsplan als gehalten eintragen, mit kurzer Notiz">${icon('check', 14)} Gehalten</button>` : '';
   let act = '', info = '';
   if (l) {
     info = `<p class="td-les"><b>${esc(l.title || 'Stunde')}</b><span class="muted">${l.phases.length} Phasen · ${sum(l)} Min.</span></p>
@@ -35,6 +39,7 @@ function slotHtml(r, iso, now, big, hero = false) {
     info = `<p class="td-les muted">${sport ? 'Sport – Gruppen, Teams und Hallenpläne' : tpls.length ? `${tpls.length} Bildschirm-Vorlage${tpls.length === 1 ? '' : 'n'} für heute` : 'Noch nicht geplant'}</p>${svpHtml}`;
     act = `${big && (sport || tpls.length) ? `<button type="button" class="btn primary sm" data-a="go" data-rid="${esc(r.id)}">${icon('play', 14)} ${sport ? 'Gruppen öffnen' : 'Vorlage öffnen'}</button>` : ''}${r.gid || !sport ? `<button type="button" class="btn ${sport || tpls.length ? 'ghost' : 'primary'} sm" data-a="plan" data-subject="${esc(r.subject || '')}" data-gid="${esc(r.gid || '')}" data-date="${iso}" data-title="${esc(svp.startsWith('Entfällt') ? '' : svp)}" data-start="${hmOf(r.start).padStart(5, '0')}">${icon('plus', 14)} Stunde planen</button>` : ''}`;
   }
+  act += held;
   return `<li class="td-slot ${big ? state : ''} ${l ? 'planned' : sport ? 'other' : 'open'}">
     <div class="td-time"><b>${l && /^\d{1,2}:\d{2}$/.test(l.start || '') ? l.start.replace(/^0/, '') : hmOf(r.start)}</b><span>${hmOf(r.end)}</span><small>${r.a}.${r.b > r.a ? '–' + r.b + '.' : ''} Std.</small></div>
     <div class="td-main"><h3>${big && state === 'now' ? '<span class="nb-dot"></span>' : ''}${esc(timetable.labelOf(r))}</h3>${info}</div>
@@ -147,6 +152,7 @@ export function click(b) {
   if (a === 'start') { const l = lessons.byId(b.dataset.id); if (l) lessons.present(l); return true; }
   if (a === 'edit') { lessons.edit(b.dataset.id); return true; }
   if (a === 'plan') { lessons.plan({ gid: b.dataset.gid, date: b.dataset.date, start: b.dataset.start, subject: b.dataset.subject, title: b.dataset.title || '' }); return true; }
+  if (heldClick(b)) return true;
   if (a === 'go') { const r = timetable.lessonsOn(Date.now()).find(x => x.id === b.dataset.rid); if (r) timetable.go(r); return true; }
   return false;
 }

@@ -16,6 +16,7 @@ import * as todayView from './today.js';
 import { create as createWidget } from './widgets.js';
 import { KINDS, readLessons, checkLessons } from './lessonformat.js';
 import * as slides from './slides.js';
+import * as work from './arbeitsstand.js';
 import * as links from './links.js';
 import { MUSTER, GROUPS } from './muster.js';
 import * as images from './images.js';
@@ -311,14 +312,16 @@ function slideWidget(l, p) {
     // ohne eigene Fragen: Arbeitsübersicht (Standard); eigene Fragen bekommen Bilder nach ihren Stichwörtern
     const g0 = groups.list().find(x => x.id === l.gid), tech0 = !g0 || /technik/i.test(`${g0.subject || ''} ${g0.name || ''}`);
     // ohne eigene Fragen: Technik die Arbeitsübersicht, andere Fächer (z. B. Sport, seit 2.58.0) die erste Abschlussform
-    if (!t.length) { const al = tech0 ? [AF_AUE, ...ABSCHLUSS_FORMS] : [...ABSCHLUSS_FORMS, AF_AUE]; return { ...base, layout: 'two', hint: al[0].hint, items: al[0].items, alt: 0, alts: al }; }
+    // seit 2.78.0: hat die Lerngruppe einen Arbeitsstand, folgt er als Form direkt auf die Arbeitsübersicht
+    const wb = l.gid ? work.boardFor(l.gid, l.title, p.title) : null, AF_WORK = wb ? [{ name: `Arbeitsstand · ${wb.title}`, hint: 'Antippen = erledigt · noch einmal tippen = weg', work: wb.id, items: [] }] : [];
+    if (!t.length) { const al = tech0 ? [AF_AUE, ...AF_WORK, ...ABSCHLUSS_FORMS] : [...ABSCHLUSS_FORMS, AF_AUE, ...AF_WORK]; return { ...base, layout: 'two', hint: al[0].hint, items: al[0].items, alt: 0, alts: al }; }
     const own = (p.imgs || []).some(Boolean), hint = textLines(p.extra).join(' ') || 'Erst still denken – dann antworten alle gleichzeitig.';
     const items = [0, 1].map(i => ({ t: t[i] || (i ? 'Frage zum zweiten Lernziel' : 'Frage zum ersten Lernziel'), img: own ? imgs[i] || '' : abschlussImg(t[i] || '', i) }));
     // Technik: die Arbeitsübersicht kommt zuerst, die eigenen Fragen sind die zweite Form (Pfeil bzw. „Zufall“);
     // andere Fächer (z. B. Informatik ohne Arbeitsübersicht) zeigen zuerst ihre eigenen Fragen
     const own1 = { name: 'Fragen der Stunde', hint, items }, g = groups.list().find(x => x.id === l.gid), tech = !g || /technik/i.test(`${g.subject || ''} ${g.name || ''}`);
     const first = tech ? AF_AUE : own1;
-    return { ...base, layout: 'two', hint: first.hint, items: first.items, alt: 0, alts: tech ? [AF_AUE, own1, ...ABSCHLUSS_FORMS] : [own1, AF_AUE, ...ABSCHLUSS_FORMS] };
+    return { ...base, layout: 'two', hint: first.hint, items: first.items, alt: 0, alts: tech ? [AF_AUE, ...AF_WORK, own1, ...ABSCHLUSS_FORMS] : [own1, AF_AUE, ...AF_WORK, ...ABSCHLUSS_FORMS] };
   }
   // Stiller Impuls (seit 2.51.0, wie in PowerPoint): Bilder als Ebenen übereinander, jeder Klick blendet das nächste ein;
   // die Frage erscheint erst, wenn das ganze Bild steht („Was ist das? Was weißt du darüber?“)
@@ -562,10 +565,13 @@ function weekHtml(all) {
       const l = all.find(x => x.date === iso && (r.gid ? x.gid === r.gid : !x.gid && x.start === hmOf(r.start))); if (l) used.add(l.id);
       const svp = !l && r.gid ? stoff.themeFor(r.gid, iso) : '';
       if (!l) { if (iso >= today) open++; else missed++; }
+      // seit 2.78.0: nach Beginn „Gehalten?“ bzw. „✓ gehalten“ (Stoffverteilungsplan, stoffplan.heldClick)
+      const hs = r.gid && Date.now() >= r.start ? stoff.heldState(r.gid, iso) : null;
+      const held = hs ? `<button type="button" class="link small-text wk-held ${hs.held ? 'on' : ''}" data-a="${hs.held ? 'unheld' : 'held'}" data-gid="${esc(r.gid)}" data-date="${iso}" title="${hs.held ? 'Im Stoffverteilungsplan als gehalten eingetragen – antippen nimmt es zurück' : 'Im Stoffverteilungsplan als gehalten eintragen'}">${icon('check', 12)} ${hs.held ? 'gehalten' : 'gehalten?'}</button>` : '';
       return `<div class="wk-slot ${l ? 'planned' : 'open'}" ${l ? `data-id="${esc(l.id)}"` : ''}>
         <span class="wk-time">${r.a}.${r.b > r.a ? '–' + r.b + '.' : ''} · ${hmOf(r.start)}</span><b class="wk-what">${esc(timetable.labelOf(r))}</b>
         ${l ? `<button type="button" class="wk-les" data-a="edit" title="Bearbeiten">${esc(l.title || 'Stunde')}<small>${l.phases.length} Phasen · ${sum(l)} Min.</small></button><span class="wk-btns"><button type="button" class="icon-btn xs" data-a="folder" title="Unterlagen in Google Drive">${icon('folder', 13)}</button><button type="button" class="icon-btn xs" data-a="present" title="Stunde starten">${icon('play', 13)}</button></span>`
-          : `${svp ? `<small class="wk-svp" title="Laut Stoffverteilungsplan">${esc(svp)}</small>` : ''}<button type="button" class="link wk-plan" data-a="plan" data-date="${iso}" data-gid="${esc(r.gid || '')}" data-subject="${esc(r.subject || '')}" data-start="${hmOf(r.start)}" data-title="${esc(svp.startsWith('Entfällt') ? '' : svp)}">${icon('plus', 13)} planen</button>`}
+          : `${svp ? `<small class="wk-svp" title="Laut Stoffverteilungsplan">${esc(svp)}</small>` : ''}<button type="button" class="link wk-plan" data-a="plan" data-date="${iso}" data-gid="${esc(r.gid || '')}" data-subject="${esc(r.subject || '')}" data-start="${hmOf(r.start)}" data-title="${esc(svp.startsWith('Entfällt') ? '' : svp)}">${icon('plus', 13)} planen</button>`}${held}
       </div>`;
     }).join('');
     const extra = all.filter(x => x.date === iso && !used.has(x.id)).map(l => `<div class="wk-slot planned" data-id="${esc(l.id)}"><span class="wk-time">${l.start ? esc(l.start) : 'ohne Zeit'}</span><b class="wk-what">${esc(groupName(l) || 'ohne Lerngruppe')}</b><button type="button" class="wk-les" data-a="edit">${esc(l.title || 'Stunde')}<small>${l.phases.length} Phasen · ${sum(l)} Min.</small></button><span class="wk-btns"><button type="button" class="icon-btn xs" data-a="folder" title="Unterlagen in Google Drive">${icon('folder', 13)}</button><button type="button" class="icon-btn xs" data-a="present" title="Stunde starten">${icon('play', 13)}</button></span></div>`).join('');
@@ -742,6 +748,7 @@ async function onClick(e) {
     case 'to-week': tab = 'week'; week = 0; try { localStorage.setItem(VIEW_KEY, tab); } catch {} history.replaceState(null, '', '#/stunden'); draw(); return scrollTo(0, 0);   // seit 2.74.0 von „Heute“ aus
     case 'wk': week = b.dataset.d === '0' ? 0 : week + Number(b.dataset.d); return draw();
     case 'plan': editing = blank({ date: b.dataset.date, gid: b.dataset.gid, start: b.dataset.start, subject: b.dataset.subject, title: b.dataset.title || '' }); drawEditor(); scrollTo(0, 0); return;
+    case 'held': case 'unheld': stoff.heldClick(b); return;
     case 'tt': return timetable.editDialog();
     case 'edit': if (l) { editing = structuredClone(l); drawEditor(); scrollTo(0, 0); } return;
     case 'present': if (l) present(l); return;

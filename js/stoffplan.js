@@ -29,6 +29,36 @@ const subjects = () => [...new Set(plans().map(subjOf))].sort((a, b) => ((SUBJ_O
 export const planOf = gid => (gid ? plans().find(p => p.gid === gid) || null : null);
 // Kurztext laut Plan für eine Lerngruppe an einem Tag (z. B. „Bug fertig formen · Rundstäbe ablängen“), sonst ''
 export function themeFor(gid, iso) { const p = planOf(gid); return p ? dayText(rowsOn(p, iso)) : ''; }
+// „Stunde gehalten“ (seit 2.78.0, Ideenliste 13.12.2026 Nr. 3): aus „Heute“ heraus die Termine des Tages auf gehalten
+// setzen; die Notiz (eine Zeile) kommt an die Hinweise des ersten Termins („Gehalten 17.12.: …“). null = kein Termin im Plan
+export function heldState(gid, iso) {
+  const p = planOf(gid), rows = p ? rowsOn(p, iso).filter(r => !r.off) : [];
+  return rows.length ? { n: rows.length, held: rows.every(r => r.st === 'ok') } : null;
+}
+export function markHeld(gid, iso, note = '', on = true) {
+  const p = planOf(gid); if (!p) return () => {};
+  const before = JSON.parse(JSON.stringify(p.rows));   // für „Rückgängig“
+  const tag = `Gehalten ${iso.slice(8, 10)}.${iso.slice(5, 7)}.: `, line = String(note || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  store.update(s => {
+    const x = (s.stoff?.list || []).find(y => y.id === p.id); if (!x) return;
+    const rows = x.rows.filter(r => r.d === iso && !r.off);
+    rows.forEach(r => { if (on) r.st = 'ok'; else delete r.st; });
+    if (on && line && rows[0]) rows[0].notes = [rows[0].notes, tag + line].filter(Boolean).join('\n').slice(0, 4000);
+  });
+  return () => store.update(s => { const x = (s.stoff?.list || []).find(y => y.id === p.id); if (x) x.rows = before; });
+}
+// Knöpfe „Gehalten“ / „gehalten“ (data-a held/unheld, data-gid, data-date) in „Heute“ und „Woche“; true = erledigt
+export function heldClick(b) {
+  const { a, gid, date } = b.dataset; if (!gid || !date) return false;
+  if (a === 'unheld') { const undo = markHeld(gid, date, '', false); toast('Wieder auf „geplant“ gesetzt. Eine Notiz bleibt in den Hinweisen stehen.', { action: 'Rückgängig', onAction: undo }); return true; }
+  if (a !== 'held') return false;
+  dialog({ title: 'Stunde gehalten', submit: 'Als gehalten eintragen', body: `
+    <p class="muted small-text">${esc(themeFor(gid, date) || 'Laut Stoffverteilungsplan')} – wird im Plan als „gehalten“ eingetragen.</p>
+    <label class="field">Notiz <small class="muted">– optional, eine Zeile (z. B. „Bohren nur bei 6 Kindern geschafft“)</small>
+      <input class="input" name="note" maxlength="300" autocomplete="off"></label>`,
+    onSubmit: fd => { const undo = markHeld(gid, date, fd.get('note')); toast('Im Stoffverteilungsplan als gehalten eingetragen.', { action: 'Rückgängig', onAction: undo }); } });
+  return true;
+}
 // Lerngruppe raten: gleiches Fach und die Klassenstufe aus dem Titel im Namen (z. B. „Technik 6“ → „6a · Technik“)
 function guessGid(p) {
   const num = ((p.title.match(/\d+/) || [''])[0]), subj = (p.subject || '').toLowerCase();

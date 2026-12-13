@@ -12,6 +12,7 @@
 import { esc, icon } from './ui.js';
 import { imgTag } from './images.js';
 import { planById, boardSvg } from './hall.js';
+import * as work from './arbeitsstand.js';
 
 const arr = v => (Array.isArray(v) ? v : []);
 const LETTERS = 'ABCD';
@@ -84,7 +85,10 @@ export function html(w) {
     const alts = arr(w.alts), ai = alts.length > 1 ? Math.max(0, Math.min(alts.length - 1, Number(w.alt) || 0)) : 0, A = ai ? alts[ai] : null;
     const its = A ? arr(A.items) : items, hint = A ? A.hint : w.hint;
     const bar = alts.length > 1 ? `<div class="w-ctrl sl-altbar"><button class="round-btn" data-act="sl-alt-back" aria-label="Vorherige Abschlussform" title="Vorherige Abschlussform" ${Number.isInteger(w.altPrev) ? '' : 'disabled'}>${icon('back', 18)}</button><span class="sl-altname">${esc(alts[ai].name || '')}</span><button class="round-btn" data-act="sl-alt-step" aria-label="Nächste Form" title="Nächste Form (der Reihe nach)">${icon('forward', 18)}</button><button class="btn primary ci-go" data-act="sl-alt-next">${icon('dice', 17)} Zufall</button></div>` : '';
-    body = `<div class="sl-two ${its.length === 1 ? 'one' : ''}">${its.slice(0, 2).map((it, i) => `<figure class="sl-card">${its.length > 1 ? `<span class="sl-no">${i + 1}</span>` : ''}${it.t ? `<figcaption>${esc(it.t)}</figcaption>` : ''}${pic(it.img)}</figure>`).join('')}</div>${hint || bar ? `<div class="sl-hintrow">${hint ? `<p class="sl-hint">${esc(hint)}</p>` : '<span></span>'}${bar}</div>` : ''}`;
+    // seit 2.78.0: Form „Arbeitsstand“ – die Tabelle aus dem Bereich Arbeitsstand, direkt abhaken; auf den anderen Formen ein Knopf dorthin
+    const wk = alts.findIndex(x => x && x.work), wkBtn = wk > 0 && wk !== ai ? `<button type="button" class="btn ghost sm sl-workbtn" data-act="sl-alt-work">${icon('check', 15)} Arbeitsstand</button>` : '';
+    if (A && A.work) body = `${work.slideTable(A.work)}<div class="sl-hintrow"><p class="sl-hint">${esc(A.hint || '')}</p>${bar}</div>`;
+    else body = `<div class="sl-two ${its.length === 1 ? 'one' : ''}">${its.slice(0, 2).map((it, i) => `<figure class="sl-card">${its.length > 1 ? `<span class="sl-no">${i + 1}</span>` : ''}${it.t ? `<figcaption>${esc(it.t)}</figcaption>` : ''}${pic(it.img)}</figure>`).join('')}</div>${hint || bar ? `<div class="sl-hintrow">${hint ? `<p class="sl-hint">${esc(hint)}</p>` : '<span></span>'}${wkBtn}${bar}</div>` : ''}`;
   } else {
     const imgs = items.filter(i => i.img), text = items.filter(i => i.t);
     // Bildfolge (POTM 08): gleich viele Bilder und Zeilen (2–4) → nummerierte Bilder mit Unterschrift
@@ -111,6 +115,8 @@ export function click(act, w, patch, b) {
   if (act === 'sl-vfull') { videoFull(b?.closest('.sl-video')); return true; }
   if (w && act === 'sl-alt-next') { const n = arr(w.alts).length; if (n > 1) patch(w.id, x => { const cur = Number(x.alt) || 0; let k = cur; while (k === cur) k = Math.floor(Math.random() * n); x.altPrev = cur; x.alt = k; }); return true; }
   if (w && act === 'sl-alt-step') { const n = arr(w.alts).length; if (n > 1) patch(w.id, x => { const cur = Number(x.alt) || 0; x.altPrev = cur; x.alt = (cur + 1) % n; }); return true; }   // seit 2.57.0
+  if (w && act === 'sl-alt-work') { const k = arr(w.alts).findIndex(x => x && x.work); if (k > 0) patch(w.id, x => { x.altPrev = Number(x.alt) || 0; x.alt = k; }); return true; }
+  if (act === 'sl-work') { work.slideTick(b?.dataset.b, b?.dataset.k, Number(b?.dataset.i)); return true; }
   if (w && act === 'sl-alt-back') { if (Number.isInteger(w.altPrev)) patch(w.id, x => { const c = Number(x.alt) || 0; x.alt = x.altPrev; x.altPrev = c; }); return true; }
   if (act !== 'sl-sol' || !w) return false;
   if (w.layout === 'qa') { const n = solCount(w); patch(w.id, x => { const k = qaShown(x, n); x.shown = k >= n ? 0 : k + 1; }); return true; }
