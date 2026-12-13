@@ -3,12 +3,13 @@
 // (wie in Hilfeheft und Arbeitsübersicht). Ein Tipp hakt ab bzw. nimmt den Haken weg; „Bis hier“ hakt alle Schritte bis
 // zum angetippten ab (zum schnellen Übertragen der Papierliste). Unten je Schritt, wie viele fertig sind; je Kind der
 // nächste offene Schritt farbig. Daten: state.work (Format js/workformat.js), Import „arbeitsstand“ (docs/IMPORT.md).
-// Direktlink: #/arbeitsstand?gruppe=<Name der Lerngruppe>
+// Direktlink: #/arbeitsstand?gruppe=<Name der Lerngruppe>; Import-Link #/arbeitsstand?import=<JSON, deflate-raw, base64url>
+// (seit 2.77.1, erzeugt mit tools/stunden-link.py) öffnet den Import mit Vorschau.
 import * as store from './store.js';
 import * as groups from './groups.js';
 import { uid } from './engine.js';
 import { esc, icon, todayISO, dialog, confirmDialog, toast } from './ui.js';
-import { mergeSteps, STEP_MAX } from './workformat.js';
+import { mergeSteps, stepsFromText, stepNr, STEP_MAX } from './workformat.js';
 
 const SEL_KEY = 'klassenkompass.workSel';
 const boards = (s = store.get()) => s.work?.list || [];
@@ -27,7 +28,7 @@ export function applyWork(list) {
     for (const b of list) {
       const gid = gidOf(b.group), old = s.work.list.find(x => x.gid === gid && x.title.toLowerCase() === b.title.toLowerCase());
       if (old) { old.steps = mergeSteps(old.steps, b.steps); updated++; }
-      else { s.work.list.push({ id: uid(), gid, title: b.title, steps: b.steps.map(t => ({ id: uid(), t })), done: {}, at: todayISO() }); created++; }
+      else { s.work.list.push({ id: uid(), gid, title: b.title, steps: mergeSteps([], b.steps), done: {}, at: todayISO() }); created++; }
     }
   });
   return { created, updated };
@@ -42,6 +43,16 @@ export function mount(el) {
   const off = store.subscribe(() => { const d = document.querySelector('dialog[open]'); if (d) d.addEventListener('close', () => setTimeout(draw), { once: true }); else draw(); });
   draw();
   return () => { off(); el.onclick = null; root = null; };
+}
+export async function openLink(p) {
+  const a = p.get('import'); if (!a) return;
+  try {
+    const b64 = a.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((a.length + 3) % 4);
+    const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    const text = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+    history.replaceState(null, '', '#/arbeitsstand');
+    (await import('./importer.js')).open({ text: JSON.stringify(JSON.parse(text), null, 1) });
+  } catch { toast('Der Import-Link ist unvollständig oder beschädigt.', { kind: 'warn' }); }
 }
 const remember = () => { try { localStorage.setItem(SEL_KEY, JSON.stringify(sel)); } catch {} };
 function current() {
@@ -86,12 +97,12 @@ function boardHtml(g, b) {
     <span class="muted small-text">${kids.length} Kinder · ${n} Schritte${allDone ? ` · ${allDone} ganz fertig` : ''}</span>
     <span class="wk-sp"></span>
     <button type="button" class="btn ghost sm" data-a="edit">${icon('edit', 14)} Schritte</button></div>`;
-  const th = b.steps.map((s, i) => `<th scope="col" class="work-step" title="${esc(s.t)}"><span class="work-t">${esc(s.t)}</span><span class="work-num">${i + 1}</span></th>`).join('');
+  const th = b.steps.map((s, i) => `<th scope="col" class="work-step" title="${esc(s.t)}"><span class="work-t">${esc(s.t)}</span><span class="work-num">${esc(stepNr(s, i))}</span></th>`).join('');
   const rows = kids.map(k => {
     const d = doneOf(k), nx = nextOf(k), c = count(k);
     return `<tr><th scope="row" class="work-name">${esc(k.name)}</th>${b.steps.map((s, i) => {
       const on = !!d[s.id];
-      return `<td><button type="button" class="work-cell ${on ? 'on' : ''} ${i === nx ? 'next' : ''}" data-a="tick" data-k="${esc(k.id)}" data-i="${i}" aria-pressed="${on}" aria-label="${esc(k.name)}: ${i + 1}. ${esc(s.t)}${on ? ' – erledigt' : ''}" title="${on ? `erledigt · eingetragen ${esc(d[s.id].split('-').reverse().join('.'))}` : i === nx ? 'nächster Schritt' : ''}">${on ? icon('check', 16) : ''}</button></td>`;
+      return `<td><button type="button" class="work-cell ${on ? 'on' : ''} ${i === nx ? 'next' : ''}" data-a="tick" data-k="${esc(k.id)}" data-i="${i}" aria-pressed="${on}" aria-label="${esc(k.name)}: ${esc(stepNr(s, i))}. ${esc(s.t)}${on ? ' – erledigt' : ''}" title="${on ? `erledigt · eingetragen ${esc(d[s.id].split('-').reverse().join('.'))}` : i === nx ? 'nächster Schritt' : ''}">${on ? icon('check', 16) : ''}</button></td>`;
     }).join('')}<td class="work-sum"><span class="work-bar"><i style="width:${n ? Math.round(c / n * 100) : 0}%"></i></span><small>${c}/${n}</small></td></tr>`;
   }).join('');
   const foot = `<tr><th scope="row" class="muted small-text">fertig</th>${per.map(c => `<td class="work-foot ${c === kids.length && c ? 'all' : ''}">${c}</td>`).join('')}<td></td></tr>`;
@@ -119,21 +130,22 @@ function boardDialog(g, b = null) {
   dialog({ title: b ? `${b.title} bearbeiten` : `Neues Werkstück · ${g.name}`, wide: true, body: `
     ${field('title', 'Werkstück', b?.title, 'maxlength="60" required placeholder="z. B. Katamaran"')}
     <label class="field">Arbeitsschritte <small class="muted">– eine Zeile je Schritt, wie auf der Arbeitsübersicht (höchstens ${STEP_MAX})</small>
-      <textarea class="input" name="steps" rows="10" placeholder="Bug anzeichnen&#10;Bug aussägen&#10;Aussparung sägen&#10;…">${esc((b?.steps || []).map(s => s.t).join('\n'))}</textarea></label>
+      <textarea class="input" name="steps" rows="10" placeholder="3 Bug anzeichnen&#10;4 Aussparung anzeichnen&#10;5 Aussparung aussägen&#10;…">${esc((b?.steps || []).map(s => (s.nr ? s.nr + ' ' : '') + s.t).join('\n'))}</textarea></label>
+    <p class="muted small-text">Steht vorne eine Zahl (z. B. „3 Bug anzeichnen“), zeigt die Tabelle diese Nummer – so passt sie zur Nummer im Hilfeheft. Ohne Zahl zählt die App 1, 2, 3 …</p>
     ${b ? `<p class="muted small-text">Schritte mit gleichem Text behalten ihre Haken, auch wenn du die Reihenfolge änderst.</p>
     <p class="sv-dlg-acts"><button type="button" class="btn ghost sm danger-text" data-x="del">${icon('trash', 14)} Werkstück löschen</button></p>` : ''}`,
     onOpen: (el, close) => el.querySelector('[data-x=del]')?.addEventListener('click', () => { close();
       confirmDialog('Werkstück löschen', `„${b.title}“ mit allen Haken löschen? Das lässt sich nicht rückgängig machen (außer über eine Sicherung).`).then(ok => ok && store.update(s => { s.work.list = s.work.list.filter(x => x.id !== b.id); })); }),
     onSubmit: fd => {
       const title = String(fd.get('title') || '').trim().slice(0, 60);
-      const steps = String(fd.get('steps') || '').split('\n').map(l => l.replace(/^\s*(\d+[.)]|[-–•*])\s*/, '').replace(/\s+/g, ' ').trim().slice(0, 80)).filter(Boolean);
+      const steps = stepsFromText(fd.get('steps'));
       if (!title) throw new Error('Bitte einen Titel eingeben.');
       if (!steps.length) throw new Error('Bitte mindestens einen Arbeitsschritt eingeben.');
       if (steps.length > STEP_MAX) throw new Error(`Höchstens ${STEP_MAX} Arbeitsschritte.`);
       if (boardsOf(g.id).some(x => x.id !== b?.id && x.title.toLowerCase() === title.toLowerCase())) throw new Error('Dieses Werkstück gibt es in der Lerngruppe schon.');
       if (b) store.update(s => { const x = s.work.list.find(y => y.id === b.id); if (!x) return; x.title = title; x.steps = mergeSteps(x.steps, steps);
         const ids = new Set(x.steps.map(t => t.id)); for (const k of Object.keys(x.done)) { for (const sid of Object.keys(x.done[k])) if (!ids.has(sid)) delete x.done[k][sid]; if (!Object.keys(x.done[k]).length) delete x.done[k]; } });
-      else { const id = uid(); store.update(s => { s.work ||= { list: [] }; s.work.list.push({ id, gid: g.id, title, steps: steps.map(t => ({ id: uid(), t })), done: {}, at: todayISO() }); }); sel.id = id; }
+      else { const id = uid(); store.update(s => { s.work ||= { list: [] }; s.work.list.push({ id, gid: g.id, title, steps: mergeSteps([], steps), done: {}, at: todayISO() }); }); sel.id = id; }
       toast(b ? 'Gespeichert.' : `„${title}“ angelegt.`);
     } });
 }

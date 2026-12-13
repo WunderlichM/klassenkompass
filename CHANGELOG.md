@@ -2,6 +2,12 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.77.1
+
+- **Arbeitsstand mit den Nummern aus dem Hilfeheft:** Ein Schritt kann eine eigene Nummer haben (im Eingabefeld „3 Bug anzeichnen“, im Import `{ "nr": "3", "t": "Bug anzeichnen" }`). Die Tabelle zeigt dann dieselben Nummern wie Arbeitsübersicht und Hilfeheft (z. B. 3 bis 12 statt 1 bis 10); ohne Nummer zählt sie wie bisher 1, 2, 3 …
+- **Import-Link für den Arbeitsstand:** `#/arbeitsstand?import=…` öffnet den Import mit Vorschau, übernommen wird erst mit „Importieren“. Erzeugt mit `tools/stunden-link.py` (erkennt `"arbeitsstand"` selbst).
+- Kein neuer Datenstand.
+
 ## Neu in 2.77.0
 
 - **Neuer Bereich Arbeitsstand (Mehr → Arbeitsstand, `#/arbeitsstand`, `js/arbeitsstand.js`; Lehrkraft 13.12.2026: „wo ich abhaken kann, wer wo ist – die Kinder haken auf der Liste ab und ich übertrage es“):** Je Lerngruppe und Werkstück eine Tabelle: Zeilen die Kinder, Spalten die Arbeitsschritte wie auf der Arbeitsübersicht. Ein Tipp hakt ab bzw. nimmt den Haken weg; mit „Bis hier“ hakt ein Tipp alle Schritte bis dorthin ab (schnelles Übertragen der Papierliste, ein zweiter Tipp auf den letzten Haken nimmt ihn weg). Orange umrandet ist der nächste offene Schritt jedes Kindes, rechts der Stand („5/9“) mit Balken, unten je Schritt, wie viele fertig sind. Kopfzeile, Namen und Summen bleiben beim Scrollen stehen.

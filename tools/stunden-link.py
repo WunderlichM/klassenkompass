@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Import-Link für den Bereich Stunden (KlassenKompass 2.44.0).
+"""Import-Link für den Bereich Stunden (KlassenKompass 2.44.0) – seit 2.77.1 auch für den Arbeitsstand
+({ "arbeitsstand": [ … ] } → #/arbeitsstand?import=…).
 
 Aufruf:  python3 tools/stunden-link.py stunde.json [--base https://wunderlichm.github.io/klassenkompass/]
 stunde.json enthält { "lessons": [ … ] } im Format von docs/IMPORT.md. Ausgabe: ein Link
@@ -26,7 +27,8 @@ def main():
     raw = json.dumps(data, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
     c = zlib.compressobj(9, zlib.DEFLATED, -15); packed = c.compress(raw) + c.flush()
     b64 = base64.urlsafe_b64encode(packed).decode().rstrip('=')
-    url = f'{base.rstrip("/")}/#/stunden?import={b64}'
+    route = 'arbeitsstand' if data.get('arbeitsstand') and not data.get('lessons') else 'stunden'
+    url = f'{base.rstrip("/")}/#/{route}?import={b64}'
     if len(url) > 2000: print(f'Hinweis: Link hat {len(url)} Zeichen – für PowerPoint zu lang (max. etwa 2000); im Browser oder in Word geht er.', file=sys.stderr)
     print(url)
 

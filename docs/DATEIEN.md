@@ -86,5 +86,5 @@ Außerdem: `index.html` (Seite), `styles.css` (Gestaltung), `sw.js` (Offline-Spe
 | `tools/micsync-test.mjs` | Prüft die Übertragung Handy → PC (js/micsync.js) mit simuliertem Netz: |
 | `tools/probe-run.mjs` | Probelauf automatisch (seit 2.61.0): |
 | `tools/stoffplan.py` | Stoffverteilungspläne aus Excel einmalig nach KlassenKompass übernehmen (seit 2.69.0). |
-| `tools/stunden-link.py` | Import-Link für den Bereich Stunden (KlassenKompass 2.44.0). |
+| `tools/stunden-link.py` | Import-Link für den Bereich Stunden (KlassenKompass 2.44.0) – seit 2.77.1 auch für den Arbeitsstand |
 | `tools/sync-test.mjs` | Prüft den Konto-Abgleich (js/account.js) mit zwei nachgestellten Geräten (Beamer-PC und Handy) gegen einen nachgebauten Supabase-Speicher: |

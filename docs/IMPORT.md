@@ -177,6 +177,8 @@ Je Lerngruppe und Werkstück die Arbeitsschritte wie auf der Arbeitsübersicht b
   "steps": ["Bug anzeichnen", "Bug aussägen", "Aussparung sägen", "Bug raspeln und feilen", "Löcher bohren", "Rundstäbe ablängen", "Schaufelrad", "Schleifen", "Montage"] } ] }
 ```
 
+- Ein Schritt ist ein Text oder (seit 2.77.1) `{ "nr": "3", "t": "Bug anzeichnen" }` mit der Nummer aus Hilfeheft bzw. Arbeitsübersicht (höchstens 6 Zeichen); die Tabelle zeigt dann diese Nummer statt 1, 2, 3 …
+- Import-Link: `python3 tools/stunden-link.py datei.json` erzeugt `#/arbeitsstand?import=…` (Vorschau, übernommen erst mit „Importieren“).
 - `title` (Pflicht, höchstens 60 Zeichen), `steps` (Pflicht, 1–30 Schritte, je höchstens 80 Zeichen), `group` = Name der Lerngruppe (ohne Angabe die gewählte).
 - Gleiches Werkstück (Titel) in derselben Lerngruppe: nur die Schritte werden ersetzt. Schritte mit gleichem Text behalten ihre Haken, entfallene Schritte verlieren sie.
 - Geht über Importieren, Import-Link und Eingang.
