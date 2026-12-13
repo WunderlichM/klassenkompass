@@ -3553,7 +3553,7 @@ body.presenting .probe-badge { bottom: 4px; opacity: .55; }
 .work-step { min-width: 44px; max-width: 64px; font-weight: 500; }
 .work-step .work-num { display: block; font-weight: 800; color: var(--accent-dark); }
 .work-step .work-t { display: block; writing-mode: vertical-rl; transform: rotate(180deg); max-height: 150px; margin: 4px auto 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--muted); }
-.work-cell { width: 38px; height: 34px; border-radius: 9px; border: 1.5px solid var(--line); background: var(--bg, transparent); color: #fff; display: inline-grid; place-items: center; cursor: pointer; padding: 0; }
+.work-cell { width: 38px; height: 34px; border-radius: 9px; border: 1.5px solid color-mix(in srgb, var(--muted) 45%, transparent); background: var(--bg, transparent); color: #fff; display: inline-grid; place-items: center; cursor: pointer; padding: 0; }
 .work-cell.on { background: #557a3e; border-color: #557a3e; }
 .work-cell.next { border-color: #cc6c3c; border-width: 2.5px; }
 .work-cell:active { transform: scale(.94); }

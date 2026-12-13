@@ -2,6 +2,10 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.77.2
+
+- **Arbeitsstand im dunklen Design:** Die leeren Felder hatten kaum sichtbare Ränder; jetzt sind sie in Hell und Dunkel deutlich zu sehen. Kein neuer Datenstand.
+
 ## Neu in 2.77.1
 
 - **Arbeitsstand mit den Nummern aus dem Hilfeheft:** Ein Schritt kann eine eigene Nummer haben (im Eingabefeld „3 Bug anzeichnen“, im Import `{ "nr": "3", "t": "Bug anzeichnen" }`). Die Tabelle zeigt dann dieselben Nummern wie Arbeitsübersicht und Hilfeheft (z. B. 3 bis 12 statt 1 bis 10); ohne Nummer zählt sie wie bisher 1, 2, 3 …
