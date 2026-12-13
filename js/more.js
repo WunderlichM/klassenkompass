@@ -34,6 +34,7 @@ function draw() {
       ${tile('#/', 'users', 'Lerngruppen', 'Sitzplan, Teams, fehlende Kinder, Räume')}
       ${tile('#/quiz', 'cards', 'Quiz', `${q ? q + (q === 1 ? ' Fragensatz · ' : ' Fragensätze · ') : ''}Kartenquiz mit Antwortkarten`)}
       ${tile('#/jeopardy', 'grid', 'Jeopardy', 'Spielbretter für Wiederholungsstunden')}
+      ${tile('#/arbeitsstand', 'check', 'Arbeitsstand', `${(s.work?.list || []).length ? (s.work.list.length === 1 ? '1 Werkstück · ' : s.work.list.length + ' Werkstücke · ') : ''}Wer ist bei welchem Arbeitsschritt?`)}
       ${tile('#/stoffplan', 'layers', 'Stoffverteilungsplan', `${(s.stoff?.list || []).length ? (s.stoff.list.length === 1 ? '1 Plan · ' : s.stoff.list.length + ' Pläne · ') : ''}Themen je Fach und Klasse über das Schuljahr`)}
     </div>
     <h2 class="mo-h2">Bereiche</h2>

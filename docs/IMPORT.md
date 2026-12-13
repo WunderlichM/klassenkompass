@@ -168,6 +168,19 @@ Seit 12.12.2026 ist KlassenKompass führend (Lehrkraft): Bearbeitet wird unter M
   `{ "stoffplan": [ { "title": "Technik 6", "update": true, "rows": [ { "d": "2027-01-14", "n": 1, "theme": "Schaufelrad mit Schlitzen", "notes": "…" } ] } ] }`
 - Lesen von außen: `#/stoffplan?plan=Technik%206&alles=1` zeigt den Plan mit allen Hinweisen aufgeklappt (z. B. im eingebauten Browser als Text lesen).
 
+## Arbeitsstand (`arbeitsstand`, seit 2.77.0)
+
+Je Lerngruppe und Werkstück die Arbeitsschritte wie auf der Arbeitsübersicht bzw. im Hilfeheft. Die Haken setzt die Lehrkraft in der App (Mehr → Arbeitsstand); der Import legt nur die Schritte an.
+
+```json
+{ "arbeitsstand": [ { "title": "Katamaran", "group": "6ab · Technik",
+  "steps": ["Bug anzeichnen", "Bug aussägen", "Aussparung sägen", "Bug raspeln und feilen", "Löcher bohren", "Rundstäbe ablängen", "Schaufelrad", "Schleifen", "Montage"] } ] }
+```
+
+- `title` (Pflicht, höchstens 60 Zeichen), `steps` (Pflicht, 1–30 Schritte, je höchstens 80 Zeichen), `group` = Name der Lerngruppe (ohne Angabe die gewählte).
+- Gleiches Werkstück (Titel) in derselben Lerngruppe: nur die Schritte werden ersetzt. Schritte mit gleichem Text behalten ihre Haken, entfallene Schritte verlieren sie.
+- Geht über Importieren, Import-Link und Eingang.
+
 ## Stunden (`lessons`, seit 2.42.0)
 
 **Vorab prüfen (seit 2.61.0):** `node tools/import-check.mjs Stunde.kk.json [Fragensätze.json]` – nennt Fehler und Hinweise (Tippfehler in Feldern, unbekannte Bilder, fehlender Fragensatz, „Stück für Stück“). Folien ansehen ohne echte Daten: `node tools/probe-run.mjs Stunde.kk.json [Fragensätze.json] --aus Ordner` (Probelauf mit Bildschirmfotos) oder im Browser `…/klassenkompass/?probe=1`.

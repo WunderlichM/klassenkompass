@@ -9,6 +9,7 @@ Erzeugt mit `node tools/docs-gen.mjs` aus dem ersten Kommentar jeder Datei – n
 | `js/account.js` | Konten mit Ende-zu-Ende-Verschlüsselung (Supabase als Speicher). |
 | `js/animals.js` | Feste Tiernamen und Tiersymbole für das Kartenquiz. |
 | `js/app.js` | App-Rahmen: Navigation, Datenmenü, Installation, Offline-Betrieb |
+| `js/arbeitsstand.js` | Bereich Arbeitsstand (seit 2.77.0, Lehrkraft 13.12.2026: |
 | `js/backup.js` | Verschlüsselte Sicherungsdatei: AES-256-GCM, Schlüssel per PBKDF2-SHA-256 aus einem eigenen Passwort. Ohne Passwort ist die Datei nicht lesbar – auch dann nicht, wenn sie in falsche Hände gerät. |
 | `js/calmart.js` | Ruhe-Welten (seit 2.31.0): eigene, schlichte Zeichnungen für Ozean und Weltall. Jede Figur schaut nach links; schwimmt sie nach rechts, wird sie gespiegelt. art(kind, i) liefert das SVG, KINDS die Reihenfolge, in der die |
 | `js/cards.js` | Antwortkarten für das Kartenquiz: |
@@ -68,6 +69,7 @@ Erzeugt mit `node tools/docs-gen.mjs` aus dem ersten Kommentar jeder Datei – n
 | `js/turniere.js` | Bereich Turniere (seit 2.0.0): Turniere (Jeder gegen jeden, K.-o. mit Platzierung, King of the Court) und Einzelranglisten einer Lerngruppe. Die Teams kommen aus Gruppen → Teams (js/gruppen.js). |
 | `js/ui.js` | Kleine Hilfen für Oberfläche und Dialoge |
 | `js/widgets.js` | Weitere Objekte für den Unterrichtsbildschirm (seit 2.5.0): |
+| `js/workformat.js` | Format des Arbeitsstands (seit 2.77.0, js/arbeitsstand.js): |
 
 Außerdem: `index.html` (Seite), `styles.css` (Gestaltung), `sw.js` (Offline-Speicher, Dateiliste und VERSION), `manifest.webmanifest` (Installation), `img/potm/` (Bilder der PowerPoint-Vorlage), `checkin/` (Check-in-Bilder), `supabase/setup.sql` (Datenbank).
 

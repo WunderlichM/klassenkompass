@@ -2,6 +2,14 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.77.0
+
+- **Neuer Bereich Arbeitsstand (Mehr → Arbeitsstand, `#/arbeitsstand`, `js/arbeitsstand.js`; Lehrkraft 13.12.2026: „wo ich abhaken kann, wer wo ist – die Kinder haken auf der Liste ab und ich übertrage es“):** Je Lerngruppe und Werkstück eine Tabelle: Zeilen die Kinder, Spalten die Arbeitsschritte wie auf der Arbeitsübersicht. Ein Tipp hakt ab bzw. nimmt den Haken weg; mit „Bis hier“ hakt ein Tipp alle Schritte bis dorthin ab (schnelles Übertragen der Papierliste, ein zweiter Tipp auf den letzten Haken nimmt ihn weg). Orange umrandet ist der nächste offene Schritt jedes Kindes, rechts der Stand („5/9“) mit Balken, unten je Schritt, wie viele fertig sind. Kopfzeile, Namen und Summen bleiben beim Scrollen stehen.
+- **Werkstück anlegen und ändern:** Titel und Schritte (eine Zeile je Schritt, Nummern am Zeilenanfang werden entfernt, höchstens 30). Beim Ändern behalten Schritte mit gleichem Text ihre Haken, auch in neuer Reihenfolge.
+- **Import „arbeitsstand“** (Importieren, Import-Link, Eingang): `{ "arbeitsstand": [ { "title": "Katamaran", "group": "6ab · Technik", "steps": ["…"] } ] }` – siehe `docs/IMPORT.md`. Gleiches Werkstück in derselben Lerngruppe ersetzt nur die Schritte.
+- Direktlink `#/arbeitsstand?gruppe=<Lerngruppe>`; `#/arbeitsuebersicht` leitet dorthin.
+- Datenstand 39 (`work`, Format `js/workformat.js`). Ältere Fassungen speichern danach nichts mehr – alle Geräte einmal „Neue Version“ laden.
+
 ## Neu in 2.76.3
 
 - **Kein ewiges „KlassenKompass wird geladen …“ mehr (Lehrkraft 13.12.2026):** Am 13.12. lieferte GitHub eine einzige Programmdatei (`js/drag.js`) kurz mit Fehler 503 aus; der Browser merkte sich den Fehler, die App startete nicht und blieb ohne Hinweis bei „wird geladen …“ stehen, auch nach Neuladen. Neu in `index.html` ein Startwächter: Schlägt beim Start eine Datei fehl, holt er die fehlerhaften Dateien einmal von selbst am Zwischenspeicher vorbei neu und lädt die Seite (im Test nach etwa 2 s wieder da). Klappt es dann noch nicht – oder ist nach 8 s noch nichts zu sehen –, steht dort „eine Datei kam nicht vollständig an“ mit dem Knopf „Neu laden“. Die Daten bleiben unberührt.
