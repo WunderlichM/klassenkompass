@@ -2,6 +2,10 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.76.2
+
+- **Fehler behoben:** Folien mit A–D-Antworten und Lösungsknopf (z. B. Wiederholung mit Bild) stürzten seit 2.76.0 ab („upTo is not defined“). Der Knopf heißt dort wieder „Lösung zeigen“ bzw. „Lösung ausblenden“.
+
 ## Neu in 2.76.1
 
 - **Kein Hänger mehr bei „Neue Version wird geladen …“ (Lehrkraft 13.12.2026: „bei meinem Handy hängt es sich auf bei neue version wird geladen“):**

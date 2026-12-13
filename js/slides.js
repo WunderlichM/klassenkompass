@@ -26,7 +26,7 @@ export function html(w) {
   if (w.layout === 'abcd') {
     const sol = Number.isInteger(w.sol) ? w.sol : -1, shown = !!w.shown && sol >= 0;
     body = `<div class="sl-abcd n${Math.max(2, items.length)} ${items.some(i => i.img) ? 'with-img' : 'no-img'}">${items.map((it, i) => `<figure class="sl-card ${shown ? (i === sol ? 'right' : 'dim') : ''}"><span class="sl-letter">${LETTERS[i]}</span>${pic(it.img)}${it.t ? `<figcaption>${esc(it.t)}</figcaption>` : ''}</figure>`).join('')}</div>
-      ${sol >= 0 ? `<button type="button" class="btn ${shown ? 'ghost' : 'primary'} sm sl-solbtn" data-act="sl-sol">${shown ? 'Lösung ausblenden' : upTo > 0 ? 'Nächste Lösung' : 'Lösung zeigen'}</button>` : ''}`;
+      ${sol >= 0 ? `<button type="button" class="btn ${shown ? 'ghost' : 'primary'} sm sl-solbtn" data-act="sl-sol">${shown ? 'Lösung ausblenden' : 'Lösung zeigen'}</button>` : ''}`;
   } else if (w.layout === 'progress') {
     // seit 2.50.0 wie eine Seite im Hilfeheft: links groß das Werkstück, rechts „Heute“, Hinweise als Karten und „Achtung“ rot,
     // unten die Arbeitsfolge als Leiste (erledigt mit Haken, heute hervorgehoben, offen hell)
