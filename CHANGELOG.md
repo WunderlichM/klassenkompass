@@ -2,6 +2,10 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.74.0
+
+- **Video-Folie: eigener Knopf „Vollbild“ (Lehrkraft 12.12.2026: „beim Video stimmt der Vollbildmodus noch nicht ganz und das in neuen Tab öffnen ist zu groß“):** Oben rechts im Video holt „Vollbild“ nur das Video auf den ganzen Bildschirm; noch ein Klick darauf (oder Esc) führt zurück. Läuft die Präsentation schon im Vollbild, bleibt sie es danach. Der Vollbild-Knopf im Drive-/YouTube-Player selbst ist aus, damit es nur einen Weg gibt. „In neuem Tab öffnen“ entfällt auf der Video-Folie.
+
 ## Neu in 2.73.0
 
 - **Stoffverteilungsplan lesbarer (Lehrkraft 12.12.2026):** Abschnitte nach Überthema (z. B. „Holz: Katamaran“) mit Zeitraum, Zahl der Stunden und „gehalten“; vergangene Abschnitte sind zugeklappt, der laufende ist markiert. Darin eine Zeile je Termin: Datum links, Themen rechts (Doppelstunde mit gleichem Thema nur einmal, „1.–2.“), Medien und Hinweise hinter „Details“. Ferien und andere ganz entfallende Termine stehen als eine schmale Zeile („24.12.–7.1. Weihnachtsferien“). Oben „Als Nächstes“, je Termin kleine Knöpfe „planen“/„Stunde“ und ✕ für „Termin entfällt“.

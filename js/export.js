@@ -13,7 +13,7 @@ async function css() {
   cssText = await fetch('./styles.css').then(r => r.text()).catch(() => '');
   return cssText;
 }
-const FIX = `*{animation:none!important;transition:none!important}.w-tools,.w-resize,.w-ctrl,.no-present,.sl-solbtn,.qw-ctl,.ci-modes,.ci-ctrl,.w-state{display:none!important}
+const FIX = `*{animation:none!important;transition:none!important}.w-tools,.w-resize,.w-ctrl,.no-present,.sl-solbtn,.sl-vfull,.qw-ctl,.ci-modes,.ci-ctrl,.w-state{display:none!important}
 .pv-wrap{border-radius:0!important;box-shadow:none!important;margin:0!important}.widget{box-shadow:none}`;
 // Farben und Schriften der App (CSS-Variablen von :root) mitnehmen
 function vars() {
