@@ -62,7 +62,7 @@ export function openCount() {
   const now = Date.now(), today = new Date(); let open = 0;
   for (let i = 0; i < 7; i++) {
     const d = new Date(today); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + i); if (d.getDay() === 6 || d.getDay() === 0) { if (i) break; continue; }
-    const di = isoOf(d); timetable.lessonsOn(d.getTime()).forEach(r => { if (r.gid && timetable.areaOf(r) !== 'gruppen' && !lessonOf(r, di) && !(i === 0 && now >= r.end)) open++; });
+    const di = isoOf(d); timetable.lessonsOn(d.getTime()).forEach(r => { if (r.gid && !lessonOf(r, di) && !(i === 0 && now >= r.end)) open++; });   // Sport zählt seit 2.76.3 mit
   }
   return open;
 }
@@ -123,7 +123,7 @@ function nextDayHtml(today, now) {
     const di = isoOf(d), slots = timetable.lessonsOn(d.getTime()), inTt = new Set(slots.map(r => lessonOf(r, di)?.id).filter(Boolean));
     const extra = list.filter(l => l.date === di && !inTt.has(l.id));
     if (!slots.length && !extra.length) continue;
-    const open = slots.filter(r => r.gid && timetable.areaOf(r) !== 'gruppen' && !lessonOf(r, di)).length;
+    const open = slots.filter(r => r.gid && !lessonOf(r, di)).length;
     return `<section class="td-next"><div class="td-weekhead"><h2 class="td-h2">${i === 1 ? 'Morgen' : 'Nächster Unterricht'} <small class="muted">${esc(dayLabel(d))}${open ? ` · <span class="td-open">${open} noch nicht geplant</span>` : ''}</small></h2>
       <button type="button" class="btn ghost sm" data-a="to-week">${icon('clock', 14)} Ganze Woche ${icon('forward', 14)}</button></div>
       <ol class="td-list small">${slots.map(r => slotHtml(r, di, now, false)).join('')}${extra.map(l => extraHtml(l)).join('')}</ol></section>`;

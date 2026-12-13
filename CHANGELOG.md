@@ -2,6 +2,13 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.76.3
+
+- **Kein ewiges „KlassenKompass wird geladen …“ mehr (Lehrkraft 13.12.2026):** Am 13.12. lieferte GitHub eine einzige Programmdatei (`js/drag.js`) kurz mit Fehler 503 aus; der Browser merkte sich den Fehler, die App startete nicht und blieb ohne Hinweis bei „wird geladen …“ stehen, auch nach Neuladen. Neu in `index.html` ein Startwächter: Schlägt beim Start eine Datei fehl, holt er die fehlerhaften Dateien einmal von selbst am Zwischenspeicher vorbei neu und lädt die Seite (im Test nach etwa 2 s wieder da). Klappt es dann noch nicht – oder ist nach 8 s noch nichts zu sehen –, steht dort „eine Datei kam nicht vollständig an“ mit dem Knopf „Neu laden“. Die Daten bleiben unberührt.
+- **Woche zählt richtig:** Sport-Stunden ohne geplante Stunde zählen jetzt bei „noch nicht geplant“ mit (Sport-Stunden gibt es seit 2.58.0), auch unter Heute. Vergangene Wochen zeigen „n ohne Stunde“ statt „alles geplant“, wenn dort Stunden ohne Planung standen.
+- **Prüfung `tools/check.mjs` findet Syntaxfehler wieder:** `node --check datei.js` meldete bei ES-Modulen ohne `package.json` Fehler nicht (Exit 0). Jetzt wird jede Datei mit fester Art (Modul bzw. bei `sw.js` Skript) geprüft.
+- Kein neuer Datenstand.
+
 ## Neu in 2.76.2
 
 - **Fehler behoben:** Folien mit A–D-Antworten und Lösungsknopf (z. B. Wiederholung mit Bild) stürzten seit 2.76.0 ab („upTo is not defined“). Der Knopf heißt dort wieder „Lösung zeigen“ bzw. „Lösung ausblenden“.

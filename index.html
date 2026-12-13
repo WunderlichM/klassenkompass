@@ -15,8 +15,47 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body class="t-technik">
-  <div id="app"><p style="padding:40px;font-family:sans-serif;color:#888">KlassenKompass wird geladen …</p></div>
+  <div id="app"><p id="kk-boot" style="padding:40px;font-family:sans-serif;color:#888">KlassenKompass wird geladen …</p></div>
   <noscript><p style="padding:40px">KlassenKompass braucht JavaScript.</p></noscript>
+  <script>
+  // Startwächter (seit 2.76.3): Liefert der Server eine einzige Programmdatei kurz mit Fehler (z. B. 503), startet die App nicht
+  // und bliebe sonst ewig bei „wird geladen …“. Bei einem Ladefehler holt er die fehlerhaften Dateien einmal von selbst am
+  // Zwischenspeicher vorbei neu und lädt die Seite; klappt es dann nicht (oder ist nach 8 s noch nichts da), Meldung mit „Neu laden“.
+  (function () {
+    var KEY = 'klassenkompass.bootRetry';
+    function booted() { return !document.getElementById('kk-boot'); }
+    function badFiles() {
+      try {
+        return performance.getEntriesByType('resource').filter(function (e) {
+          return e.responseStatus >= 400 && e.name.indexOf(location.origin) === 0;
+        }).map(function (e) { return e.name; });
+      } catch (e) { return []; }
+    }
+    function retry() {
+      try { sessionStorage.setItem(KEY, String(Date.now())); } catch (e) {}
+      var files = badFiles();
+      if (files.indexOf(location.origin + location.pathname.replace(/[^/]*$/, '') + 'js/app.js') < 0) files.push('js/app.js');
+      Promise.all(files.map(function (u) { return fetch(u, { cache: 'reload' }).catch(function () {}); }))
+        .then(function () { location.reload(); });
+    }
+    function show(auto) {
+      if (booted()) return;
+      var last = 0;
+      try { last = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
+      if (auto && Date.now() - last > 60000) { retry(); return; }
+      var el = document.getElementById('kk-boot');
+      el.innerHTML = 'KlassenKompass startet gerade nicht – eine Datei kam nicht vollständig an (Netz oder Server).<br><br>' +
+        '<button type="button" style="font:inherit;padding:10px 18px;border-radius:10px;border:0;background:#c4501e;color:#fff;cursor:pointer">Neu laden</button>' +
+        '<br><br><small>Deine Daten bleiben erhalten. Hilft es nicht, kurz warten und noch einmal tippen.</small>';
+      el.querySelector('button').onclick = retry;
+    }
+    window.addEventListener('error', function (e) {
+      var t = e.target;
+      if (t && t.tagName === 'SCRIPT' && !booted()) setTimeout(function () { show(true); }, 1500);
+    }, true);
+    setTimeout(function () { show(false); }, 8000);
+  })();
+  </script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

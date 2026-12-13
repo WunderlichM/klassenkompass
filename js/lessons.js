@@ -553,14 +553,16 @@ function weekHtml(all) {
   if (!t?.rows?.length) return `<div class="card ls-empty"><p><b>Noch kein Stundenplan.</b> Mit Stundenplan zeigt die Woche jede deiner Stunden – geplant oder mit „+ planen“.</p><button type="button" class="btn primary sm" data-a="tt">${icon('clock', 14)} Stundenplan eintragen</button></div>`;
   const mo = monday(week), today = todayISO(), sum = l => l.phases.reduce((a, p) => a + (p.min || 0), 0);
   const days = [0, 1, 2, 3, 4].map(i => { const d = new Date(mo); d.setDate(mo.getDate() + i); return d; });
-  let open = 0;
+  // Seit 2.76.3: Sport zählt mit (Sport-Stunden gibt es seit 2.58.0), vergangene Tage ohne Stunde werden getrennt gezählt
+  // (vorher stand bei einer vergangenen Woche mit offenen Stunden „alles geplant“).
+  let open = 0, missed = 0;
   const cols = days.map(d => {
     const iso = isoOf(d), slots = timetable.lessonsOn(d.getTime()), used = new Set();
     const cards = slots.map(r => {
       const l = all.find(x => x.date === iso && (r.gid ? x.gid === r.gid : !x.gid && x.start === hmOf(r.start))); if (l) used.add(l.id);
-      const sport = timetable.areaOf(r) === 'gruppen' && !l, svp = !l && r.gid ? stoff.themeFor(r.gid, iso) : '';
-      if (!l && !sport && iso >= today) open++;
-      return `<div class="wk-slot ${l ? 'planned' : sport ? 'other' : 'open'}" ${l ? `data-id="${esc(l.id)}"` : ''}>
+      const svp = !l && r.gid ? stoff.themeFor(r.gid, iso) : '';
+      if (!l) { if (iso >= today) open++; else missed++; }
+      return `<div class="wk-slot ${l ? 'planned' : 'open'}" ${l ? `data-id="${esc(l.id)}"` : ''}>
         <span class="wk-time">${r.a}.${r.b > r.a ? '–' + r.b + '.' : ''} · ${hmOf(r.start)}</span><b class="wk-what">${esc(timetable.labelOf(r))}</b>
         ${l ? `<button type="button" class="wk-les" data-a="edit" title="Bearbeiten">${esc(l.title || 'Stunde')}<small>${l.phases.length} Phasen · ${sum(l)} Min.</small></button><span class="wk-btns"><button type="button" class="icon-btn xs" data-a="folder" title="Unterlagen in Google Drive">${icon('folder', 13)}</button><button type="button" class="icon-btn xs" data-a="present" title="Stunde starten">${icon('play', 13)}</button></span>`
           : `${svp ? `<small class="wk-svp" title="Laut Stoffverteilungsplan">${esc(svp)}</small>` : ''}<button type="button" class="link wk-plan" data-a="plan" data-date="${iso}" data-gid="${esc(r.gid || '')}" data-subject="${esc(r.subject || '')}" data-start="${hmOf(r.start)}" data-title="${esc(svp.startsWith('Entfällt') ? '' : svp)}">${icon('plus', 13)} planen</button>`}
@@ -571,7 +573,7 @@ function weekHtml(all) {
     return `<div class="wk-day ${iso === today ? 'today' : ''} ${iso < today ? 'past' : ''}"><h3>${esc(dateLabel(iso))}</h3>${cards}${extra}${free ? '<p class="muted small-text wk-free">kein Unterricht</p>' : ''}</div>`;
   }).join('');
   const kw = (() => { const d = new Date(mo); d.setDate(d.getDate() + 3); const j = new Date(d.getFullYear(), 0, 4); return 1 + Math.round(((d - j) / 864e5 - 3 + ((j.getDay() + 6) % 7)) / 7); })();
-  return `<div class="wk-head"><button type="button" class="icon-btn sm" data-a="wk" data-d="-1" aria-label="Vorige Woche">${icon('back', 16)}</button><b>KW ${kw}</b><span class="muted">${esc(dateLabel(isoOf(days[0])))} – ${esc(dateLabel(isoOf(days[4])))}</span><button type="button" class="icon-btn sm" data-a="wk" data-d="1" aria-label="Nächste Woche">${icon('forward', 16)}</button>${week ? '<button type="button" class="link small-text" data-a="wk" data-d="0">diese Woche</button>' : ''}<span class="wk-sp"></span>${open ? `<span class="badge warn">${open} noch nicht geplant</span>` : '<span class="muted small-text">alles geplant</span>'}</div>
+  return `<div class="wk-head"><button type="button" class="icon-btn sm" data-a="wk" data-d="-1" aria-label="Vorige Woche">${icon('back', 16)}</button><b>KW ${kw}</b><span class="muted">${esc(dateLabel(isoOf(days[0])))} – ${esc(dateLabel(isoOf(days[4])))}</span><button type="button" class="icon-btn sm" data-a="wk" data-d="1" aria-label="Nächste Woche">${icon('forward', 16)}</button>${week ? '<button type="button" class="link small-text" data-a="wk" data-d="0">diese Woche</button>' : ''}<span class="wk-sp"></span>${open ? `<span class="badge warn">${open} noch nicht geplant</span>` : missed ? `<span class="muted small-text">${missed} ohne Stunde</span>` : '<span class="muted small-text">alles geplant</span>'}</div>
     <div class="wk-grid">${cols}</div>`;
 }
 // Letzte Stunde derselben Lerngruppe vor einem Datum (für „wie letzte Stunde“)

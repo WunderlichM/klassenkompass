@@ -17,7 +17,9 @@ const run = (args, label) => { const r = spawnSync(process.execPath, args, { cwd
 
 // 1. Syntax
 const code = [...ls('js').filter(f => f.endsWith('.js')).map(f => 'js/' + f), ...ls('tools').filter(f => f.endsWith('.mjs')).map(f => 'tools/' + f), 'sw.js'];
-const syn = code.map(f => [f, spawnSync(process.execPath, ['--check', f], { cwd: root, encoding: 'utf8' })]).filter(([, r]) => r.status !== 0);
+// Seit 2.76.3 über stdin mit fester Art: `node --check datei.js` meldete bei Dateien mit import (ES-Module ohne package.json)
+// Syntaxfehler nicht (Exit 0) – ein kaputtes js/today.js ging so durch. js/*.js sind Module, sw.js ist ein normales Skript.
+const syn = code.map(f => [f, spawnSync(process.execPath, ['--input-type=' + (f === 'sw.js' ? 'commonjs' : 'module'), '--check'], { cwd: root, encoding: 'utf8', input: readFileSync(path.join(root, f), 'utf8') })]).filter(([, r]) => r.status !== 0);
 ok(!syn.length, `Syntax von ${code.length} Dateien`, syn.map(([f, r]) => `${f}: ${r.stderr.split('\n').find(l => /Error/.test(l)) || ''}`).join('\n   '));
 
 // 2. Versionsnummer überall gleich
