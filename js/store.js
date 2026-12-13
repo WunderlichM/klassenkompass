@@ -343,7 +343,8 @@ const normAlbum = a => Object.fromEntries(Object.entries(a && typeof a === 'obje
 // einem Objekt auf dem Bildschirm – bleibt also erhalten und gilt in jedem Dienste-Objekt dieser Lerngruppe.
 // rot: manual (nur „Weiter“) | daily (jeden Schultag Mo–Fr) | weekly | biweekly; day: Wochentag des Wechsels (1 = Mo … 5 = Fr);
 // order: list (reihum nach der Liste) | mixed (jede Runde neu gemischt, trotzdem jeder einmal); base: Verschiebung durch „Weiter“;
-// anchor: Datum, ab dem gezählt wird; skip: Fehlende überspringen, die Nächsten springen ein
+// anchor: Datum, ab dem gezählt wird; skip: Fehlende überspringen, die Nächsten springen ein;
+// split (seit 2.76.0): all (alle Kinder gleichmäßig, Gruppen wechseln den Dienst) | count (feste Anzahl je Dienst)
 const ROTS = ['manual', 'daily', 'weekly', 'biweekly'];
 function normDuties(d, ids) {
   const out = {};
@@ -351,7 +352,7 @@ function normDuties(d, ids) {
     if (!ids.has(gid) || !v || typeof v !== 'object') continue;
     const list = (Array.isArray(v.list) ? v.list : []).slice(0, 12).map(x => { const who = (Array.isArray(x?.who) ? x.who : []).map(n => str(n, 40)).filter(Boolean).slice(0, 8); return { name: str(x?.name, 50), n: Math.min(8, Math.max(1, Math.round(Number(x?.n)) || 1)), ...(who.length ? { who } : {}) }; }).filter(x => x.name);
     out[gid] = { list, rot: ROTS.includes(v.rot) ? v.rot : 'weekly', day: Math.min(5, Math.max(1, Math.round(Number(v.day)) || 1)), order: v.order === 'mixed' ? 'mixed' : 'list',
-      base: Math.round(Number(v.base)) || 0, anchor: /^\d{4}-\d{2}-\d{2}$/.test(v.anchor) ? v.anchor : '2026-01-05', skip: v.skip !== false };
+      split: v.split === 'count' ? 'count' : 'all', base: Math.round(Number(v.base)) || 0, anchor: /^\d{4}-\d{2}-\d{2}$/.test(v.anchor) ? v.anchor : '2026-01-05', skip: v.skip !== false };
   }
   return out;
 }

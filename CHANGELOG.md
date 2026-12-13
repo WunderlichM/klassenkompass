@@ -2,6 +2,12 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.76.0
+
+- **Dienste: alle Kinder verteilt (Lehrkraft 13.12.2026: „bei Dienste sollen immer alle Kinder verteilt sein … Mit Weiter sollten dann die Gruppen zur nächsten Station wechseln“):** Neuer Standard „alle Kinder, gleich viele je Dienst“. Die Anwesenden werden auf die Dienste aufgeteilt (Gruppengrößen unterscheiden sich höchstens um 1), „Weiter“ schickt jede Gruppe zum nächsten Dienst, „Zurück“ wieder zurück. Feste Einteilungen („Saugdienst: Filip, Tom“) bleiben fest. Die frühere Einteilung mit fester Anzahl je Dienst gibt es weiter unter Einstellungen → Verteilung.
+- **Fragen Schritt für Schritt (Lehrkraft 13.12.2026: „wird wieder alles auf einmal eingeblendet und nicht Schritt für Schritt“):** Fragefolien mit Lösungen zeigen zuerst nur die erste Frage. Jeder Klick (oder „Weiter“ in der Präsentation) deckt die nächste Lösung auf und blendet die nächste Frage ein; zuletzt heißt der Knopf „Lösung ausblenden“.
+- **„Heute im Angebot“ nicht mehr abgeschnitten (Lehrkraft 13.12.2026: „wird unten was abgeschnitten“):** Bei fünf oder sechs Phasen rücken die Zeilen enger zusammen, sodass das Thema unten auch im Breitformat ganz zu sehen ist.
+
 ## Neu in 2.75.1
 
 - **Aktualisieren ohne Hänger (Lehrkraft 13.12.2026: „auf dem Tablet und dem Handy … hängt die App erstmal, dann muss ich sie schließen und wieder aufmachen“):**

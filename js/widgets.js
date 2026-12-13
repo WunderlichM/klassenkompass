@@ -626,7 +626,7 @@ const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '
 function dutyCfg(w) {
   const g = groups.byId(w.src);
   if (g) { const c = store.get().duties?.[g.id]; if (c) return { ...c, gid: g.id, own: false }; }
-  return { list: arr(w.duties), rot: 'manual', day: 1, order: 'list', base: Number(w.offset) || 0, anchor: '2026-01-05', skip: false, gid: g?.id || null, own: true };
+  return { list: arr(w.duties), rot: 'manual', day: 1, order: 'list', split: w.split === 'count' ? 'count' : 'all', base: Number(w.offset) || 0, anchor: '2026-01-05', skip: false, gid: g?.id || null, own: true };
 }
 // Anzahl der Wechsel zwischen anchor und heute
 function dutyPeriods(c, now) {
@@ -655,6 +655,19 @@ function dutyPlan(w, now = clockNow()) {
   const order = i => { if (c.order !== 'mixed') return all[((i % total) + total) % total];
     const round = Math.floor(i / total), r = (() => { let h = 0; const sd = (c.gid || '') + ':' + round; for (let k = 0; k < sd.length; k++) h = Math.imul(h ^ sd.charCodeAt(k), 16777619) >>> 0; return () => { h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; return h / 4294967296; }; })();
     const p = all.map((x, k) => [r(), k]).sort((a, b) => a[0] - b[0]).map(x => all[x[1]]); return p[((i % total) + total) % total]; };
+  // seit 2.76.0 Standard „alle Kinder“ (Lehrkraft 13.12.2026: „bei Dienste sollen immer alle Kinder verteilt sein, am besten
+  // gleich viele überall; mit Weiter wechseln die Gruppen zur nächsten Station“): die Anwesenden werden in so viele Gruppen
+  // geteilt, wie es (nicht feste) Dienste gibt – Größen unterscheiden sich höchstens um 1 –, jeder Wechsel schiebt jede
+  // Gruppe einen Dienst weiter. „count“ ist die frühere Einteilung mit fester Anzahl je Dienst.
+  if (c.split !== 'count') {
+    const free = duties.filter(d => !fixed.has(d)), D = free.length, shift = (Number(c.base) || 0) + dutyPeriods(c, now);
+    const list = c.order === 'mixed' ? (() => { const r = []; for (let i = 0; i < total; i++) r.push(order(i)); return r; })() : all;
+    const here = list.filter(p => !off.has(p.id)), P = here.length, chunks = [];
+    for (let j = 0, at = 0; j < D; j++) { const len = Math.floor(P / D) + (j < P % D ? 1 : 0); chunks.push(here.slice(at, at + len)); at += len; }
+    let fi = 0;
+    const rows = duties.map(d => { if (fixed.has(d)) return { name: d.name, who: fixed.get(d), fixed: true }; const i = fi++; return { name: d.name, who: D ? chunks[(((i - shift) % D) + D) % D] : [] }; });
+    return { rows, slots: total, total, cfg: c, next: fixed.size === duties.length ? null : dutyNext(c, now), fixedAll: fixed.size === duties.length };
+  }
   let k = pos, used = 0;
   const rows = duties.map(d => { if (fixed.has(d)) return { name: d.name, who: fixed.get(d), fixed: true }; const who = []; for (let i = 0; i < d.n && used < total; i++) { let guard = 0, p = order(k++); while (off.has(p.id) && guard++ < total) { p = { ...order(k++), sub: true }; } if (!off.has(p.id)) { who.push(p); used++; } } return { name: d.name, who }; });
   return { rows, slots, total, cfg: c, next: fixed.size === duties.length ? null : dutyNext(c, now), fixedAll: fixed.size === duties.length };
@@ -1334,7 +1347,8 @@ export function settings(w, { durField, readDur, toneFields, readTone }) {
       apply: (fd, x) => { x.tone = String(fd.get('tone')); x.volume = clamp(Number(fd.get('volume')), 0, 100); } };
     case 'duty': {
       const c = dutyCfg(w);
-      return { body: `${srcField(w)}${area('duties', 'Dienste <small class="muted">(je Zeile ein Dienst; Zahl am Ende = Anzahl Kinder, die wechseln; feste Einteilung mit Doppelpunkt: „Saugdienst: Filip, Tom“)</small>', dutyText(c.list), 6, 'Saugdienst: Filip, Maximilian, Farzam\nWerkzeugdienst 3\nMaschinendienst 2\nLagerraumdienst 3')}
+      return { body: `${srcField(w)}${area('duties', 'Dienste <small class="muted">(je Zeile ein Dienst; Zahl am Ende = Anzahl Kinder bei „feste Anzahl“; feste Einteilung mit Doppelpunkt: „Saugdienst: Filip, Tom“)</small>', dutyText(c.list), 6, 'Saugdienst: Filip, Maximilian, Farzam\nWerkzeugdienst 3\nMaschinendienst 2\nLagerraumdienst 3')}
+        <label class="field">Verteilung<select name="split" class="select"><option value="all" ${c.split !== 'count' ? 'selected' : ''}>alle Kinder, gleich viele je Dienst – „Weiter“: jede Gruppe zum nächsten Dienst</option><option value="count" ${c.split === 'count' ? 'selected' : ''}>feste Anzahl je Dienst (Zahl am Ende), reihum die Nächsten</option></select></label>
         <div data-duty-rot ${groups.byId(w.src) ? '' : 'hidden'}><div class="two"><label class="field">Wechsel<select name="rot" class="select">${Object.entries(DUTY_ROT).map(([k, l]) => `<option value="${k}" ${c.rot === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
           <label class="field" data-duty-day>am<select name="day" class="select">${[1, 2, 3, 4, 5].map(d => `<option value="${d}" ${Number(c.day) === d ? 'selected' : ''}>${WDAYS[d]}</option>`).join('')}</select></label></div>
           <div class="two"><label class="field">Reihenfolge<select name="order" class="select"><option value="list" ${c.order !== 'mixed' ? 'selected' : ''}>reihum nach der Liste</option><option value="mixed" ${c.order === 'mixed' ? 'selected' : ''}>gemischt (trotzdem jeder einmal)</option></select></label>
@@ -1346,13 +1360,14 @@ export function settings(w, { durField, readDur, toneFields, readTone }) {
           sel?.addEventListener('change', upd); rot.onchange = upd; upd(); },
         apply: (fd, x) => {
           readSrc(fd, x); const list = dutyParse(fd.get('duties')), g = groups.byId(x.src);
-          if (!g) { x.duties = list; return; }
+          const split = fd.get('split') === 'count' ? 'count' : 'all';
+          if (!g) { x.duties = list; x.split = split; return; }
           const rot = DUTY_ROT[fd.get('rot')] ? String(fd.get('rot')) : 'weekly', day = clamp(Number(fd.get('day')) || 1, 1, 5), order = fd.get('order') === 'mixed' ? 'mixed' : 'list', skip = fd.get('skip') === 'on';
           store.update(s => { s.duties ||= {}; const old = s.duties[g.id];
             // Wechselart geändert: ab heute neu zählen, die jetzige Einteilung bleibt stehen
             const keep = old ? (Number(old.base) || 0) + dutyPeriods(old, clockNow()) : Number(x.offset) || 0;
             const changed = !old || old.rot !== rot || Number(old.day) !== day;
-            s.duties[g.id] = { list, rot, day, order, skip, base: changed ? keep : old.base, anchor: changed ? isoDay(new Date(clockNow())) : old.anchor }; });
+            s.duties[g.id] = { list, rot, day, order, skip, split, base: changed ? keep : old.base, anchor: changed ? isoDay(new Date(clockNow())) : old.anchor }; });
           x.duties = list;
         } };
     }

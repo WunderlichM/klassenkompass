@@ -26,7 +26,7 @@ export function html(w) {
   if (w.layout === 'abcd') {
     const sol = Number.isInteger(w.sol) ? w.sol : -1, shown = !!w.shown && sol >= 0;
     body = `<div class="sl-abcd n${Math.max(2, items.length)} ${items.some(i => i.img) ? 'with-img' : 'no-img'}">${items.map((it, i) => `<figure class="sl-card ${shown ? (i === sol ? 'right' : 'dim') : ''}"><span class="sl-letter">${LETTERS[i]}</span>${pic(it.img)}${it.t ? `<figcaption>${esc(it.t)}</figcaption>` : ''}</figure>`).join('')}</div>
-      ${sol >= 0 ? `<button type="button" class="btn ${shown ? 'ghost' : 'primary'} sm sl-solbtn" data-act="sl-sol">${shown ? 'Lösung ausblenden' : 'Lösung zeigen'}</button>` : ''}`;
+      ${sol >= 0 ? `<button type="button" class="btn ${shown ? 'ghost' : 'primary'} sm sl-solbtn" data-act="sl-sol">${shown ? 'Lösung ausblenden' : upTo > 0 ? 'Nächste Lösung' : 'Lösung zeigen'}</button>` : ''}`;
   } else if (w.layout === 'progress') {
     // seit 2.50.0 wie eine Seite im Hilfeheft: links groß das Werkstück, rechts „Heute“, Hinweise als Karten und „Achtung“ rot,
     // unten die Arbeitsfolge als Leiste (erledigt mit Haken, heute hervorgehoben, offen hell)
@@ -51,10 +51,12 @@ export function html(w) {
   } else if (w.layout === 'qa') {
     // Frage mit Lösung (POTM 17 Wiederholung, 19 Abschluss – Methode, 22 Check-in – Frage): Zeilen mit „→“ davor sind
     // Lösungen und erscheinen erst per Klick (wie in PowerPoint); unten die Antwortform als Hinweis
-    const imgs = arr(w.imgs).filter(Boolean), shown = !!w.shown, rows = items.filter(i => i.t), hasSol = rows.some(i => i.sol);
+    // seit 2.76.0 Schritt für Schritt (Lehrkraft 13.12.2026: „wird wieder alles auf einmal eingeblendet“): jeder Klick deckt die nächste Lösung auf
+    const imgs = arr(w.imgs).filter(Boolean), rows = items.filter(i => i.t), hasSol = rows.some(i => i.sol), nSol = rows.filter(i => i.sol).length, upTo = qaShown(w, nSol), shown = upTo >= nSol;
+    let sj = 0;
     const bul = !hasSol && rows.length > 1 && !rows.some(it => /^\d+[.)]/.test(it.t));   // seit 2.51.0 Stichpunkte mit Punkt davor
-    body = `<div class="sl-qa ${imgs.length ? 'with-img' : ''}"><div class="sl-qrows ${bul ? 'bul' : ''}">${rows.map(it => it.sol ? `<p class="sl-sol ${shown ? 'on' : ''}">${esc(it.t)}</p>` : (m => m ? `<p class="sl-qrow num"><span class="sl-no">${m[1]}</span><span>${esc(m[2])}</span></p>` : `<p class="sl-qrow">${esc(it.t)}</p>`)(it.t.match(/^(\d{1,2})[.)]\s*(.+)$/))).join('')}</div>${imgs.length ? `<div class="sl-side imgs${imgs.length}">${imgs.map(id => pic(id)).join('')}</div>` : ''}</div>
-      ${w.hint ? `<p class="sl-hint">${esc(w.hint)}</p>` : ''}${hasSol ? `<button type="button" class="btn ${shown ? 'ghost' : 'primary'} sm sl-solbtn" data-act="sl-sol">${shown ? 'Lösung ausblenden' : 'Lösung zeigen'}</button>` : ''}`;
+    body = `<div class="sl-qa ${imgs.length ? 'with-img' : ''}"><div class="sl-qrows ${bul ? 'bul' : ''}">${rows.map(it => it.sol ? `<p class="sl-sol ${sj++ < upTo ? 'on' : ''}">${esc(it.t)}</p>` : (m => (h => m ? `<p class="sl-qrow num${h}"><span class="sl-no">${m[1]}</span><span>${esc(m[2])}</span></p>` : `<p class="sl-qrow${h}">${esc(it.t)}</p>`)(sj > upTo ? ' sl-qwait' : ''))(it.t.match(/^(\d{1,2})[.)]\s*(.+)$/))).join('')}</div>${imgs.length ? `<div class="sl-side imgs${imgs.length}">${imgs.map(id => pic(id)).join('')}</div>` : ''}</div>
+      ${w.hint ? `<p class="sl-hint">${esc(w.hint)}</p>` : ''}${hasSol ? `<button type="button" class="btn ${shown ? 'ghost' : 'primary'} sm sl-solbtn" data-act="sl-sol">${shown ? 'Lösung ausblenden' : upTo > 0 ? 'Nächste Lösung' : 'Lösung zeigen'}</button>` : ''}`;
   } else if (w.layout === 'ci') {
     const imgs = arr(w.imgs).filter(Boolean), rows = items.filter(i => i.t), ab = imgs.length === 2 && rows.length >= 3 && /^A\b/.test(rows[1].t) && /^B\b/.test(rows[2].t);
     if (ab) body = `<p class="sl-ciq">${esc(rows[0].t)}</p><div class="sl-ciab">${[1, 2].map(k => `<figure class="sl-card"><span class="sl-letter">${'AB'[k - 1]}</span>${pic(imgs[k - 1])}<figcaption>${esc(rows[k].t.replace(/^[AB]\b\s*/, ''))}</figcaption></figure>`).join('')}</div>${rows.slice(3).map(r => `<p class="sl-qrow">${esc(r.t)}</p>`).join('')}`;
@@ -111,16 +113,22 @@ export function click(act, w, patch, b) {
   if (w && act === 'sl-alt-step') { const n = arr(w.alts).length; if (n > 1) patch(w.id, x => { const cur = Number(x.alt) || 0; x.altPrev = cur; x.alt = (cur + 1) % n; }); return true; }   // seit 2.57.0
   if (w && act === 'sl-alt-back') { if (Number.isInteger(w.altPrev)) patch(w.id, x => { const c = Number(x.alt) || 0; x.alt = x.altPrev; x.altPrev = c; }); return true; }
   if (act !== 'sl-sol' || !w) return false;
+  if (w.layout === 'qa') { const n = solCount(w); patch(w.id, x => { const k = qaShown(x, n); x.shown = k >= n ? 0 : k + 1; }); return true; }
   patch(w.id, x => { x.shown = !x.shown; });
   return true;
 }
+// Frage mit Lösung: shown = Zahl der aufgedeckten Lösungen (true aus älteren Ständen = alle)
+const solCount = w => arr(w.items).filter(i => i.t && i.sol).length;
+function qaShown(w, n) { return w.shown === true ? n : Math.max(0, Math.min(n, Number(w.shown) || 0)); }
 // seit 2.56.0 beginnt der stille Impuls leer (step 0), jeder Klick blendet ein Bild ein (Lehrkraft 10.12.2026)
 const stepOf = w => (Number.isFinite(Number(w.step)) && w.step !== '' && w.step !== null ? Math.max(0, Number(w.step)) : 1);
 // Weiterklicken wie in PowerPoint: zuerst die Lösung aufdecken, dann die nächste Phase. true = aufgedeckt
 export function reveal(widgets, patch) {
   const b = arr(widgets).find(x => x.type === 'slide' && x.layout === 'build' && stepOf(x) < arr(x.imgs).filter(Boolean).length + (arr(x.items).some(i => i.t) ? 1 : 0));
   if (b) { patch(b.id, x => { x.step = stepOf(x) + 1; }); return true; }
-  const w = arr(widgets).find(x => x.type === 'slide' && !x.shown && ((x.layout === 'abcd' && Number.isInteger(x.sol) && x.sol >= 0) || (x.layout === 'qa' && arr(x.items).some(i => i.sol))));
+  const q = arr(widgets).find(x => x.type === 'slide' && x.layout === 'qa' && qaShown(x, solCount(x)) < solCount(x));
+  if (q) { const n = solCount(q); patch(q.id, x => { x.shown = qaShown(x, n) + 1; }); return true; }
+  const w = arr(widgets).find(x => x.type === 'slide' && !x.shown && x.layout === 'abcd' && Number.isInteger(x.sol) && x.sol >= 0);
   if (!w) return false;
   patch(w.id, x => { x.shown = true; });
   return true;
