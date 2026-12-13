@@ -755,6 +755,13 @@ dialog.modal footer { display: flex; justify-content: flex-end; gap: 8px; paddin
 .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translate(-50%, 30px); opacity: 0; pointer-events: none; z-index: 100; background: #2b2d35; color: #fff; padding: 11px 16px; border-radius: 12px; font-size: 14px; display: flex; gap: 14px; align-items: center; transition: .2s; max-width: calc(100vw - 32px); box-shadow: 0 10px 30px rgba(0,0,0,.25); }
 .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .toast.warn { background: #8a3a1e; }
+/* Neue Version wird geladen (seit 2.75.1): deckt die Seite ab, damit sie nicht „hängend“ wirkt */
+.kk-updating { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: color-mix(in srgb, var(--paper) 82%, transparent); backdrop-filter: blur(3px); }
+.kk-updating-box { background: var(--surface); border-radius: 16px; padding: 22px 26px; max-width: min(360px, calc(100vw - 32px)); text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,.18); display: grid; gap: 10px; justify-items: center; }
+.kk-updating-box p { margin: 0; }
+.kk-updating-help { font-size: 14px; color: var(--muted, #666); }
+.kk-updating-spin { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--accent-soft); border-top-color: var(--accent); animation: kk-spin .8s linear infinite; }
+@keyframes kk-spin { to { transform: rotate(360deg); } }
 .toast button { background: none; border: 0; color: #c9b8ff; font-weight: 700; }
 
 /* Bildschirm auf dem Handy: Objekte untereinander */

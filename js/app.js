@@ -29,7 +29,7 @@ import { PROBE, exitUrl } from './probe.js';
 import { hooks } from './ui.js';
 import { MUSIC_MODES, musicMode, musicSupported, setMusicMode, testMusic } from './sound.js';
 
-export const VERSION = '2.75.0';
+export const VERSION = '2.75.1';
 // Bereiche (seit 2.0.0 nach Werkzeugen statt nach Fächern)
 // Seit 2.57.0 nur drei Punkte: Stunden (Heute · Woche · Liste), Bildschirm und Mehr – Lerngruppen, Quiz und Sport liegen unter „Mehr“
 const ROUTES = { '': { mod: gruppen, title: 'Lerngruppen', theme: '#c4501e', cls: 't-technik', nav: 'mehr' },   // seit 2.57.0 unter „Mehr“
@@ -647,40 +647,75 @@ startClock();   // gemeinsame Uhr aller Geräte (js/clock.js)
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   // Neue Version (seit 2.30.0 zuverlässiger): Hinweis auch, wenn die neue Version beim Öffnen schon bereitliegt; er bleibt stehen,
   // kommt nach einem geschlossenen Dialog wieder (ein offener Dialog sperrt den Rest der Seite) und steht zusätzlich in der Fußzeile.
-  // „Neu laden“ aktiviert die wartende Version; greift das nicht binnen 4 s, lädt die Seite trotzdem neu.
-  let waitingSW = null;
-  const applyUpdate = () => {
+  // Seit 2.75.1 (Lehrkraft 13.12.2026: „auf dem Tablet und dem Handy … hängt die App erstmal, dann muss ich sie schließen und wieder
+  // aufmachen“): sichtbarer Hinweis „Neue Version wird geladen …“ statt stehender Seite, immer die gerade wartende Version aktivieren
+  // (nicht eine inzwischen überholte), erst speichern, dann genau einmal neu laden – sobald die neue Version die Seite übernommen hat,
+  // spätestens nach 5 s. Klappt das nicht, keine Endlosschleife beim nächsten Start, sondern ein Knopf und der Rat, die App neu zu öffnen.
+  let swReg = null, waitingSW = null, applying = false, reloaded = false;
+  const hadController = !!navigator.serviceWorker.controller;
+  const TRY_KEY = 'klassenkompass.updateTry';
+  const recentTry = () => { try { return Date.now() - Number(sessionStorage.getItem(TRY_KEY) || 0) < 60000; } catch { return false; } };
+  const reloadOnce = () => {
+    if (reloaded) return; reloaded = true;
     store.saveNow();
-    const w = waitingSW; if (w) w.postMessage('skipWaiting');
-    setTimeout(() => location.reload(), w ? 4000 : 0);
+    location.reload();
+  };
+  const showUpdating = () => {
+    let el = document.getElementById('kk-updating');
+    if (!el) {
+      el = document.createElement('div'); el.id = 'kk-updating'; el.className = 'kk-updating no-print'; el.setAttribute('role', 'status');
+      el.innerHTML = '<div class="kk-updating-box"><div class="kk-updating-spin" aria-hidden="true"></div><p>Neue Version wird geladen …</p><p class="kk-updating-help" hidden>Das dauert ungewöhnlich lange. Falls sich nichts tut: App ganz schließen und neu öffnen.</p><button type="button" class="btn primary" hidden>Jetzt neu laden</button></div>';
+      el.querySelector('button').addEventListener('click', () => location.reload());
+      document.body.appendChild(el);
+    }
+    setTimeout(() => { el.querySelector('.kk-updating-help').hidden = false; el.querySelector('button').hidden = false; }, 10000);
+  };
+  const applyUpdate = async () => {
+    if (applying) return; applying = true;
+    showUpdating();
+    try { sessionStorage.setItem(TRY_KEY, String(Date.now())); } catch {}
+    // Erst sicher speichern (mit Konto wird verschlüsselt – das ist asynchron), höchstens 1,5 s warten
+    await Promise.race([Promise.resolve(store.flush()).catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
+    // Immer die Version nehmen, die jetzt wartet – eine früher gemerkte kann inzwischen von einer neueren überholt sein
+    const w = swReg?.waiting || (waitingSW?.state === 'installed' ? waitingSW : null);
+    if (!w) return reloadOnce();
+    w.addEventListener('statechange', () => { if (w.state === 'activated') reloadOnce(); });
+    w.postMessage('skipWaiting');
+    setTimeout(reloadOnce, 5000);
   };
   // Ruhige Updates (seit 2.63.0): Während einer Stunde (Folien, Quiz, Jeopardy, Timer, Kamera) kein Hinweis – er kommt erst,
-  // wenn nichts mehr läuft. In den ersten Sekunden nach dem Öffnen (noch nichts gestartet) lädt die App die neue Version
-  // gleich selbst – aber nicht mit App-Sperre (dann müsste das Passwort erneut eingegeben werden) und nicht nach einem Direktlink.
+  // wenn nichts mehr läuft. In den ersten Sekunden nach dem Öffnen lädt die App die neue Version gleich selbst – aber nicht mit
+  // App-Sperre, nicht nach einem Direktlink und (seit 2.75.1) nicht, wenn man schon tippt oder es gerade erst versucht wurde.
   const loadedAt = Date.now();
+  let touched = false;
+  for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { touched = true; }, { capture: true, once: true, passive: true });
   const busyNow = () => document.body.classList.contains('presenting') || screen.busy() || quiz.busy() || jeopardy.busy() || delaycam.busy() || !!document.querySelector('dialog[open]');
   let offerTimer = 0;
   const offerUpdate = sw => {
-    if (!sw || !navigator.serviceWorker.controller) return;
+    if (!sw || !navigator.serviceWorker.controller || applying) return;
     waitingSW = sw; window.__kkUpdate = applyUpdate;
     const f = document.getElementById('foot-update'); if (f) f.hidden = false;
-    if (Date.now() - loadedAt < 8000 && !busyNow() && !lock.enabled() && !startedWithLink && !PROBE) return applyUpdate();
+    if (Date.now() - loadedAt < 8000 && !touched && !recentTry() && !busyNow() && !lock.enabled() && !startedWithLink && !PROBE) return applyUpdate();
     if (busyNow()) { clearTimeout(offerTimer); offerTimer = setTimeout(() => offerUpdate(sw), 60000); return; }
-    toast('Eine neue Version ist bereit.', { action: 'Neu laden', onAction: applyUpdate, sticky: true });
+    toast(recentTry() ? 'Die neue Version ließ sich eben nicht laden. Noch einmal versuchen – sonst die App ganz schließen und neu öffnen.' : 'Eine neue Version ist bereit.', { action: 'Neu laden', onAction: applyUpdate, sticky: true });
   };
   navigator.serviceWorker.register('./sw.js').then(reg => {
+    swReg = reg;
     if (reg.waiting) offerUpdate(reg.waiting);
     reg.addEventListener('updatefound', () => {
       const nw = reg.installing;
       nw?.addEventListener('statechange', () => { if (nw.state === 'installed') offerUpdate(reg.waiting || nw); });
     });
-    // länger offene App (z. B. Beamer): stündlich nach einer neuen Version sehen
+    // länger offene App (z. B. Beamer): stündlich nach einer neuen Version sehen; auf Handy und Tablet auch beim Zurückholen der App
     setInterval(() => reg.update().catch(() => {}), 3600000);
+    let lastCheck = Date.now();
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastCheck > 600000) { lastCheck = Date.now(); reg.update().catch(() => {}); }
+    });
   }).catch(() => {});
   document.addEventListener('close', e => { if (waitingSW && e.target instanceof HTMLDialogElement) setTimeout(() => { if (waitingSW && !document.querySelector('dialog[open]')) offerUpdate(waitingSW); }, 300); }, true);
   document.addEventListener('click', e => { if (e.target.closest?.('#foot-update')) applyUpdate(); });
   // Nur bei einem Update neu laden – nicht beim allerersten Besuch (sonst verschwindet z. B. die Einführung)
-  let reloaded = false; const hadController = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !reloaded) { reloaded = true; store.saveNow(); location.reload(); } });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) reloadOnce(); });
 }
 navigator.storage?.persist?.().catch(() => {});

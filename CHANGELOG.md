@@ -2,6 +2,17 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.75.1
+
+- **Aktualisieren ohne Hänger (Lehrkraft 13.12.2026: „auf dem Tablet und dem Handy … hängt die App erstmal, dann muss ich sie schließen und wieder aufmachen“):**
+  - **Schwaches WLAN:** Beim Neuladen wartete die App bisher, bis das Netz die Seite lieferte – bei schlechtem Empfang blieb sie weiß oder stand still, oft länger als eine halbe Minute. Jetzt nimmt der Service Worker nach höchstens 4 s die gespeicherte Seite (die neue Version liegt nach dem Herunterladen ja schon auf dem Gerät). Im Test mit 15 s langsamer Seite: neue Version nach etwa 5 s statt nach 19 s.
+  - **Sichtbar:** Nach „Neu laden“ deckt „Neue Version wird geladen …“ die Seite ab, statt dass sie scheinbar hängt. Dauert es länger als 10 s, stehen dort „Jetzt neu laden“ und der Rat, die App ganz zu schließen.
+  - **Genau einmal neu laden:** erst speichern (mit Konto verschlüsselt, höchstens 1,5 s warten), dann die gerade wartende Version aktivieren – nicht eine früher gemerkte, die eine neuere inzwischen überholt hat – und neu laden, sobald sie übernommen hat (spätestens nach 5 s). Kein doppeltes Neuladen mehr.
+  - **Kein Neuladen mitten im Tippen:** Das automatische Laden in den ersten 8 s nach dem Öffnen entfällt, sobald man schon getippt hat (dann kommt der Hinweis), und es wird nicht wiederholt, wenn es eben erst versucht wurde (keine Schleife).
+  - Handy und Tablet sehen beim Zurückholen der App (nach mindestens 10 min) nach einer neuen Version, nicht nur stündlich.
+  - `sw.js`: beim Aktivieren zuerst die Seiten übernehmen, dann nur alte `kk-`-Speicher löschen; Dateien zuerst aus dem Speicher der eigenen Version.
+- Schon beim Schritt von 2.75.0 auf 2.75.1 greift der neue Service Worker (Seite nach höchstens 4 s); Abdeckung, Einmal-Neuladen und Tipp-Schutz wirken ab dem nächsten Update. Kein neuer Datenstand.
+
 ## Neu in 2.75.0
 
 - **Stunden übersichtlicher (Lehrkraft 12.12.2026: „recht unübersichtlich mit Wiederholungen … Die Schnellstarts brauche ich auch eigentlich nicht“):** Jede Stunde steht nur noch einmal je Reiter.
