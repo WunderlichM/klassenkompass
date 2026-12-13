@@ -2,6 +2,14 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.76.1
+
+- **Kein Hänger mehr bei „Neue Version wird geladen …“ (Lehrkraft 13.12.2026: „bei meinem Handy hängt es sich auf bei neue version wird geladen“):**
+  - **Ursache:** Die App lud neu, sobald die neue Version die Seite übernahm – da war sie aber noch mitten im Wechsel („activating“). Bis der Wechsel fertig ist (Seiten übernehmen, alte Speicher löschen), hält der Browser jeden Seitenaufruf an; auf dem Handy blieb das Neuladen dort stehen.
+  - **`sw.js`:** Der Wechsel wartet auf nichts mehr – Seiten übernehmen und alte `kk-`-Speicher löschen laufen nebenher (Löschen 3 s später bzw. beim nächsten Aufruf). Das hilft schon beim Schritt von 2.76.0 auf 2.76.1.
+  - **`js/app.js`:** Neu geladen wird erst, wenn die neue Version ganz übernommen hat (höchstens 3 s warten). Notausgang: Ist die Seite nach 15 s noch da, meldet die App den Service Worker ab und lädt frisch aus dem Netz; der Knopf „Jetzt neu laden“ (ab 8 s) macht dasselbe. Die Daten bleiben davon unberührt.
+- Geprüft im Testbrowser mit Handy-Ansicht: 2.76.0 → 2.76.1 und 2.76.1 → nächste Version, auch mit 15 s langsamem Netz (neue Version nach etwa 5 s). Kein neuer Datenstand.
+
 ## Neu in 2.76.0
 
 - **Dienste: alle Kinder verteilt (Lehrkraft 13.12.2026: „bei Dienste sollen immer alle Kinder verteilt sein … Mit Weiter sollten dann die Gruppen zur nächsten Station wechseln“):** Neuer Standard „alle Kinder, gleich viele je Dienst“. Die Anwesenden werden auf die Dienste aufgeteilt (Gruppengrößen unterscheiden sich höchstens um 1), „Weiter“ schickt jede Gruppe zum nächsten Dienst, „Zurück“ wieder zurück. Feste Einteilungen („Saugdienst: Filip, Tom“) bleiben fest. Die frühere Einteilung mit fester Anzahl je Dienst gibt es weiter unter Einstellungen → Verteilung.

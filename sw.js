@@ -1,5 +1,5 @@
 // Service Worker: speichert die App für den Offline-Betrieb.
-const VERSION = 'kk-2.76.0';
+const VERSION = 'kk-2.76.1';
 const FILES = ['./', 'index.html', 'styles.css', 'manifest.webmanifest',
   'js/app.js', 'js/more.js', 'js/stoffplan.js', 'js/stoffformat.js', 'js/export.js', 'js/store.js', 'js/engine.js', 'js/ui.js', 'js/groups.js', 'js/gruppen.js', 'js/turniere.js', 'js/hallen.js', 'js/screen.js', 'js/qr.js', 'js/sound.js', 'js/backup.js', 'js/account.js', 'js/merge.js', 'js/links.js', 'js/config.js',
   'js/quiz.js', 'js/jeopardy.js', 'js/lgwidget.js', 'js/scan.js', 'js/detect.js', 'js/cards.js', 'js/images.js', 'js/cloudimages.js', 'js/theme.js', 'js/hall.js', 'js/hallgear.js', 'js/hallfloor.js', 'js/hallplan.js', 'js/animals.js', 'js/lock.js', 'js/drag.js', 'js/hatch.js', 'js/importformat.js', 'js/importer.js', 'js/widgets.js', 'js/modeart.js', 'js/micsync.js', 'js/clock.js', 'js/calmart.js', 'js/toolart.js', 'js/checkin.js', 'js/timerart.js', 'js/room.js', 'js/roomart.js', 'js/delaycam.js', 'js/timetable.js', 'js/offline.js', 'js/lessons.js', 'js/slides.js', 'js/today.js', 'js/muster.js', 'js/probe.js', 'js/tabs.js', 'js/lessonformat.js', 'js/inbox.js', 'js/errlog.js', 'js/cleanup.js',
@@ -13,8 +13,13 @@ self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))));
 });
 // Seit 2.75.1: zuerst die offenen Seiten übernehmen, alte Speicher danach aufräumen – das Neuladen wartet so nicht aufs Löschen
-self.addEventListener('activate', e => {
-  e.waitUntil(self.clients.claim().then(() => caches.keys()).then(keys => Promise.all(keys.filter(k => k.startsWith('kk-') && k !== VERSION).map(k => caches.delete(k)))));
+// Seit 2.76.1: Der Wechsel hält nichts mehr auf – Seiten übernehmen und alte Speicher löschen laufen nebenher. Solange „activate“
+// wartet, bleiben alle Seitenaufrufe stehen; auf dem Handy blieb das Neuladen dabei hängen (Lehrkraft 13.12.2026).
+let cleaned = false;
+const cleanup = () => { if (cleaned) return Promise.resolve(); cleaned = true; return caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('kk-') && k !== VERSION).map(k => caches.delete(k)))).catch(() => { cleaned = false; }); };
+self.addEventListener('activate', () => {
+  self.clients.claim().catch(() => {});
+  setTimeout(cleanup, 3000);
 });
 self.addEventListener('message', e => { if (e.data === 'skipWaiting') self.skipWaiting(); });
 // Aus dem eigenen Speicher dieser Version lesen, sonst aus einem anderen (z. B. direkt nach dem Wechsel)
@@ -32,6 +37,7 @@ self.addEventListener('fetch', e => {
       return res;
     });
     keep(net.catch(() => {}));
+    if (!cleaned) keep(new Promise(r => setTimeout(r, 3000)).then(cleanup));
     const cached = () => fromCache('index.html', { ignoreSearch: true });
     e.respondWith(new Promise(resolve => {
       let done = false;

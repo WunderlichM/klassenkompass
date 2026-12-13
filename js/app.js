@@ -29,7 +29,7 @@ import { PROBE, exitUrl } from './probe.js';
 import { hooks } from './ui.js';
 import { MUSIC_MODES, musicMode, musicSupported, setMusicMode, testMusic } from './sound.js';
 
-export const VERSION = '2.76.0';
+export const VERSION = '2.76.1';
 // Bereiche (seit 2.0.0 nach Werkzeugen statt nach Fächern)
 // Seit 2.57.0 nur drei Punkte: Stunden (Heute · Woche · Liste), Bildschirm und Mehr – Lerngruppen, Quiz und Sport liegen unter „Mehr“
 const ROUTES = { '': { mod: gruppen, title: 'Lerngruppen', theme: '#c4501e', cls: 't-technik', nav: 'mehr' },   // seit 2.57.0 unter „Mehr“
@@ -655,20 +655,37 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   const hadController = !!navigator.serviceWorker.controller;
   const TRY_KEY = 'klassenkompass.updateTry';
   const recentTry = () => { try { return Date.now() - Number(sessionStorage.getItem(TRY_KEY) || 0) < 60000; } catch { return false; } };
-  const reloadOnce = () => {
+  // Seit 2.76.1 (Lehrkraft 13.12.2026: „bei meinem Handy hängt es sich auf bei ‚Neue Version wird geladen‘“): erst neu laden, wenn
+  // die neue Version ganz übernommen hat (Zustand „activated“) – ein Neuladen mitten im Wechsel kann auf Handys stecken bleiben.
+  // Notausgang: Ist die Seite nach 15 s immer noch da, wird der Service Worker abgemeldet und die Seite frisch aus dem Netz geladen
+  // (die Daten liegen davon unberührt im Browser-Speicher; der Service Worker richtet sich beim Laden neu ein).
+  const whenActivated = (ms = 3000) => new Promise(resolve => {
+    const sw = navigator.serviceWorker.controller;
+    if (!sw || sw.state === 'activated') return resolve();
+    const t = setTimeout(resolve, ms);
+    sw.addEventListener('statechange', () => { if (sw.state === 'activated' || sw.state === 'redundant') { clearTimeout(t); resolve(); } });
+  });
+  const hardReload = async () => {
+    store.saveNow();
+    try { const regs = await Promise.race([navigator.serviceWorker.getRegistrations(), new Promise(r => setTimeout(() => r([]), 1500))]); await Promise.race([Promise.all(regs.map(r => r.unregister())), new Promise(r => setTimeout(r, 1500))]); } catch {}
+    location.replace(location.pathname + location.search + location.hash);
+  };
+  const reloadOnce = async () => {
     if (reloaded) return; reloaded = true;
     store.saveNow();
+    await whenActivated();
     location.reload();
   };
   const showUpdating = () => {
     let el = document.getElementById('kk-updating');
     if (!el) {
       el = document.createElement('div'); el.id = 'kk-updating'; el.className = 'kk-updating no-print'; el.setAttribute('role', 'status');
-      el.innerHTML = '<div class="kk-updating-box"><div class="kk-updating-spin" aria-hidden="true"></div><p>Neue Version wird geladen …</p><p class="kk-updating-help" hidden>Das dauert ungewöhnlich lange. Falls sich nichts tut: App ganz schließen und neu öffnen.</p><button type="button" class="btn primary" hidden>Jetzt neu laden</button></div>';
-      el.querySelector('button').addEventListener('click', () => location.reload());
+      el.innerHTML = '<div class="kk-updating-box"><div class="kk-updating-spin" aria-hidden="true"></div><p>Neue Version wird geladen …</p><p class="kk-updating-help" hidden>Das dauert ungewöhnlich lange – die App lädt gleich frisch aus dem Netz. Falls sich nichts tut: App ganz schließen und neu öffnen.</p><button type="button" class="btn primary" hidden>Jetzt neu laden</button></div>';
+      el.querySelector('button').addEventListener('click', hardReload);
       document.body.appendChild(el);
     }
-    setTimeout(() => { el.querySelector('.kk-updating-help').hidden = false; el.querySelector('button').hidden = false; }, 10000);
+    setTimeout(() => { el.querySelector('.kk-updating-help').hidden = false; el.querySelector('button').hidden = false; }, 8000);
+    setTimeout(hardReload, 15000);
   };
   const applyUpdate = async () => {
     if (applying) return; applying = true;
