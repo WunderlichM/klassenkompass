@@ -2,6 +2,10 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.76.1
+
+- **Fehler behoben:** Folien mit A–D-Antworten und Lösungsknopf (z. B. Wiederholung mit Bild) stürzten in 2.76.0 ab („upTo is not defined“). Der Knopf heißt dort wieder „Lösung zeigen“ bzw. „Lösung ausblenden“.
+
 ## Neu in 2.76.0
 
 - **Dienste: alle Kinder verteilt (Lehrkraft 13.12.2026: „bei Dienste sollen immer alle Kinder verteilt sein … Mit Weiter sollten dann die Gruppen zur nächsten Station wechseln“):** Neuer Standard „alle Kinder, gleich viele je Dienst“. Die Anwesenden werden auf die Dienste aufgeteilt (Gruppengrößen unterscheiden sich höchstens um 1), „Weiter“ schickt jede Gruppe zum nächsten Dienst, „Zurück“ wieder zurück. Feste Einteilungen („Saugdienst: Filip, Tom“) bleiben fest. Die frühere Einteilung mit fester Anzahl je Dienst gibt es weiter unter Einstellungen → Verteilung.
