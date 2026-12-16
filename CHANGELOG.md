@@ -2,6 +2,10 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.79.1
+
+- **Neues Vorlagenbild `potm:rundstaebe_katamaran`:** Maßzeichnung der Rundstäbe für den Katamaran (Segelmast 1 × 80, Gummihalter 2 × 40, Ø 8) aus dem Hilfeheft, z. B. für eine kurze Bildfolie vor dem Ablängen. Kein neuer Datenstand.
+
 ## Neu in 2.79.0
 
 - **Viel weniger Datenverkehr mit dem Konto (Lehrkraft 16.12.2026: „auf Supabase läuft mein Egress voll“):** Bisher holte jedes Gerät bei jedem Abgleich den ganzen verschlüsselten Stand aus dem Konto (rund 1,3 MB), alle 20 s und bei jedem Wechsel ins Fenster – auch wenn sich nichts geändert hatte. Das ergab etwa 200 MB pro Stunde und Gerät und füllte die 5 GB im Monat von Supabase fast. Jetzt fragt die App zuerst nur die Versionsnummer ab (wenige Bytes) und lädt den Stand nur, wenn ein anderes Gerät wirklich etwas gespeichert hat.
