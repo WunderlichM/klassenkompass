@@ -127,7 +127,7 @@ export function mount(el) {
   account.watchRemote(true);
   store.screenOpen(true);   // seit 2.60.2: andere Tabs überschreiben den laufenden Bildschirm nicht
   const lsT = setInterval(lessons.clockTick, 2000);   // Stunde: nach der Uhr weiterblättern (seit 2.42.0)
-  return () => { store.screenOpen(false); document.body.classList.remove('presenter-on'); quiz.background(false); clearInterval(lsT); off(); cancelAnimationFrame(raf); keepAwake(false); offView(); account.watchRemote(false); delaycam.closeAll(); document.removeEventListener('keydown', onDocKey); el.onclick = el.onchange = el.onpointerdown = el.onkeydown = el.oncontextmenu = null; root = null; };
+  return () => { store.screenOpen(false); document.body.classList.remove('presenter-on', 'kk-black'); quiz.background(false); clearInterval(lsT); off(); cancelAnimationFrame(raf); keepAwake(false); offView(); account.watchRemote(false); delaycam.closeAll(); document.removeEventListener('keydown', onDocKey); el.onclick = el.onchange = el.onpointerdown = el.onkeydown = el.oncontextmenu = null; root = null; };
 }
 
 // Direktlink (seit 2.35.0): #/bildschirm?vorlage=Name[&ansicht=gross][&start=1] – siehe js/links.js
@@ -915,12 +915,20 @@ function onDocKey(e) {
     if ((sol || dir) && quiz.widgetKey(sol ? 0 : dir, sol)) { e.preventDefault(); return; }
     if (!navActive()) return;
   }
+  // Presenter (seit 2.78.1, Lehrkraft 16.12.2026, z. B. Logitech R400): Bild ab/auf blättern (siehe oben). Die Taste
+  // „Bildschirmpräsentation“ sendet F5 (bzw. Umschalt + F5) und beim zweiten Druck Esc – F5 lädt die Seite deshalb nicht
+  // neu, sondern startet das Vollbild; Esc beendet es (ui.js). Die Taste „Bildschirm schwarz“ sendet „.“ bzw. „B“:
+  // schwarzer Bildschirm wie in PowerPoint; jede Taste oder ein Klick holt die Folie zurück, ohne weiterzublättern.
+  if (document.body.classList.contains('kk-black')) { e.preventDefault(); document.body.classList.remove('kk-black'); return; }
+  if (k === 'F5') { e.preventDefault(); if (!presenting) { toggleFullscreen(); draw(); } return; }
+  if ((k === '.' || k === 'b' || k === 'B') && presenting) { e.preventDefault(); document.body.classList.add('kk-black'); return; }
   if (NEXT_KEYS.includes(k)) { e.preventDefault(); stepAny(1); }
   else if (PREV_KEYS.includes(k)) { e.preventDefault(); stepAny(-1); }
   else if (k === 'Home' && presenting) { e.preventDefault(); if (cur) lessons.go(0); else tplGo(0); }
   else if (k === 'End' && presenting) { e.preventDefault(); if (cur) { const l = lessons.byId(cur.id); if (l) lessons.go(l.phases.length - 1); } else { const q = tplSeq(); if (q) tplGo(q.list.length - 1); } }
 }
 async function onClick(e) {
+  if (document.body.classList.contains('kk-black')) { document.body.classList.remove('kk-black'); return; }
   const ls = e.target.closest('[data-ls]'); if (ls) return lessons.navClick(ls);
   const tn = e.target.closest('[data-tpl]'); if (tn) return tplNavClick(tn);   // Phasen einer Stunde (seit 2.42.0)
   // Ändert sich das Objekt zwischen Drücken und Loslassen (z. B. Auswahl), landet der Klick auf dem Rahmen – dann zählt, was unter dem Finger liegt (seit 2.56.0)

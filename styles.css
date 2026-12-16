@@ -702,6 +702,8 @@ dialog.tour footer, dialog.tour .form-error[hidden] { display: none; }
 /* Präsentation */
 body.presenting .no-present, body.presenting .topbar, body.presenting .foot, body.presenting .side:not(.top):not(.bottom), body.presenting .page-head, body.presenting .tabs-row .tabs { display: none !important; }
 body.presenting main { max-width: none; padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+/* Presenter-Taste „Bildschirm schwarz“ (seit 2.78.1): wie in PowerPoint; Klick oder Taste holt die Folie zurück */
+body.kk-black::after { content: ''; position: fixed; inset: 0; background: #000; z-index: 2147483000; pointer-events: none; cursor: none; }
 body.presenting .work-grid { grid-template-columns: 1fr; }
 /* Vollbild in Gruppen (seit 2.8.0): eigene Leiste oben rechts statt übereinanderliegender Knöpfe; der Inhalt wird in
    js/gruppen.js (fitPresent) so skaliert, dass er ohne Scrollen auf den Bildschirm passt */
@@ -3568,14 +3570,14 @@ body.presenting .probe-badge { bottom: 4px; opacity: .55; }
 
 /* Arbeitsstand auf der Abschlussfolie (seit 2.78.0): kompakt, damit 15–30 Kinder auf die Folie passen */
 .slw { flex: 1; min-height: 0; overflow: auto; border-radius: 12px; background: var(--sl-card, #fff); border: 2px solid color-mix(in srgb, var(--fam) 35%, transparent); }
-.slw table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 15px; color: #1d2128; }
-.slw th, .slw td { padding: 1px 2px; border-bottom: 1px solid #e6e8ec; text-align: center; }
-.slw thead th { position: sticky; top: 0; background: color-mix(in srgb, var(--fam) 10%, #fff); vertical-align: bottom; font-weight: 600; font-size: 12px; line-height: 1.1; padding: 4px 2px; z-index: 1; }
+.slw table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 15px; color: var(--sl-ink, #1d2128); }
+.slw th, .slw td { padding: 1px 2px; border-bottom: 1px solid color-mix(in srgb, var(--sl-ink, #1d2128) 12%, transparent); text-align: center; color: var(--sl-ink, #1d2128); }
+.slw thead th { position: sticky; top: 0; background: color-mix(in srgb, var(--fam) 10%, var(--sl-card, #fff)); vertical-align: bottom; font-weight: 600; font-size: 12px; line-height: 1.1; padding: 4px 2px; z-index: 1; }
 .slw thead th b { display: block; font-size: 17px; margin-top: 2px; }
 .slw .slw-t { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .slw .slw-corner { width: 150px; text-align: left; font-size: 18px; font-weight: 800; vertical-align: middle; }
 .slw tbody th { text-align: left; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 8px; }
-.slw-c { width: 100%; height: 22px; border: 1.5px solid #c9ced6; border-radius: 6px; background: #fff; display: grid; place-items: center; cursor: pointer; color: #fff; padding: 0; }
+.slw-c { width: 100%; height: 22px; border: 1.5px solid color-mix(in srgb, var(--sl-ink, #1d2128) 30%, transparent); border-radius: 6px; background: var(--sl-card, #fff); display: grid; place-items: center; cursor: pointer; color: #fff; padding: 0; }
 .slw-c.on { background: #557a3e; border-color: #557a3e; }
 .slw-c.next { border-color: #cc6c3c; border-width: 2.5px; }
 .slw.n20 .slw-c, .slw.n21 .slw-c, .slw.n22 .slw-c, .slw.n23 .slw-c, .slw.n24 .slw-c, .slw.n25 .slw-c, .slw.n26 .slw-c, .slw.n27 .slw-c, .slw.n28 .slw-c, .slw.n29 .slw-c, .slw.n30 .slw-c { height: 18px; }

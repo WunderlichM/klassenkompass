@@ -2,6 +2,12 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.78.1
+
+- **Arbeitsstand im Abschluss im dunklen Design lesbar (Lehrkraft 16.12.2026):** Auf der Abschlussfolie standen die Namen im Dunkelmodus dunkel auf dunklem Grund. Die Tabelle nimmt jetzt die Folienfarben (Schrift, Linien, leere Felder) aus dem hellen bzw. dunklen Folien-Design.
+- **Presenter wie in PowerPoint (z. B. Logitech R400):** Bild ab/auf blättern wie bisher. Neu: Die Taste „Bildschirmpräsentation“ (F5) lädt die Seite nicht mehr neu, sondern startet das Vollbild, der zweite Druck (Esc) beendet es; die Taste „Bildschirm schwarz“ („.“ bzw. B) macht im Vollbild den Bildschirm schwarz, jede Taste oder ein Klick holt die Folie zurück, ohne weiterzublättern.
+- Kein neuer Datenstand.
+
 ## Neu in 2.78.0
 
 - **Arbeitsstand im Abschluss der Stunde:** Hat die Lerngruppe einen Arbeitsstand, gibt es auf der Abschlussfolie neben „Arbeitsübersicht“ den Knopf **Arbeitsstand** (auch über die Pfeile erreichbar). Er zeigt die Tabelle der Klasse groß am Beamer; ein Tipp hakt ab, noch ein Tipp nimmt den Haken weg. Passt ein Werkstück zum Titel der Stunde (z. B. „Katamaran“), kommt es zuerst, sonst das zuletzt geänderte.
