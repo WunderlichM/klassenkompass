@@ -67,6 +67,28 @@ async function encrypt(obj) {
   const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, encKey, enc.encode(JSON.stringify(obj)));
   return { ciphertext: b64big(ct), iv: b64(iv) };
 }
+// ---------- Gepackter Stand im Konto (seit 2.79.0, weniger Datenverkehr) ----------
+// Der Stand im Konto wird vor dem Verschlüsseln mit deflate-raw gepackt (etwa ein Fünftel der Größe). Klartext = Byte 0x01
+// + gepackte Daten; ungepackt beginnt er mit „{“. Ältere Fassungen können den gepackten Stand nicht lesen und melden einen
+// Entschlüsselungsfehler – sie ändern dann nichts (kein Überschreiben). Ohne CompressionStream wird ungepackt gespeichert.
+const PACKED = 1;
+const canPack = typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
+const pipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+async function encryptVault(obj) {
+  if (!canPack) return encrypt(obj);
+  const z = await pipe(enc.encode(JSON.stringify(obj)), new CompressionStream('deflate-raw'));
+  const pt = new Uint8Array(z.length + 1); pt[0] = PACKED; pt.set(z, 1);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, encKey, pt);
+  return { ciphertext: b64big(ct), iv: b64(iv) };
+}
+async function decryptVault(row) {
+  let pt;
+  try { pt = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(row.iv) }, encKey, unb64(row.ciphertext))); }
+  catch { throw Object.assign(new Error('Die Daten im Konto lassen sich mit diesem Passwort nicht entschlüsseln.'), { decrypt: true }); }
+  try { return JSON.parse(dec.decode(pt[0] === PACKED ? await pipe(pt.subarray(1), new DecompressionStream('deflate-raw')) : pt)); }
+  catch { throw new Error('Der Stand im Konto lässt sich nicht lesen. Bitte die App neu laden („Neue Version“).'); }
+}
 async function decrypt(row) {
   try {
     const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(row.iv) }, encKey, unb64(row.ciphertext));
@@ -362,14 +384,21 @@ function mergeRemote(remoteData, version) {
 }
 
 // ---------- Abgleich ----------
-async function pull() {
+// Seit 2.79.0 erst nur die Versionsnummer (wenige Bytes). Den ganzen Stand (rund 1 MB) gibt es nur, wenn er sich geändert
+// hat – vorher wurde er bei jedem Abgleich (alle 20 s, bei jedem Fokus) vollständig geladen und füllte das Datenvolumen.
+async function pull(full = false) {
+  if (!full) {
+    const head = await call(`/rest/v1/vaults?select=version&user_id=eq.${session.user.id}`);
+    if (!head?.[0]) return null;
+    if (head[0].version === meta.version) return { version: head[0].version };
+  }
   const rows = await call(`/rest/v1/vaults?select=ciphertext,iv,version,updated_at&user_id=eq.${session.user.id}`);
   return rows?.[0] || null;
 }
 async function push() {
   if (store.outdated()) throw new Error('Diese App-Fassung ist veraltet. Bitte neu laden („Neue Version“).');
   const snap = structuredClone(store.get());   // genau dieser Stand geht ins Konto
-  const payload = await encrypt(snap);
+  const payload = await encryptVault(snap);
   const v = await call('/rest/v1/rpc/save_vault', { method: 'POST', body: { p_ciphertext: payload.ciphertext, p_iv: payload.iv, p_expected: meta.version || 0 } });
   meta.version = v; meta.base = fingerprint(snap); meta.lastSyncAt = new Date().toISOString(); setBase(snap);
   // Während des Sendens weiter getippt? Dann bleibt der Stand „geändert“ und geht beim nächsten Abgleich mit
@@ -391,9 +420,12 @@ function apply(data, version) {
 }
 
 // Kommt während eines Abgleichs eine Meldung oder Änderung, läuft danach gleich noch einer (seit 2.32.0) – nichts geht verloren
+// Seit 2.79.0 wartet ein Aufruf während eines laufenden Abgleichs, bis auch der nachgeholte fertig ist (vorher kam er sofort
+// zurück – wer auf das Ergebnis wartete, z. B. Abmelden oder Passwort ändern, las dann einen halben Stand)
 let again = false;
+const waitIdle = () => new Promise(r => { const end = Date.now() + 30000; const t = () => (busy && Date.now() < end ? setTimeout(t, 25) : r()); setTimeout(t, 0); });
 export async function syncNow() {
-  if (busy) { again = true; return; }
+  if (busy) { again = true; return waitIdle(); }
   if (!enabled || !loggedIn() || state === 'conflict' || state === 'login' || store.isFollower()) return;
   if (!navigator.onLine) { set('offline'); return; }
   busy = true;
@@ -403,7 +435,7 @@ export async function syncNow() {
     const row = await pull();
     if (!row) await push();
     else if (row.version !== meta.version) {
-      const data = await decrypt(row);
+      const data = await decryptVault(row);
       if (dirty) {
         // Beide Seiten gleich (z. B. dieselbe Änderung schon im Konto): kein Konflikt, nur den Stand des Kontos merken
         const remote = fingerprint(data);
@@ -465,9 +497,9 @@ export async function login(email, password, { register = false, decide } = {}) 
   await idb('readwrite', s => { s.delete('imgkey'); return s.put(key, 'key'); });
   meta.version = 0; meta.dirty = false; dirty = false; saveMeta();
   let row;
-  try { row = await pull(); } catch (e) { throw new Error(friendly(e)); }
+  try { row = await pull(true); } catch (e) { throw new Error(friendly(e)); }
   if (row) {
-    const remote = await decrypt(row);
+    const remote = await decryptVault(row);
     const s = store.get(), localHasOwn = s.technik.classes.some(c => !c.demo) || s.sport.groups.some(g => !g.demo) || s.quiz.classes.some(c => !c.demo) || s.quiz.sets.some(t => !t.demo) || (s.quiz.boards || []).length > 0;
     const choice = localHasOwn ? await decide(remote) : 'remote';
     if (choice === 'local') { meta.version = row.version; dirty = true; meta.dirty = true; saveMeta(); }

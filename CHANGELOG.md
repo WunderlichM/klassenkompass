@@ -2,6 +2,13 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.79.0
+
+- **Viel weniger Datenverkehr mit dem Konto (Lehrkraft 16.12.2026: „auf Supabase läuft mein Egress voll“):** Bisher holte jedes Gerät bei jedem Abgleich den ganzen verschlüsselten Stand aus dem Konto (rund 1,3 MB), alle 20 s und bei jedem Wechsel ins Fenster – auch wenn sich nichts geändert hatte. Das ergab etwa 200 MB pro Stunde und Gerät und füllte die 5 GB im Monat von Supabase fast. Jetzt fragt die App zuerst nur die Versionsnummer ab (wenige Bytes) und lädt den Stand nur, wenn ein anderes Gerät wirklich etwas gespeichert hat.
+- **Stand im Konto gepackt:** Vor dem Verschlüsseln wird der Stand mit deflate gepackt; ein Abruf ist dadurch etwa 4-mal kleiner (1,3 MB → 0,35 MB). Ältere Fassungen können den gepackten Stand nicht lesen und melden „lässt sich nicht entschlüsseln“, ohne etwas zu ändern – **bitte auf allen Geräten (Beamer-PC, Handy) einmal „Neue Version“ laden.** Der Datenstand (Schema 39) bleibt gleich.
+- **Eingang:** fragt jede Minute nur noch die Kennungen ab; den Inhalt lädt er nur für neue Einträge.
+- Ein Abgleich, der während eines laufenden Abgleichs angestoßen wird, wartet jetzt, bis dieser fertig ist (vorher kam er sofort zurück).
+- `tools/sync-test.mjs` prüft zusätzlich, dass Abgleiche ohne Änderung den Stand nicht erneut laden und dass er gepackt im Konto liegt.
 ## Neu in 2.78.1
 
 - **Arbeitsstand im Abschluss im dunklen Design lesbar (Lehrkraft 16.12.2026):** Auf der Abschlussfolie standen die Namen im Dunkelmodus dunkel auf dunklem Grund. Die Tabelle nimmt jetzt die Folienfarben (Schrift, Linien, leere Felder) aus dem hellen bzw. dunklen Folien-Design.

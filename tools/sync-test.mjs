@@ -61,10 +61,14 @@ if (!isMainThread) {
 else {
   const root = path.resolve(process.argv[2] || path.join(path.dirname(self), '..'));
   let vault = null;   // { ciphertext, iv, version }
+  let full = 0;       // Abrufe des ganzen Stands (Datenverkehr, seit 2.79.0)
   function serve({ url, method, body }) {
     const u = new URL(url), b = body ? JSON.parse(body) : null, ok = v => ({ status: 200, text: JSON.stringify(v) });
     if (u.pathname === '/auth/v1/token') return ok({ access_token: 't', refresh_token: 'r', expires_in: 360000, user: { id: 'u1', email: 'lehrer@kws-rw.de' } });
-    if (u.pathname === '/rest/v1/vaults') return ok(vault ? [{ ...vault, updated_at: '' }] : []);
+    if (u.pathname === '/rest/v1/vaults') {
+      if (u.searchParams.get('select') === 'version') return ok(vault ? [{ version: vault.version }] : []);   // seit 2.79.0: erst nur die Nummer
+      full++; return ok(vault ? [{ ...vault, updated_at: '' }] : []);
+    }
     if (u.pathname === '/rest/v1/rpc/save_vault') {
       const cur = vault?.version || 0;
       if (b.p_expected !== cur) return { status: 400, text: JSON.stringify({ message: 'version_conflict' }) };
@@ -153,6 +157,17 @@ else {
     await edit(pc, `s.technik.classes[0].name = '7a';`);
     await edit(phone, `s.technik.classes[0].name = '7b';`);
     await phone.call('sync'); await pc.call('sync');
+  }));
+  // 6) Datenverkehr (seit 2.79.0): Abgleiche ohne Änderung holen den Stand nicht erneut; im Konto liegt er gepackt
+  results.push(await scenario('Abgleich ohne Änderung lädt den Stand nicht erneut, Stand gepackt', 0, async ({ pc, phone }) => {
+    await edit(pc, `s.technik.classes[0].name = '7a';`); await pc.call('sync'); await phone.call('sync');
+    const before = full;
+    for (let i = 0; i < 5; i++) { await pc.call('sync'); await phone.call('sync'); }
+    const idle = full - before;
+    await edit(phone, `s.technik.classes[0].name = '7c';`); await phone.call('sync'); await pc.call('sync');
+    const a = (await pc.call('state')).result;
+    const packed = (await import('node:crypto')).webcrypto && vault.ciphertext.length < 20000;
+    return { check: idle === 0 && full - before === 1 && a.technik.classes[0].name === '7c' && packed, why: `${idle} volle Abrufe im Leerlauf, ${full - before} insgesamt, Name ${a.technik.classes[0].name}, Größe ${vault.ciphertext.length}` };
   }));
   const bad = results.filter(x => !x).length;
   console.log(bad ? `${bad} von ${results.length} Abläufen nicht wie erwartet.` : `Alle ${results.length} Abläufe wie erwartet.`);

@@ -48,9 +48,20 @@ export async function check(force = false) {
   try {
     const key = keyChecked && store.get().inboxKey ? store.get().inboxKey : await ensureKey(); keyChecked = !!key;
     if (!key) return;
-    const rows = await account.rest(`/rest/v1/inbox?select=id,ek,iv,ciphertext,created_at&user_id=eq.${account.userId()}&order=created_at`) || [];
+    // Seit 2.79.0 erst nur die Kennungen; den Inhalt nur für Einträge, die dieses Gerät noch nicht kennt (weniger Datenverkehr)
+    const heads = await account.rest(`/rest/v1/inbox?select=id,created_at&user_id=eq.${account.userId()}&order=created_at`) || [];
+    const fresh = heads.filter(h => !items.some(x => x.id === h.id)).map(h => h.id);
+    const full = new Map();
+    if (fresh.length) {
+      const rows = await account.rest(`/rest/v1/inbox?select=id,ek,iv,ciphertext,created_at&user_id=eq.${account.userId()}&id=in.(${fresh.map(encodeURIComponent).join(',')})`) || [];
+      for (const r of rows) full.set(r.id, r);
+    }
     const next = [];
-    for (const r of rows) { const old = items.find(x => x.id === r.id); try { next.push(old || await openEntry(r, key)); } catch { next.push({ id: r.id, at: r.created_at, title: 'Eintrag lässt sich nicht öffnen (anderer Schlüssel)', files: [], broken: true }); } }
+    for (const h of heads) {
+      const old = items.find(x => x.id === h.id); if (old) { next.push(old); continue; }
+      const r = full.get(h.id); if (!r) continue;   // inzwischen gelöscht
+      try { next.push(await openEntry(r, key)); } catch { next.push({ id: r.id, at: r.created_at, title: 'Eintrag lässt sich nicht öffnen (anderer Schlüssel)', files: [], broken: true }); }
+    }
     const changed = next.map(x => x.id).join() !== items.map(x => x.id).join();
     items = next;
     if (changed) dispatchEvent(new Event('kk-inbox'));
