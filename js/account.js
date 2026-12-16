@@ -321,12 +321,12 @@ async function fastSend() {
   const sc = store.get().screen, j = JSON.stringify(sc);
   if (j === fastSent || j.length > 150000) return;
   fastSent = j;
-  const p = await encrypt({ screen: sc, base: meta.version || 0, seq: ++fastSeq });
+  const p = await encryptVault({ screen: sc, base: meta.version || 0, seq: ++fastSeq });   // seit 2.79.2 gepackt (etwa ein Viertel)
   if (rt?.joined) rt.send('broadcast', { type: 'broadcast', event: 's', payload: { ...p, from: deviceId } });
 }
 async function fastReceive(p) {
   if (!p.iv || !loggedIn() || store.isFollower()) return;
-  let d; try { d = await decrypt(p); } catch { return; }
+  let d; try { d = await decryptVault(p); } catch { return; }   // gepackt oder (ältere Fassung) ungepackt
   if (!d?.screen || (d.base || 0) < (meta.version || 0)) return;          // veraltet
   const last = fastLast.get(p.from) || 0; if (d.seq <= last) return; fastLast.set(p.from, d.seq);
   if (dirty || state === 'conflict' || state === 'login') return;   // eigener Stand noch nicht gespeichert – der normale Abgleich übernimmt

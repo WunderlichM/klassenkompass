@@ -2,6 +2,10 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.79.2
+
+- **Sofort-Übertragung des Bildschirms gepackt (Lehrkraft 16.12.2026, weniger Datenverkehr):** Ändert sich am Beamer oder Handy der Bildschirm, geht er wie bisher verschlüsselt über den Funkkanal an die anderen Geräte – jetzt vorher gepackt wie der Stand im Konto (etwa ein Viertel der Größe). Geräte mit älterer Fassung können das Paket nicht lesen und bekommen die Änderung wie früher über den normalen Abgleich (etwa 1–2 s später). Kein neuer Datenstand.
+
 ## Neu in 2.79.1
 
 - **Neues Vorlagenbild `potm:rundstaebe_katamaran`:** Maßzeichnung der Rundstäbe für den Katamaran (Segelmast 1 × 80, Gummihalter 2 × 40, Ø 8) aus dem Hilfeheft, z. B. für eine kurze Bildfolie vor dem Ablängen. Kein neuer Datenstand.
