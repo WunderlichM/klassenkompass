@@ -8,6 +8,7 @@ import { applySets } from './quiz.js';
 import { applyBoards } from './jeopardy.js';
 import { applyStoff } from './stoffplan.js';
 import { applyWork } from './arbeitsstand.js';
+import { applyHefte } from './hilfehefte.js';
 import { esc, icon, dialog, toast } from './ui.js';
 import { readImport, rawParts, bundleText, summary, nq, FORMAT_HELP } from './importformat.js';
 
@@ -21,7 +22,7 @@ async function textOf(files) {
   if (list.some(f => f.size > MAX_SIZE)) throw new Error('Die Datei ist zu groß.');
   const texts = await Promise.all(list.map(f => f.text()));
   if (texts.length === 1) return texts[0];
-  const all = { groups: [], sets: [], plans: [], boards: [], stoff: [], work: [] };
+  const all = { groups: [], sets: [], plans: [], boards: [], stoff: [], work: [], hefte: [] };
   texts.forEach((t, i) => {
     let p; try { p = rawParts(t); } catch (e) { throw new Error(`${list[i].name}: ${e.message}`); }
     if (p.backup) throw new Error(`${list[i].name} ist eine Sicherung der ganzen App – bitte einzeln importieren.`);
@@ -88,6 +89,7 @@ function optionsHtml(c) {
   if (c.sets.length) h += `<p class="muted small-text">Fragensätze kommen dazu, nichts wird überschrieben${c.sets.some(t => t.className && t.className !== '*') ? '; Sätze mit „class“ kommen zu der genannten Quiz-Klasse (fehlt sie, zur gewählten)' : ''}. Bilder kommen nur mit, wenn sie in der Datei stehen („img“).</p>`;
   if (c.boards?.length) h += `<p class="muted small-text">Jeopardy-Spielbretter kommen unter Quiz → Jeopardy dazu, nichts wird überschrieben.</p>`;
   if (c.work?.length) h += `<p class="muted small-text">Arbeitsstände kommen unter Mehr → Arbeitsstand. Gleiches Werkstück in derselben Lerngruppe: nur die Schritte werden ersetzt, Haken gleicher Schritte bleiben.</p>`;
+  if (c.hefte?.length) h += `<p class="muted small-text">Hilfehefte kommen unter Mehr → Hilfehefte. Gibt es ein Heft mit gleichem Werkstück schon, kommt das neue als „… (2)“ dazu – außer du setzt den Haken.</p><label class="check"><input type="checkbox" name="hreplace"> Hefte mit gleichem Werkstück ersetzen (eigene Änderungen daran gehen verloren)</label>`;
   if (c.stoff?.length) h += `<p class="muted small-text">Stoffverteilungspläne kommen unter Mehr → Stoffverteilungsplan. Ein Plan mit gleichem Titel wird ersetzt, seine Lerngruppe bleibt.</p>`;
   if (c.plans.length) h += `<div class="two"><label class="field">Thema <small class="muted">– für Pläne ohne Thema in der Datei</small><input name="topic" class="input" maxlength="60" list="imp-topics"><datalist id="imp-topics">${hall.topicList().map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>
     <label class="check imp-check"><input type="checkbox" name="replace"> Vorhandene Pläne mit gleichem Namen ersetzen</label></div>`;
@@ -125,6 +127,10 @@ function apply(c, fd) {
     const r = applyWork(c.work);
     done.push(`${c.work.length} Arbeitsst${c.work.length === 1 ? 'and' : 'ände'}${r.updated ? ` (${r.updated} aktualisiert)` : ''}`);
   }
+  if (c.hefte?.length) {
+    const r = applyHefte(c.hefte, { replace: fd.get('hreplace') === 'on' });
+    done.push(`${c.hefte.length} Hilfeheft${c.hefte.length === 1 ? '' : 'e'}${r.replaced ? ` (${r.replaced} ersetzt)` : ''}`);
+  }
   return 'Importiert: ' + done.join(' · ') + '.';
 }
 // Ohne Dialog übernehmen (seit 2.71.0, Eingang „Übernehmen“ mit einem Klick): gleiche Wirkung wie „Importieren“ mit den
@@ -149,7 +155,7 @@ export function listen(onBackup) {
   document.addEventListener('paste', e => {
     if (busy() || e.target.closest?.('input,textarea,select,[contenteditable]')) return;
     const t = e.clipboardData?.getData('text') || '';
-    if (!/^\s*(```|[{[])/.test(t) || !/"(sets|plans|groups|boards|stoffplan|arbeitsstand|categories|questions|items|students|app)"/.test(t)) return;
+    if (!/^\s*(```|[{[])/.test(t) || !/"(sets|plans|groups|boards|stoffplan|arbeitsstand|hilfehefte|categories|questions|items|students|app)"/.test(t)) return;
     e.preventDefault(); open({ text: t, onBackup });
   });
 }

@@ -19,6 +19,7 @@ Erzeugt mit `node tools/docs-gen.mjs` aus `js/lessonformat.js` – nicht von Han
 | `pause` | Pause | `must`: Hinweis (optional, kurz) | 1 | 15 | circle |
 | `wiederholung` | Wiederholung A–D | `must`: Frage<br>`extra`: Antworten A–D (eine Zeile je Karte) | 4 | 5 | none |
 | `werkstueck` | Werkstück heute | `must`: Arbeitsfolge (eine Zeile je Schritt)<br>`extra`: Maße und Hinweise (unter dem Bild) | 1 | 3 | none |
+| `heft` | Hilfeheft-Seite | `must`: Schritte aus dem Hilfeheft, z. B. „3“, „3–5“ oder „0“ für die Titelseite (leer = alle Schritte) | 0 | 3 | none |
 | `bild` | Erklärbild / Tafelbild / Bildfolge | `must`: Text (optional; je Bild eine Zeile = Bildfolge) | 4 | 5 | none |
 | `spiel` | Spiel / Station (Hallenplan) | `must`: Ablauf und Regeln in Stichpunkten (leer = Regeln des Hallenplans)<br>`extra`: Variation oder Hinweis (optional) | 0 | 10 | circle |
 | `frage` | Frage mit Lösung | `must`: Fragen (Lösung in eigener Zeile mit → davor)<br>`extra`: Antwortform, z. B. „Erst still denken – dann Finger zeigen.“ | 4 | 5 | none |

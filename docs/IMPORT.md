@@ -183,6 +183,27 @@ Je Lerngruppe und Werkstück die Arbeitsschritte wie auf der Arbeitsübersicht b
 - Gleiches Werkstück (Titel) in derselben Lerngruppe: nur die Schritte werden ersetzt. Schritte mit gleichem Text behalten ihre Haken, entfallene Schritte verlieren sie.
 - Geht über Importieren, Import-Link und Eingang.
 
+## Hilfehefte (`hilfehefte`, seit 2.80.0)
+
+Je Werkstück ein Hilfeheft wie aus dem früheren Hilfeheft-Baukasten: Titelseite mit Inhalt, dann je Arbeitsschritt eine Seite A4 quer (links Bilder, rechts Achtung, Problemkarten „Problem – nächster Schritt“ und „Weiter“). In der App unter Mehr → Hilfehefte änderbar, als Vorlage kopierbar und druckbar (A4 quer oder A5, zwei Seiten auf A4 hochkant).
+
+```json
+{ "hilfehefte": [ { "title": "Katamaran", "cover": "drive:1AbC…", "logo": "drive:1XyZ…", "end": "Fertig: der Lehrkraft zeigen",
+  "guide": ["Schritt suchen: Die Nummer steht oben links.", "Problem suchen und machen, was dort steht.", "Nur mit Einweisung und Freigabe arbeiten."],
+  "pages": [ { "t": "Bug anzeichnen", "k": "Bug",
+               "imgs": [ { "src": "drive:1Def…", "x": 0, "y": 0, "w": 1, "h": 0.56 }, { "src": "drive:1Ghi…", "x": 0.2, "y": 0.6, "w": 0.6, "h": 0.4 } ],
+               "warn": ["Erst nach Freigabe sägen."], "warnAt": 0,
+               "cards": [ { "h": "1  Messen", "l": ["Vom Nullstrich aus."] }, { "h": "2  Anzeichnen", "l": ["Anschlagwinkel fest an die Kante."] } ],
+               "hint": ["Restholz mit einem Kreuz markieren."],
+               "table": [["Nr.", "Teil", "Maße in mm"], ["1", "Rumpf", "300 × 60 × 20"]] } ] } ] }
+```
+
+- `title` (Pflicht, Werkstück, höchstens 40 Zeichen), `pages` (Pflicht, 1–30 Schritte). Schritt n steht auf Seite n + 1 (Titelseite = Seite 1); „Weiter“ nennt automatisch den nächsten Schritt mit Kurzname (`k`) und Seite, auf der letzten Seite `end`. Eigener Text: `"next"`.
+- Bilder: `"drive:<Datei-ID>"` oder ein Drive-Link (Freigabe-Link, wird umgewandelt) bzw. `"potm:name"` (Bilder der App). Der Drive-Ordner muss „Jeder, der über den Link verfügt“ (Betrachter) freigegeben sein. Die App lädt jedes Bild einmal je Gerät und hält es dort vor; Bilddaten liegen nie im Stand oder im Konto.
+- `imgs`: höchstens 6 je Seite; `x`, `y`, `w`, `h` = Lage in der linken Bildfläche als Anteil 0–1 (ohne Angabe: ganze Fläche). `warn` = Zeilen der Achtung-Karte, `warnAt` = Lage (0 = ganz oben, n = nach Karte n). `cards` = Problemkarten (Überschrift `h`, Zeilen `l`, höchstens 8). `hint` = fetter Hinweis unter den Bildern. `table` = Teiletabelle (erste Zeile = Kopf; Nr. 1–5 in der ersten Spalte bekommt die Teilefarbe).
+- Gibt es ein Heft mit gleichem Werkstück schon, kommt das neue als „Titel (2)“ dazu; im Import-Dialog kann man stattdessen ersetzen.
+- Geht über Importieren und Eingang. Ein Heft in der App sichert „Mehr → Als Datei sichern“ in diesem Format.
+
 ## Stunden (`lessons`, seit 2.42.0)
 
 **Vorab prüfen (seit 2.61.0):** `node tools/import-check.mjs Stunde.kk.json [Fragensätze.json]` – nennt Fehler und Hinweise (Tippfehler in Feldern, unbekannte Bilder, fehlender Fragensatz, „Stück für Stück“). Folien ansehen ohne echte Daten: `node tools/probe-run.mjs Stunde.kk.json [Fragensätze.json] --aus Ordner` (Probelauf mit Bildschirmfotos) oder im Browser `…/klassenkompass/?probe=1`.
@@ -214,6 +235,7 @@ Import im Bereich **Stunden → Importieren** (JSON einfügen oder seit 2.44.0 *
 - Texte als String mit Zeilenumbrüchen oder als Liste; eine Zeile je Punkt. Ohne `must` nehmen Ankommen, Vor der praktischen Arbeit und Aufräumen + Dienste die **Bausteine**.
 - **Bildfolien (seit 2.43.0)** – über die ganze Bühne wie die Folie der POTM, ohne Timer:
   - `wiederholung` (Wiederholung A–D): `must` Frage, `extra` Antworten A–D (eine Zeile je Karte), `imgs` bis zu vier Bilder (A–D), `sol` richtige Antwort als Buchstabe (`"B"`) – der erste Klick deckt sie auf.
+  - `heft` (Hilfeheft-Seite, seit 2.80.0): `set` Werkstück des Hilfehefts (leer = das Heft, dessen Werkstück im Titel der Stunde steht), `must` Schritte wie „3“, „6-7“ oder „0“ für die Titelseite (leer = alle). „Weiter“ blättert Seite für Seite.
   - `werkstueck` (Werkstück heute): `must` Arbeitsfolge (eine Zeile je Schritt), `imgs` ein Bild des Werkstücks, `cur` heutiger Schritt ab 1 (davor erledigt, danach offen).
   - `bild` (Erklärbild / Tafelbild): `title`, `must` Text (optional), `imgs` ein oder zwei Bilder, `grid: true` = kariert wie ein Tafelbild.
     Seit 2.51.0 **stiller Impuls Stück für Stück**: `"build": true` (seit 2.61.0; gleichwertig `cur: 1` – `cur` zählt im Import ab 1, **`cur: 0` schaltet es aus**; bis 2.60 stand hier fälschlich `cur: 0`) – die Bilder liegen als Ebenen gleicher Größe übereinander (transparente PNG), jeder Klick legt das nächste darüber, danach erscheint `must` (z. B. „Was ist das?\nWas weißt du darüber?“). PNG und WebP bleiben beim Import transparent.

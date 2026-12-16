@@ -5,6 +5,7 @@ import { uid } from './engine.js';
 import { parsePlans } from './hallplan.js';
 import { readStoff, stoffSummary } from './stoffformat.js';
 import { readWork, workSummary } from './workformat.js';
+import { readHefte, hefteSummary } from './heftformat.js';
 
 const LETTERS = 'ABCD';
 const txt = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -154,7 +155,7 @@ export function normGroups(list) {
 const isBackup = raw => raw && !Array.isArray(raw) && (raw.kind === 'backup-encrypted' || (raw.data && typeof raw.data === 'object') || raw.technik || raw.classes || raw.screen
   || (Array.isArray(raw.groups) && raw.groups.some(g => g && typeof g === 'object' && g.id) && !raw.kind));
 function split(raw) {
-  const p = { sets: [], plans: [], groups: [], boards: [], stoff: [], work: [] };
+  const p = { sets: [], plans: [], groups: [], boards: [], stoff: [], work: [], hefte: [] };
   const put = v => {
     if (!v || typeof v !== 'object') return false;
     if (Array.isArray(v.categories) || Array.isArray(v.kategorien)) p.boards.push(v);
@@ -166,8 +167,8 @@ function split(raw) {
     if (raw.length && raw.every(v => typeof v === 'string')) p.groups.push({ name: '', students: raw });
     else raw.forEach(put);
   } else if (raw && typeof raw === 'object') {
-    for (const [key, to] of [['sets', p.sets], ['plans', p.plans], ['groups', p.groups], ['boards', p.boards], ['stoffplan', p.stoff], ['arbeitsstand', p.work]]) if (Array.isArray(raw[key])) to.push(...raw[key].filter(v => v && typeof v === 'object'));
-    if (!p.sets.length && !p.plans.length && !p.groups.length && !p.boards.length && !p.stoff.length && !p.work.length) put(raw);
+    for (const [key, to] of [['sets', p.sets], ['plans', p.plans], ['groups', p.groups], ['boards', p.boards], ['stoffplan', p.stoff], ['arbeitsstand', p.work], ['hilfehefte', p.hefte]]) if (Array.isArray(raw[key])) to.push(...raw[key].filter(v => v && typeof v === 'object'));
+    if (!p.sets.length && !p.plans.length && !p.groups.length && !p.boards.length && !p.stoff.length && !p.work.length && !p.hefte.length) put(raw);
   }
   return p;
 }
@@ -182,21 +183,21 @@ export function rawParts(text) {
     if (/[{}[\]]/.test(src)) throw new Error('Der Inhalt ist kein gültiges JSON: ' + e.message);
     const names = src.split(/\n/).map(l => l.trim()).filter(Boolean);
     if (names.length < 2) throw new Error('Das ist weder eine KlassenKompass-Datei noch eine Namensliste.');
-    return { sets: [], plans: [], groups: [{ name: '', students: names }], boards: [], stoff: [], work: [] };
+    return { sets: [], plans: [], groups: [{ name: '', students: names }], boards: [], stoff: [], work: [], hefte: [] };
   }
   if (isBackup(raw)) return { backup: raw };
   const p = split(raw);
-  if (!p.sets.length && !p.plans.length && !p.groups.length && !p.boards.length && !p.stoff.length && !p.work.length) throw new Error('Darin wurden keine Fragensätze („sets“), Hallenpläne („plans“), Lerngruppen („groups“), Jeopardy-Spielbretter („boards“), Stoffverteilungspläne („stoffplan“) oder Arbeitsstände („arbeitsstand“) gefunden.');
+  if (!p.sets.length && !p.plans.length && !p.groups.length && !p.boards.length && !p.stoff.length && !p.work.length && !p.hefte.length) throw new Error('Darin wurden keine Fragensätze („sets“), Hallenpläne („plans“), Lerngruppen („groups“), Jeopardy-Spielbretter („boards“), Stoffverteilungspläne („stoffplan“), Arbeitsstände („arbeitsstand“) oder Hilfehefte („hilfehefte“) gefunden.');
   return p;
 }
-export const bundleText = parts => JSON.stringify({ app: 'KlassenKompass', kind: 'bundle', v: 1, ...Object.fromEntries(Object.entries(parts).filter(([, v]) => v.length).map(([k, v]) => [k === 'stoff' ? 'stoffplan' : k === 'work' ? 'arbeitsstand' : k, v])) }, null, 1);
+export const bundleText = parts => JSON.stringify({ app: 'KlassenKompass', kind: 'bundle', v: 1, ...Object.fromEntries(Object.entries(parts).filter(([, v]) => v.length).map(([k, v]) => [k === 'stoff' ? 'stoffplan' : k === 'work' ? 'arbeitsstand' : k === 'hefte' ? 'hilfehefte' : k, v])) }, null, 1);
 
 // Rohteile prüfen und in die Form der App bringen; Fehlermeldungen nennen Satz/Plan/Gruppe und Stelle.
 export function readImport(text) {
   const p = rawParts(text);
   if (p.backup) return { backup: p.backup };
   return { sets: p.sets.length ? normSets(p.sets) : [], plans: p.plans.length ? parsePlans(JSON.stringify(p.plans)) : [], groups: p.groups.length ? normGroups(p.groups) : [],
-    boards: p.boards.length ? normBoards(p.boards) : [], stoff: p.stoff.length ? readStoff(p.stoff) : [], work: p.work.length ? readWork(p.work) : [] };
+    boards: p.boards.length ? normBoards(p.boards) : [], stoff: p.stoff.length ? readStoff(p.stoff) : [], work: p.work.length ? readWork(p.work) : [], hefte: p.hefte.length ? readHefte(p.hefte) : [] };
 }
 export const nq = sets => { const n = sets.reduce((a, t) => a + t.questions.length, 0); return n + (n === 1 ? ' Frage' : ' Fragen'); };
 // Kurze Zusammenfassung in Zeilen, z. B. für die Vorschau
@@ -211,6 +212,7 @@ export function summary(c) {
     return `${b.title} (${b.categories.length} Kategorien, ${qs.length} Fragen${im ? `, ${im} mit Bild` : ''})`; }).join(', '));
   if (c.stoff?.length) out.push(stoffSummary(c.stoff));
   if (c.work?.length) out.push(workSummary(c.work));
+  if (c.hefte?.length) out.push(hefteSummary(c.hefte));
   return out;
 }
 
@@ -249,4 +251,5 @@ Regeln:
 - Bilder (sets und boards, optional): "img" = Bild als data:-URL (PNG, JPEG, WebP, GIF), z. B. eine Zeichnung, die die Frage erklärt; das Bild darf die Antwort nicht verraten.
 - stoffplan (Stoffverteilungspläne, seit 2.69.0): [ { "title": "Technik 6", "subject": "Technik", "rows": [ { "d": "2026-12-17", "n": 1, "topic": "Holz: Katamaran", "theme": "Bug fertig formen", "notes": "…", "media": "…", "off": "" } ] } ] – erzeugt mit tools/stoffplan.py aus den Excel-Dateien; gleicher Titel ersetzt den Plan.
 - arbeitsstand (Arbeitsstand je Lerngruppe und Werkstück, seit 2.77.0): [ { "title": "Katamaran", "group": "6ab · Technik", "steps": ["Bug anzeichnen", "Bug aussägen", "…"] } ] – Schritte wie auf der Arbeitsübersicht bzw. im Hilfeheft (höchstens 30); gleiches Werkstück in derselben Lerngruppe ersetzt nur die Schritte, Haken gleicher Schritte bleiben.
+- hilfehefte (Hilfehefte je Werkstück, seit 2.80.0): [ { "title": "Katamaran", "cover": "drive:<Datei-ID>", "logo": "drive:<Datei-ID>", "end": "Fertig: der Lehrkraft zeigen", "pages": [ { "t": "Bug anzeichnen", "k": "Bug", "imgs": [ { "src": "drive:<Datei-ID>", "x": 0, "y": 0, "w": 1, "h": 1 } ], "warn": ["Erst nach Freigabe sägen."], "warnAt": 0, "cards": [ { "h": "1  Messen", "l": ["Vom Nullstrich aus."] } ], "hint": ["…"], "table": [["Nr.", "Teil"], ["1", "Rumpf"]] } ] } ] – eine Seite je Arbeitsschritt (höchstens 30), Bilder als Drive-Verweis (Ordner per Link freigegeben) oder "potm:name"; x/y/w/h = Lage in der Bildfläche (0–1); gleiches Werkstück kommt als weiteres Heft dazu.
 - Prüfen vor dem Import: node tools/import-check.mjs datei.json`;

@@ -21,6 +21,7 @@ export const KINDS = {
   // Bildfolien der POTM (seit 2.43.0) – ganze Bühne wie die Folie, ohne Timer und Ablauf
   wiederholung: { label: 'Wiederholung A–D', fam: 'allg', fields: { must: 'Frage', extra: 'Antworten A–D (eine Zeile je Karte)' }, min: 5, timer: 'none', imgs: 4, slide: true },
   werkstueck: { label: 'Werkstück heute', fam: 'info', fields: { must: 'Arbeitsfolge (eine Zeile je Schritt)', extra: 'Maße und Hinweise (unter dem Bild)' }, min: 3, timer: 'none', imgs: 1, slide: true },
+  heft: { label: 'Hilfeheft-Seite', fam: 'info', fields: { must: 'Schritte aus dem Hilfeheft, z. B. „3“, „3–5“ oder „0“ für die Titelseite (leer = alle Schritte)' }, min: 3, timer: 'none', slide: true },   // seit 2.80.0
   bild: { label: 'Erklärbild / Tafelbild / Bildfolge', fam: 'info', fields: { must: 'Text (optional; je Bild eine Zeile = Bildfolge)' }, min: 5, timer: 'none', imgs: 4, slide: true },
   // seit 2.45.0: Frage mit Lösung per Klick (POTM 17 Wiederholung, 19 Abschluss – Methode)
   // seit 2.58.0 für Sport: Spiel oder Station mit Hallenplan und Regeln als Folie (Lehrkraft 11.12.2026)
@@ -32,7 +33,7 @@ export const KINDS = {
 export const LESSON_FIELDS = ['date', 'group', 'gruppe', 'title', 'start', 'follow', 'size', 'folder', 'phases'];
 export const PHASE_FIELDS = ['kind', 'title', 'min', 'must', 'extra', 'material', 'help', 'timer', 'set', 'part', 'note', 'url', 'imgs', 'img', 'cur', 'build', 'sol', 'grid', 'view', 'hall'];
 // Felder, die nur bei bestimmten Phasenarten etwas bewirken
-const ONLY = { set: ['quiz'], part: ['quiz'], cur: ['werkstueck', 'bild', 'text'], build: ['bild', 'text'], sol: ['wiederholung'], grid: ['bild'], view: ['gruppen'], hall: ['spiel'] };
+const ONLY = { set: ['quiz', 'heft'], part: ['quiz'], cur: ['werkstueck', 'bild', 'text'], build: ['bild', 'text'], sol: ['wiederholung'], grid: ['bild'], view: ['gruppen'], hall: ['spiel'] };
 const FOLDER_RE = /^https:\/\/\S{4,400}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/, HM_RE = /^\d{1,2}:\d{2}$/;
 const DATA_RE = /^data:image\/(png|jpe?g|webp|gif);base64,/, POTM_RE = /^potm:[a-z0-9_]{1,40}$/, IMGID_RE = /^img_[0-9a-f]{20}$/;
@@ -103,6 +104,7 @@ export function checkLessons(text, ctx = {}) {
         if (!p.set) warnings.push(`${pat}: Quiz ohne „set“ – es startet kein Fragensatz.`);
         else if ((ctx.sets || ctx.boards) && !has([...(ctx.sets || []), ...(ctx.boards || [])], p.set)) warnings.push(`${pat}: Fragensatz oder Spielbrett „${p.set}“ ist nicht bekannt – vorher importieren.`);
       }
+      if (p.kind === 'heft' && p.set && ctx.hefte && !has(ctx.hefte, p.set)) warnings.push(`${pat}: Hilfeheft „${p.set}“ ist nicht bekannt – vorher importieren.`);
       if (p.kind === 'spiel' && p.hall && ctx.halls && !has(ctx.halls, p.hall)) warnings.push(`${pat}: Hallenplan „${p.hall}“ ist nicht bekannt.`);
       const imgs = (Array.isArray(p.imgs) ? p.imgs : p.img ? [p.img] : []).map(v => String(v || ''));
       if (imgs.length > (K.imgs || 0)) warnings.push(`${pat} (${p.kind}): ${imgs.length} Bild(er), diese Art zeigt höchstens ${K.imgs || 0}.`);

@@ -170,8 +170,12 @@ export async function unpack(map) {
   return n;
 }
 
+// Weitere Schritte nach dem Füllen (seit 2.80.0): z. B. Hilfeheft-Seiten auf Folien (Drive-Bilder, Schriftgröße)
+const after = [];
+export const onHydrate = fn => { after.push(fn); };
 // Nach dem Zeichnen: alle <img data-img="…"> im Bereich mit dem gespeicherten Bild füllen
 export function hydrate(root) {
+  if (root) after.forEach(fn => { try { fn(root); } catch {} });
   root?.querySelectorAll('img[data-img]:not([src])').forEach(async el => {
     const id = el.dataset.img;
     if (POTM_RE.test(id)) { el.src = potmSrc(id); return; }

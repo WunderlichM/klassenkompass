@@ -7,12 +7,14 @@
 //   ci       Check-in (seit 2.49.0): Frage oben, darunter groß das Bild (Skala 1–5) bzw. bei „Entweder – oder“ zwei Bildkarten A und B
 //   hall     Spiel / Station (seit 2.58.0, Sport): Hallenplan groß, daneben Ablauf und Regeln, unten die Variation
 //   video    Video (seit 2.72.0): Google-Drive- oder YouTube-Video als eingebetteter Player über die ganze Folie
+//   heft     Hilfeheft-Seite (seit 2.80.0): Seiten aus einem Hilfeheft (js/hilfehefte.js) groß, „Weiter“ blättert Seite für Seite
 //   agenda   Heute im Angebot (seit 2.49.0): die Phasen der Stunde mit Symbol, Uhrzeit und Minuten wie in der POTM
 // Farbfamilie wie in der POTM: info blau, allg grün, auftrag terrakotta. Bilder: <img data-img> (images.hydrate).
 import { esc, icon } from './ui.js';
 import { imgTag } from './images.js';
 import { planById, boardSvg } from './hall.js';
 import * as work from './arbeitsstand.js';
+import * as hefte from './hilfehefte.js';
 
 const arr = v => (Array.isArray(v) ? v : []);
 const LETTERS = 'ABCD';
@@ -45,6 +47,9 @@ export function html(w) {
     body = `<div class="sl-hall ${p ? 'with-plan' : 'no-plan'}">${p ? `<div class="sl-hplan hall-mini">${boardSvg(p, { crop: true })}</div>` : ''}
       <div class="sl-hcol">${rules.length ? `<ol class="sl-num n${Math.min(10, rules.length)}">${rules.map((t, i) => `<li><span class="sl-no">${i + 1}</span><span>${esc(t)}</span></li>`).join('')}</ol>` : `<p class="muted">${p ? 'Noch keine Regeln – im Hallenplan oder hier in der Phase ergänzen.' : 'Kein Hallenplan gewählt.'}</p>`}
       ${w.hint ? `<p class="sl-hvar"><b>Variation</b><span>${esc(w.hint)}</span></p>` : ''}</div></div>`;
+  } else if (w.layout === 'heft') {
+    const pages = arr(w.pages), k = Math.max(0, Math.min(pages.length - 1, Number(w.step) || 0));
+    body = `<div class="sl-heft">${pages.length ? hefte.slidePage(w.heft, pages[k]) : hefte.slidePage(w.heft, -1)}</div>${pages.length > 1 ? `<div class="w-ctrl sl-hnav"><button class="round-btn" data-act="sl-hprev" aria-label="Vorige Seite" ${k ? '' : 'disabled'}>${icon('back', 18)}</button><span>${k + 1} / ${pages.length}</span><button class="round-btn" data-act="sl-hnext" aria-label="Nächste Seite" ${k < pages.length - 1 ? '' : 'disabled'}>${icon('forward', 18)}</button></div>` : ''}`;
   } else if (w.layout === 'steps') {
     // Ankommen, Vor der praktischen Arbeit (POTM 20/16): nummerierte Schritte, rechts die Bilder
     const imgs = arr(w.imgs).filter(Boolean), steps = items.filter(i => i.t);
@@ -118,6 +123,7 @@ export function click(act, w, patch, b) {
   if (w && act === 'sl-alt-work') { const k = arr(w.alts).findIndex(x => x && x.work); if (k > 0) patch(w.id, x => { x.altPrev = Number(x.alt) || 0; x.alt = k; }); return true; }
   if (act === 'sl-work') { work.slideTick(b?.dataset.b, b?.dataset.k, Number(b?.dataset.i)); return true; }
   if (w && act === 'sl-alt-back') { if (Number.isInteger(w.altPrev)) patch(w.id, x => { const c = Number(x.alt) || 0; x.alt = x.altPrev; x.altPrev = c; }); return true; }
+  if (w && (act === 'sl-hprev' || act === 'sl-hnext')) { const n = arr(w.pages).length; patch(w.id, x => { x.step = Math.max(0, Math.min(n - 1, (Number(x.step) || 0) + (act === 'sl-hnext' ? 1 : -1))); }); return true; }
   if (act !== 'sl-sol' || !w) return false;
   if (w.layout === 'qa') { const n = solCount(w); patch(w.id, x => { const k = qaShown(x, n); x.shown = k >= n ? 0 : k + 1; }); return true; }
   patch(w.id, x => { x.shown = !x.shown; });
@@ -130,6 +136,8 @@ function qaShown(w, n) { return w.shown === true ? n : Math.max(0, Math.min(n, N
 const stepOf = w => (Number.isFinite(Number(w.step)) && w.step !== '' && w.step !== null ? Math.max(0, Number(w.step)) : 1);
 // Weiterklicken wie in PowerPoint: zuerst die Lösung aufdecken, dann die nächste Phase. true = aufgedeckt
 export function reveal(widgets, patch) {
+  const h = arr(widgets).find(x => x.type === 'slide' && x.layout === 'heft' && (Number(x.step) || 0) < arr(x.pages).length - 1);   // seit 2.80.0: Hilfeheft Seite für Seite
+  if (h) { patch(h.id, x => { x.step = (Number(x.step) || 0) + 1; }); return true; }
   const b = arr(widgets).find(x => x.type === 'slide' && x.layout === 'build' && stepOf(x) < arr(x.imgs).filter(Boolean).length + (arr(x.items).some(i => i.t) ? 1 : 0));
   if (b) { patch(b.id, x => { x.step = stepOf(x) + 1; }); return true; }
   const q = arr(widgets).find(x => x.type === 'slide' && x.layout === 'qa' && qaShown(x, solCount(x)) < solCount(x));

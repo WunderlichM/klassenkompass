@@ -17,6 +17,7 @@ import { create as createWidget } from './widgets.js';
 import { KINDS, readLessons, checkLessons } from './lessonformat.js';
 import * as slides from './slides.js';
 import * as work from './arbeitsstand.js';
+import * as hefte from './hilfehefte.js';
 import * as links from './links.js';
 import { MUSTER, GROUPS } from './muster.js';
 import * as images from './images.js';
@@ -39,7 +40,7 @@ function quizLabel(p) {
   const n = t ? t.questions.filter(q => q.options.length >= 2 && (!p.part || q.part === p.part)).length : 0;
   return `Kartenquiz${p.set ? ': ' + p.set : ''}${p.part ? ` · Abschnitt ${p.part}` : ''}${n ? ` · ${n} ${n === 1 ? 'Frage' : 'Fragen'}` : ''}`;
 }
-const ADD_ORDER = ['ankommen', 'angebot', 'checkin', 'wiederholung', 'frage', 'werkstueck', 'text', 'bild', 'vorarbeit', 'arbeit', 'kurztest', 'vortrag', 'aufraeumen', 'gruppen', 'spiel', 'quiz', 'abschluss', 'pause'];
+const ADD_ORDER = ['ankommen', 'angebot', 'checkin', 'wiederholung', 'frage', 'werkstueck', 'heft', 'text', 'bild', 'vorarbeit', 'arbeit', 'kurztest', 'vortrag', 'aufraeumen', 'gruppen', 'spiel', 'quiz', 'abschluss', 'pause'];
 // Bausteine: Vorgabe aus den KWS-Vorlagen (Stand 12.11.2026), in „Bausteine“ änderbar
 export const BLOCKS = {
   // seit 2.51.0 als kurze Stichpunkte (Rückmeldung 10.12.2026: wenige Wörter je Punkt)
@@ -102,7 +103,7 @@ function startFromTimetable(iso, gid) {
 // ---------- Bildschirm einer Phase bauen ----------
 // Links die Hauptkarte (Auftragskarte bzw. Check-in), rechts Timer und Stundenablauf mit fester Anfangszeit.
 // „Heute im Angebot“ als Folie (seit 2.49.0): Phasen mit Symbol der POTM, Uhrzeit (mit Anfangszeit) und Minuten
-const AG_IC = k => ({ wiederholung: 'wiederholung', frage: 'wiederholung', quiz: 'wiederholung', checkin: 'abschluss', abschluss: 'abschluss', aufraeumen: 'aufraeumen', pause: 'aufraeumen', werkstueck: 'arbeitsphasewerkstatt', vorarbeit: 'arbeitsphasewerkstatt', arbeit: 'arbeitsphasewerkstatt', kurztest: 'arbeitsphasewerkstatt' }[k] || 'einstieg');
+const AG_IC = k => ({ wiederholung: 'wiederholung', frage: 'wiederholung', quiz: 'wiederholung', checkin: 'abschluss', abschluss: 'abschluss', aufraeumen: 'aufraeumen', pause: 'aufraeumen', werkstueck: 'arbeitsphasewerkstatt', heft: 'arbeitsphasewerkstatt', vorarbeit: 'arbeitsphasewerkstatt', arbeit: 'arbeitsphasewerkstatt', kurztest: 'arbeitsphasewerkstatt' }[k] || 'einstieg');
 // seit 2.51.0 wie die Folie „Heute im Angebot“ der POTM (Rückmeldung zum Unterrichtsbesuch 10.12.2026: „viel zu überladen,
 // Wiederholungen, die nichts aussagen“): nur die Stunde, in der die Folie steht (eine Pause trennt die Stunden einer
 // Doppelstunde), nur was nach der Folie kommt, höchstens fünf Zeilen mit kurzem Namen – kein zweimal „Arbeitsphase“.
@@ -295,6 +296,7 @@ function slideWidget(l, p) {
     const t = textLines(p.extra), n = Math.min(4, Math.max(2, t.length, imgs.reduce((a, v, i) => (v ? i + 1 : a), 0)));
     return { ...base, layout: 'abcd', q: textLines(p.must).join(' '), items: Array.from({ length: n }, (_, i) => ({ t: t[i] || '', img: imgs[i] || '' })), sol: p.sol ?? -1, shown: false };
   }
+  if (p.kind === 'heft') { const b = hefte.heftFor(p.set, p.title, l.title); return { ...base, head: '', layout: 'heft', heft: b?.id || '', pages: b ? hefte.pagesOf(b, p.must) : [], step: 0 }; }   // seit 2.80.0
   if (p.kind === 'werkstueck') { const t = textLines(p.must), wk = werkOf(p.title, l.title, groupName(l)); return { ...base, head: titleOf(p) === 'Werkstück heute' && wk ? `Werkstück heute: ${wk.name}` : titleOf(p), layout: 'progress', cur: p.cur ?? -1, notes: textLines(p.extra).slice(0, 10), items: (t.length ? t : ['']).map((x, i) => ({ t: x, img: i ? '' : imgs[0] || '' })) }; }
   if (p.kind === 'ankommen' || p.kind === 'vorarbeit') return { ...base, layout: 'steps', imgs: imgs.filter(Boolean), items: textLines(p.must || block(K.block)).slice(0, 10).map(t => ({ t: noDot(t.replace(/^\d+[.)]\s*/, '')), img: '' })) };
   if (p.kind === 'checkin') return { ...base, layout: 'ci', hint: textLines(p.extra).join(' '), imgs: imgs.filter(Boolean), items: textLines(p.must).slice(0, 8).map(t => ({ t })) };
@@ -647,6 +649,7 @@ function drawEditor() {
         return id && !images.knownImg(id) ? `<span class="ph-img missing" title="Dieses Bild gibt es in der App nicht: ${esc(id)}"><small>fehlt</small><button type="button" class="icon-btn xs" data-p="img-del" data-k="${k}" aria-label="Bild entfernen">${icon('x', 12)}</button></span>` : id ? `<span class="ph-img"><img data-img="${esc(id)}" alt=""><small>${lab}</small><button type="button" class="icon-btn xs" data-p="img-del" data-k="${k}" aria-label="Bild entfernen">${icon('x', 12)}</button></span>` : `<button type="button" class="ph-img add" data-p="img" data-k="${k}">${icon('plus', 14)}<small>${lab}</small></button>`; }).join('')}<span class="muted small-text">Bild aus Datei – transparente PNG bleiben transparent</span></div>` : ''}
       ${p.kind === 'wiederholung' ? `<label class="field ph-inline">Richtige Antwort<select class="select sm" data-f="sol"><option value="-1">– keine (ohne Aufdecken) –</option>${[0, 1, 2, 3].map(i => `<option value="${i}" ${p.sol === i ? 'selected' : ''}>${'ABCD'[i]}</option>`).join('')}</select><small class="muted">Der erste Klick deckt sie auf, der nächste blättert weiter.</small></label>` : ''}
       ${p.kind === 'werkstueck' ? `<label class="field ph-inline">Heute bei Schritt<select class="select sm" data-f="cur"><option value="-1">– noch keiner –</option>${String(p.must || '').split('\n').filter(x => x.trim()).map((x, i) => `<option value="${i}" ${p.cur === i ? 'selected' : ''}>${i + 1}. ${esc(x.trim().slice(0, 40))}</option>`).join('')}</select><small class="muted">Davor: erledigt, dieser: heute, danach: offen.</small></label>` : ''}
+      ${p.kind === 'heft' ? (b => `<label class="field ph-inline">Hilfeheft<select class="select sm" data-f="set"><option value="">– passend zum Titel der Stunde${b && !p.set ? ` (${esc(b.title)})` : ''} –</option>${hefte.heftTitles().map(t => `<option ${t === p.set ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label><p class="muted small-text">${b ? `Zeigt ${hefte.pagesOf(b, p.must).map(k => k ? 'Schritt ' + k : 'Titelseite').join(', ')} aus „${esc(b.title)}“ als Folie – „Weiter“ blättert Seite für Seite, danach kommt die nächste Phase.` : 'Noch kein passendes Hilfeheft – unter Mehr → Hilfehefte anlegen oder importieren.'}</p>`)(hefte.heftFor(p.set, p.title, l.title)) : ''}
       ${p.kind === 'spiel' ? `<label class="field ph-inline">Hallenplan<select class="select sm" data-f="hall"><option value="">– ohne Hallenplan –</option>${hall.planList().map(x => `<option value="${esc(x.id)}" ${x.id === p.hall ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select></label>` : ''}
       ${p.kind === 'gruppen' ? `<label class="field ph-inline">Ansicht<select class="select sm" data-f="view"><option value="plan" ${p.view === 'plan' ? 'selected' : ''}>Fester Sitzplan im Raum</option><option value="tische" ${!p.view || p.view === 'tische' ? 'selected' : ''}>Gruppentische (gemischt)</option><option value="teams" ${p.view === 'teams' ? 'selected' : ''}>Teams (z. B. vor Jeopardy)</option></select></label><p class="muted small-text">Zeigt die Lerngruppe der Stunde. Namen antippen = fehlt heute; Tische und Teams passen sich an.</p>` : ''}
       ${KINDS[p.kind]?.slide ? `<label class="field ph-inline">Link <small class="muted">(Video in Google Drive oder YouTube läuft direkt auf der Folie, sonst Knopf „Öffnen“)</small><input class="input sm" type="url" data-f="url" value="${esc(p.url || '')}" placeholder="https://drive.google.com/file/d/…"></label>` : ''}
@@ -697,6 +700,7 @@ function onInput(e) {
     if (k === 'grid') { p.grid = t.checked; return; }
     if (k === 'build') { p.cur = t.checked ? 0 : -1; return; }
     if (k === 'must' && p.kind === 'werkstueck' && e.type === 'change') { p.must = t.value; return drawEditor(); }
+    if ((k === 'set' || k === 'must') && p.kind === 'heft' && e.type === 'change') { p[k] = t.value; return drawEditor(); }
     if (k === 'kind') { p.kind = t.value; if (!p.min) p.min = KINDS[p.kind].min; p.timer = ''; drawEditor(); return; }
     p[k] = t.value;
   }

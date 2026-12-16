@@ -2,6 +2,16 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.80.0
+
+- **Neuer Bereich Hilfehefte (Mehr → Hilfehefte, Lehrkraft 16.12.2026: „erstelle sie in der App wie die Präsentationen – Vorlagen, die man übertragen lassen, aber auch anpassen lassen kann“):** Je Werkstück ein Heft im bekannten Aufbau – Titelseite mit „So benutzt du das Heft“ und Inhalt, dann je Arbeitsschritt eine Seite A4 quer: Nummer oben links, links große Bilder (optional mit Hinweis), rechts Teiletabelle, Achtung, Problemkarten und „Weiter → nächster Schritt · Seite“. Die Schrift rechts wird wie im Baukasten bei viel Text kleiner (30 bis 15 pt).
+- **Anpassen:** Seite antippen öffnet „Bearbeiten“ (Titel, Kurzname, Achtung, Karten, Hinweis, Bilder, Tabelle). Schritte verschieben, kopieren, einfügen, löschen; Titelseite mit Titelbild, Logo und den drei Sätzen. **Als Vorlage:** „Neues Heft“ mit „Kopie von …“ übernimmt alle Seiten eines vorhandenen Hefts.
+- **Drucken:** A4 quer (eine Seite je Blatt) oder A5 (zwei Seiten untereinander auf A4 hochkant, in der Mitte schneiden). Fehlt ein Bild, steht dort ein Hinweis.
+- **Bilder aus Google Drive statt aus dem Konto:** Seiten verweisen auf `drive:<Datei-ID>` (Ordner per Link freigegeben). Jedes Gerät lädt ein Bild einmal direkt von Google, verkleinert es und hält es vor – danach auch offline. Nichts davon läuft über Supabase; im Stand liegt nur der Text (alle sieben Hefte zusammen etwa 40 KB).
+- **Übertragen:** Import und Eingang kennen `"hilfehefte"` (docs/IMPORT.md); „Mehr → Als Datei sichern“ gibt ein Heft im selben Format aus. **In den Arbeitsstand:** übernimmt die Schritte eines Hefts als Werkstück einer Lerngruppe (Nummern wie im Heft).
+- **Hilfeheft-Seiten in der Präsentation (Lehrkraft 16.12.2026):** Neue Phase **Hilfeheft-Seite** in den Stunden. Sie zeigt Seiten eines Hefts als Folie, z. B. „6–7“ für die Schritte 6 und 7 oder „0“ für die Titelseite. „Weiter“ blättert Seite für Seite, danach kommt die nächste Phase. Ohne Auswahl nimmt sie das Heft, dessen Werkstück im Titel der Stunde steht. Import: `{ "kind": "heft", "set": "Katamaran", "must": "6-7" }`.
+- Neuer Datenstand 40 (`hefte`) – ältere Fassungen würden die Hefte beim Speichern verwerfen, bitte auf allen Geräten „Neue Version“ laden.
+
 ## Neu in 2.79.2
 
 - **Sofort-Übertragung des Bildschirms gepackt (Lehrkraft 16.12.2026, weniger Datenverkehr):** Ändert sich am Beamer oder Handy der Bildschirm, geht er wie bisher verschlüsselt über den Funkkanal an die anderen Geräte – jetzt vorher gepackt wie der Stand im Konto (etwa ein Viertel der Größe). Geräte mit älterer Fassung können das Paket nicht lesen und bekommen die Änderung wie früher über den normalen Abgleich (etwa 1–2 s später). Kein neuer Datenstand.

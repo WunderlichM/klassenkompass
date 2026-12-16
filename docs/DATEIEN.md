@@ -21,6 +21,7 @@ Erzeugt mit `node tools/docs-gen.mjs` aus dem ersten Kommentar jeder Datei – n
 | `js/delaycam.js` | Delay-Cam: Kamerabild mit einstellbarer Verzögerung zeigen (z. B. Sport: Bewegung ausführen, umdrehen, sich selbst sehen). Wiederholung in Zeitlupe, Einzelbilder, Spiegeln, Kamerawechsel. Nichts wird gespeichert oder übe |
 | `js/detect.js` | Antwortkarten in einem Kamerabild finden (eigene Umsetzung, ohne Bibliotheken). |
 | `js/drag.js` | Ziehen und Ablegen mit Maus, Finger und Stift (seit 2.1.0), ohne HTML5-Drag-and-Drop (geht auf Tablets nicht zuverlässig). |
+| `js/driveimg.js` | Bilder aus Google Drive (seit 2.80.0, für die Hilfehefte): |
 | `js/engine.js` | Verteilungslogik für Gruppen, Teams, Turniere und Ranglisten |
 | `js/errlog.js` | Fehlerprotokoll (seit 2.64.0): Fehler der App (z. B. im Unterricht) gehen mit Version, Bereich und Gerätart an das Konto (public.error_log), damit sie sich ohne Beschreibung nachvollziehen lassen. Keine Inhalte: Text in  |
 | `js/export.js` | Folien einer Stunde herunterladen (seit 2.50.0) – für die Unterrichtsskizze: |
@@ -32,6 +33,8 @@ Erzeugt mit `node tools/docs-gen.mjs` aus dem ersten Kommentar jeder Datei – n
 | `js/hallgear.js` | Gerätekatalog für den Hallenplaner: |
 | `js/hallplan.js` | Hallenplan ohne Browser: Zeichnung (SVG), Maße in Metern und Austauschformat. Dieses Modul braucht weder document noch Speicher und läuft deshalb auch in Node (tools/hallplan.mjs erzeugt damit Schüleransicht und PNG). |
 | `js/hatch.js` | Ei-Timer: Was schlüpft aus dem Ei? Eigene Zeichnungen (echte und erfundene Tiere). Jedes Tier ist ein Kopf, der aus der unteren Eihälfte schaut: Mitte (60, 56), Radius 20, sichtbar bis etwa y = 68. Welches Tier schlüpft, |
+| `js/heftformat.js` | Format der Hilfehefte (seit 2.80.0, js/hilfehefte.js): |
+| `js/hilfehefte.js` | Bereich Hilfehefte (seit 2.80.0, Lehrkraft 16.12.2026: |
 | `js/images.js` | Bilder für das Kartenquiz: liegen auf jedem Gerät in IndexedDB. Mit Konto werden sie zusätzlich verschlüsselt im Supabase-Dateispeicher abgelegt und fehlende Bilder von dort geholt (siehe cloudimages.js). Fragen speicher |
 | `js/importer.js` | Gemeinsamer Import (seit 2.4.0): |
 | `js/importformat.js` | Austauschformat für Inhalte (ohne Browser-Abhängigkeit, auch von tools/import-check.mjs genutzt): |
