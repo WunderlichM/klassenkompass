@@ -28,11 +28,21 @@ async function tx(mode, fn) {
 }
 
 const urls = new Map(), pending = new Map(), failedAt = new Map();
+// Bilder, die in Drive nachträglich geändert wurden (gleiche Datei-ID): Geräte, die sie vorher geladen haben, holen sie einmal
+// neu (seit 2.81.3). Wert = Zeitpunkt der Änderung. Passbildhalter-Fotos am 17.12.2026 richtig herum gedreht.
+const CHANGED = {
+  'drive:11i4kOHXA4TmBtI9vDH75UT7wUGI0xS3W': Date.UTC(2026, 11, 17, 13, 45),   // pb_foto_biegen_tisch.jpg
+  'drive:1MSo4gKSNBea_rAkRqHTF35s5zzqada4f': Date.UTC(2026, 11, 17, 13, 45),   // pb_foto_feilen.jpg
+  'drive:1vkd-jZi_QxjaK8DsPBX_XrXWaLuzLGbd': Date.UTC(2026, 11, 17, 13, 45),   // pb_foto_saegen.jpg
+  'drive:1ai76IOyMDu0oq_xD_xgY409y3QbyI_nL': Date.UTC(2026, 11, 17, 13, 45),   // pb_foto_ziehklinge.jpg
+};
+const stale = (ref, rec) => !!rec && (rec.at || 0) < (CHANGED[ref] || 0);
 // Aus Drive holen und verkleinern; je Bild höchstens ein Versuch pro Minute
-async function fetchDrive(ref) {
+// fresh: andere Breite anfragen, damit kein alter Stand aus einem Zwischenspeicher von Google kommt
+async function fetchDrive(ref, fresh = false) {
   if (Date.now() - (failedAt.get(ref) || 0) < 60000) return null;
   try {
-    const res = await fetch(driveUrl(ref), { mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer' });
+    const res = await fetch(driveUrl(ref, fresh ? MAX_SIDE - 1 - Math.floor(Math.random() * 40) : MAX_SIDE), { mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer' });
     if (!res.ok || !/^image\//.test(res.headers.get('content-type') || '')) throw new Error('kein Bild');
     let blob = await res.blob();
     try {
@@ -57,7 +67,7 @@ export async function url(ref) {
   if (pending.has(ref)) return pending.get(ref);
   const p = (async () => {
     const rec = await tx('readonly', s => s.get(ref)).catch(() => null);
-    const blob = rec?.blob || await fetchDrive(ref);
+    const blob = stale(ref, rec) ? (await fetchDrive(ref, true) || rec.blob) : rec?.blob || await fetchDrive(ref);
     if (!blob) return null;
     const u = URL.createObjectURL(blob); urls.set(ref, u); return u;
   })();
@@ -81,4 +91,18 @@ export async function prefetch(refs, onStep) {
   return bad;
 }
 export async function missing(refs) { const out = []; for (const r of refs) if (DRIVE_RE.test(r) && !urls.has(r) && !(await has(r))) out.push(r); return out; }
+// Bilder neu aus Drive holen (Mehr → „Bilder neu aus Drive laden“, z. B. nach dem Drehen oder Ersetzen in Drive);
+// gibt zurück, wie viele nicht erreichbar waren – dann bleibt das bisherige Bild auf dem Gerät
+export async function reload(refs, onStep) {
+  let bad = 0, n = 0;
+  for (const ref of refs) {
+    if (DRIVE_RE.test(ref)) {
+      failedAt.delete(ref);
+      const blob = await fetchDrive(ref, true);
+      if (blob) { const old = urls.get(ref); urls.set(ref, URL.createObjectURL(blob)); if (old) URL.revokeObjectURL(old); } else bad++;
+    }
+    onStep?.(++n, refs.length);
+  }
+  return bad;
+}
 export const retry = refs => refs.forEach(r => failedAt.delete(r));

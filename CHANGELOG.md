@@ -2,6 +2,11 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.81.3
+
+- **Fotos im Hilfeheft Passbildhalter richtig herum (Lehrkraft 17.12.2026: „viele sind nicht richtig herum gedreht“):** Vier Fotos in Drive gedreht (gleiche Datei, gleiche ID): Biegen am Tisch und Sägen um 90° im Uhrzeigersinn, Feilen und Ziehklinge um 180°. Geräte, die die alten Fotos schon vorhalten, holen diese vier beim nächsten Öffnen einmal neu (Liste `CHANGED` in js/driveimg.js).
+- **Mehr → „Bilder neu aus Drive laden“:** holt alle Bilder eines Hefts neu, z. B. nachdem ein Bild in Drive gedreht oder ersetzt wurde. Ist ein Bild nicht erreichbar, bleibt das bisherige auf dem Gerät. Kein neuer Datenstand.
+
 ## Neu in 2.81.2
 
 - **„Alle Hilfehefte“ als großer Knopf (Lehrkraft 17.12.2026: „mache den Button ‚Alle Hilfehefte‘ größer und besser sichtbar“):** Im geöffneten Heft steht oben ein deutlicher Knopf in der Bereichsfarbe mit Pfeil statt des kleinen Links (Hell und Dunkel). Kein neuer Datenstand.

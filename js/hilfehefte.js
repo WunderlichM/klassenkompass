@@ -314,6 +314,7 @@ function moreDialog(b) {
   dialog({ title: `${b.title} · Mehr`, submit: '', cancel: 'Schließen', body: `
     <div class="hh-more">
       <button type="button" class="btn ghost" data-x="offline">${icon('download', 16)} Bilder für offline aufs Gerät holen</button>
+      <button type="button" class="btn ghost" data-x="reload">${icon('repeat', 16)} Bilder neu aus Drive laden <small class="muted">(nach Drehen oder Ersetzen in Drive)</small></button>
       <button type="button" class="btn ghost" data-x="copy">${icon('layers', 16)} Als Vorlage für ein neues Heft</button>
       <button type="button" class="btn ghost" data-x="export">${icon('download', 16)} Als Datei sichern (Import-Format)</button>
       ${gl.length ? `<div class="hh-work"><label class="field">Schritte in den Arbeitsstand der Lerngruppe<select class="select" name="gid">${gl.map(g => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('')}</select></label>
@@ -328,6 +329,9 @@ function moreDialog(b) {
         const r = applyWork([{ title: b.title, group: g.name, steps: b.pages.map((p, i) => ({ t: p.t, nr: String(i + 1) })) }]);
         close(); return toast(r.updated ? `Arbeitsstand „${b.title}“ in ${g.name} aktualisiert (Haken bleiben).` : `Arbeitsstand „${b.title}“ in ${g.name} angelegt.`); }
       if (x === 'del') { close(); return confirmDialog('Hilfeheft löschen', `„${b.title}“ mit allen Seiten löschen? Die Bilder in Drive bleiben. Das lässt sich nicht rückgängig machen (außer über eine Sicherung).`).then(ok => { if (!ok) return; store.update(s => { s.hefte.list = s.hefte.list.filter(y => y.id !== b.id); }); sel.id = ''; draw(); }); }
+      if (x === 'reload') { const btn = e.target.closest('button'), refs = imgsOf(b); btn.disabled = true;
+        const bad = await drive.reload(refs, (n, all) => { btn.textContent = `Bilder ${n} von ${all} …`; });
+        btn.disabled = false; btn.textContent = bad ? `${bad} von ${refs.length} Bildern nicht erreichbar` : `Alle ${refs.length} Bilder neu geladen`; return draw(); }
       if (x === 'offline') { const btn = e.target.closest('button'), refs = imgsOf(b); btn.disabled = true;
         const bad = await drive.prefetch(refs, (n, all) => { btn.textContent = `Bilder ${n} von ${all} …`; });
         btn.disabled = false; btn.textContent = bad ? `${bad} von ${refs.length} Bildern nicht erreichbar` : `Alle ${refs.length} Bilder auf dem Gerät`; }
