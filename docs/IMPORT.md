@@ -188,7 +188,7 @@ Je Lerngruppe und Werkstück die Arbeitsschritte wie auf der Arbeitsübersicht b
 Je Werkstück ein Hilfeheft wie aus dem früheren Hilfeheft-Baukasten: Titelseite mit Inhalt, dann je Arbeitsschritt eine Seite A4 quer (links Bilder, rechts Achtung, Problemkarten „Problem – nächster Schritt“ und „Weiter“). In der App unter Mehr → Hilfehefte änderbar, als Vorlage kopierbar und druckbar (A4 quer oder A5, zwei Seiten auf A4 hochkant).
 
 ```json
-{ "hilfehefte": [ { "title": "Katamaran", "cover": "drive:1AbC…", "logo": "drive:1XyZ…", "end": "Fertig: der Lehrkraft zeigen",
+{ "hilfehefte": [ { "title": "Katamaran", "kl": "6", "stoff": "Holz", "art": "bau", "cover": "drive:1AbC…", "logo": "drive:1XyZ…", "end": "Fertig: der Lehrkraft zeigen",
   "guide": ["Schritt suchen: Die Nummer steht oben links.", "Problem suchen und machen, was dort steht.", "Nur mit Einweisung und Freigabe arbeiten."],
   "pages": [ { "t": "Bug anzeichnen", "k": "Bug",
                "imgs": [ { "src": "drive:1Def…", "x": 0, "y": 0, "w": 1, "h": 0.56 }, { "src": "drive:1Ghi…", "x": 0.2, "y": 0.6, "w": 0.6, "h": 0.4 } ],
@@ -200,7 +200,8 @@ Je Werkstück ein Hilfeheft wie aus dem früheren Hilfeheft-Baukasten: Titelseit
 
 - `title` (Pflicht, Werkstück, höchstens 40 Zeichen), `pages` (Pflicht, 1–30 Schritte). Schritt n steht auf Seite n + 1 (Titelseite = Seite 1); „Weiter“ nennt automatisch den nächsten Schritt mit Kurzname (`k`) und Seite, auf der letzten Seite `end`. Eigener Text: `"next"`.
 - Bilder: `"drive:<Datei-ID>"` oder ein Drive-Link (Freigabe-Link, wird umgewandelt) bzw. `"potm:name"` (Bilder der App). Der Drive-Ordner muss „Jeder, der über den Link verfügt“ (Betrachter) freigegeben sein. Die App lädt jedes Bild einmal je Gerät und hält es dort vor; Bilddaten liegen nie im Stand oder im Konto.
-- `imgs`: höchstens 6 je Seite; `x`, `y`, `w`, `h` = Lage in der linken Bildfläche als Anteil 0–1 (ohne Angabe: ganze Fläche). `warn` = Zeilen der Achtung-Karte, `warnAt` = Lage (0 = ganz oben, n = nach Karte n). `cards` = Problemkarten (Überschrift `h`, Zeilen `l`, höchstens 8). `hint` = fetter Hinweis unter den Bildern. `table` = Teiletabelle (erste Zeile = Kopf; Nr. 1–5 in der ersten Spalte bekommt die Teilefarbe).
+- `imgs`: höchstens 6 je Seite; `x`, `y`, `w`, `h` = Lage in der linken Bildfläche als Anteil 0–1 (ohne Angabe: ganze Fläche). `warn` = Zeilen der Achtung-Karte, `warnAt` = Lage (0 = ganz oben, n = nach Karte n). `cards` = Problemkarten (Überschrift `h`, Zeilen `l`, höchstens 8). `hint` = fetter Hinweis unter den Bildern. `table` = Tabelle (erste Zeile = Kopf; steht im Kopf „Teil“, bekommt Nr. 1–5 in der ersten Spalte die Teilefarbe – seit 2.81.0 nur dann, z. B. nicht bei Anforderungslisten).
+- Einordnung in der Übersicht (seit 2.81.0, alles freiwillig): `kl` = Klasse („6“, „7“, „6/8“), `stoff` = `Holz`, `Metall`, `Kunststoff` oder `Elektro`, `art` = `bau` (Bauanleitung, Standard) oder `konstr` (Konstruktionsaufgabe ohne Bauplan). Fehlt eine Angabe, nimmt die App sie für die bekannten Werkstücke selbst (z. B. Katamaran → Holz, Klasse 6); sonst steht das Heft unter „Weitere“. Tabellenzellen: höchstens 80 Zeichen (bis 2.80.2: 40).
 - Gibt es ein Heft mit gleichem Werkstück schon, kommt das neue als „Titel (2)“ dazu; im Import-Dialog kann man stattdessen ersetzen.
 - Geht über Importieren und Eingang. Ein Heft in der App sichert „Mehr → Als Datei sichern“ in diesem Format.
 
