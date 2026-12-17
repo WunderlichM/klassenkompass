@@ -156,12 +156,12 @@ const klLabel = kl => kl ? `Kl. ${kl.replace(/\//g, ' / ')}` : '';
 const dateDE = iso => iso ? iso.split('-').reverse().slice(0, 2).join('.') + '.' : '';
 function tileHtml(b) {
   const m = metaOf(b), steps = b.pages.map(shortOf), hay = [b.title, m.stoff, ...steps].join(' ').toLowerCase();
-  return `<button type="button" class="hh-tile card${m.art === 'konstr' ? ' hh-konstr' : ''}" data-a="open" data-id="${esc(b.id)}" data-kl="${esc(klassenOf(m.kl).join(' '))}" data-q="${esc(hay)}">
+  return `<button type="button" title="${esc(b.title)}" class="hh-tile card${m.art === 'konstr' ? ' hh-konstr' : ''}" data-a="open" data-id="${esc(b.id)}" data-kl="${esc(klassenOf(m.kl).join(' '))}" data-q="${esc(hay)}">
     <span class="hh-tcover">${b.cover ? img(b.cover) : `<span class="hh-tph">${icon('image', 34)}</span>`}
       <span class="hh-tbadges">${m.kl ? `<em class="hh-bkl">${esc(klLabel(m.kl))}</em>` : ''}${m.art === 'konstr' ? '<em class="hh-bart">Konstruktionsaufgabe</em>' : ''}</span></span>
     <span class="hh-tinfo"><b>${esc(b.title)}</b>
       <small class="hh-tmeta">${m.art === 'konstr' ? '<span>Ohne Bauplan</span>' : ''}<span>${b.pages.length} Schritte</span>${b.at ? `<span>Stand ${esc(dateDE(b.at))}</span>` : ''}</small>
-      <span class="hh-tsteps">${steps.slice(0, 6).map((t, i) => `<span><i>${i + 1}</i>${esc(t)}</span>`).join('')}${steps.length > 6 ? `<span class="hh-tmore">+ ${steps.length - 6}</span>` : ''}</span></span></button>`;
+      <span class="hh-tsteps">${steps.slice(0, 8).map((t, i) => `<span><i>${i + 1}</i>${esc(t)}</span>`).join('')}</span></span></button>`;
 }
 function listHtml() {
   const l = list(), metas = new Map(l.map(b => [b.id, metaOf(b)]));

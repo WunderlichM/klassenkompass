@@ -3604,23 +3604,22 @@ body.presenting .probe-badge { bottom: 4px; opacity: .55; }
 .hh-grid .card + .card { margin-top: 0; }
 .hh-tile[hidden], .hh-group[hidden] { display: none; }
 /* Titelbild immer auf hellem Grund (Zeichnungen sind für Papier), auch im dunklen Design */
-.hh-tcover { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 10; background: #fff; border-bottom: 1px solid var(--line); }
-.hh-tcover > img { width: 100%; height: 100%; object-fit: contain; padding: 12px 12px 8px; box-sizing: border-box; }
+.hh-tcover { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 10; overflow: hidden; flex: none; background: #fff; border-bottom: 1px solid var(--line); }
+.hh-tcover > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 12px 12px 8px; box-sizing: border-box; }
 .hh-tph { color: #9aa1ab; }
 .hh-tbadges { position: absolute; left: 10px; top: 10px; right: 10px; display: flex; gap: 6px; flex-wrap: wrap; pointer-events: none; }
 .hh-tbadges em, .hh-chipm { font-style: normal; font-size: 12px; font-weight: 700; border-radius: 99px; padding: 2px 9px; line-height: 1.5; white-space: nowrap; }
 .hh-bkl { background: #1B365D; color: #fff; }
 .hh-bart, .hh-chipm.hh-konstr { background: #6A3FA0; color: #fff; }
 .hh-tinfo { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 14px; }
-.hh-tinfo > b { font-size: 17px; line-height: 1.2; }
-.hh-tmeta { display: flex; flex-wrap: wrap; gap: 2px 0; color: var(--muted); font-size: 12.5px; }
+.hh-tinfo > b { font-size: 17px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hh-tmeta { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font-size: 12.5px; }
 .hh-tmeta span + span::before { content: '·'; margin: 0 6px; }
 .hh-konstr .hh-tmeta span:first-child { color: #6A3FA0; font-weight: 700; }
 [data-theme="dark"] .hh-konstr .hh-tmeta span:first-child { color: #C9A8F0; }
-.hh-tsteps { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.hh-tsteps { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 4px; margin-top: 2px; height: 44px; overflow: hidden; }   /* zwei Zeilen: alle Kacheln gleich hoch (2.81.1) */
 .hh-tsteps span { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--ink); background: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px 1px 2px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hh-tsteps i { font-style: normal; font-weight: 700; font-size: 10.5px; min-width: 16px; height: 16px; border-radius: 4px; display: grid; place-items: center; background: #F2A900; color: #1B365D; }
-.hh-tsteps .hh-tmore { color: var(--muted); padding: 1px 6px; }
 .hh-hsub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .hh-hsub span { margin-left: 4px; }
 .hh-chipm { background: var(--soft); color: var(--ink); border: 1px solid var(--line); font-weight: 600; }

@@ -2,6 +2,10 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.81.1
+
+- **Hilfeheft-Kacheln einheitlich groß (Lehrkraft 17.12.2026: „mache die Hilfeheft-Kacheln einheitlich groß“):** Alle Kacheln der Übersicht haben dieselbe Höhe – Titelbild immer im selben Format, Name und Angaben in einer Zeile (zu lange enden mit „…“, der volle Name steht im Hinweis beim Darüberfahren), darunter genau zwei Zeilen Schritte. Kein neuer Datenstand.
+
 ## Neu in 2.81.0
 
 - **Hilfeheft-Übersicht neu geordnet (Lehrkraft 17.12.2026: „mache die Hilfeheft-Übersicht besser und übersichtlicher“):** Die Hefte stehen nach Werkstoff gruppiert (Holz, Metall, Kunststoff, Elektro, Weitere), darin nach Klasse und Name; Konstruktionsaufgaben kommen in ihrer Gruppe zuletzt. Oben ein Suchfeld (findet Werkstück und Schritte, z. B. „Gewinde“) und ein Klassenfilter (Alle, Kl. 6, 7, 8 …), daneben die Zahl der Hefte je Werkstoff. Jede Kachel zeigt Titelbild auf hellem Grund, Klasse, bei Konstruktionsaufgaben ein lila Schild „Konstruktionsaufgabe“ und „Ohne Bauplan“, die Zahl der Schritte, den Stand und die ersten sechs Schritte mit Nummer. Im Heft stehen Werkstoff, Klasse und Art als Marken unter dem Titel.
