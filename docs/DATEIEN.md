@@ -48,7 +48,7 @@ Erzeugt mit `node tools/docs-gen.mjs` aus dem ersten Kommentar jeder Datei – n
 | `js/merge.js` | Zusammenführen zweier Stände (seit 2.34.0, js/account.js): |
 | `js/micsync.js` | Handy als Mikrofon (seit 2.27.0): |
 | `js/modeart.js` | Bilder der Arbeitsformen (seit 2.26.0): |
-| `js/more.js` | „Mehr“ (seit 2.46.0): alles, was man zum Vorbereiten braucht und nicht täglich im Unterricht – Stunden (seit 2.48.0, seit 2.57.0 auch Lerngruppen), Quiz und Jeopardy, für Sport Turniere und Hallenpläne, dazu Stundenplan  |
+| `js/more.js` | Seit 2.84.0 gruppiert nach Aufgaben: |
 | `js/muster.js` | Musterfolien als Phasen-Vorlagen (seit 2.45.0, Bilder der POTM seit 2.49.0 als „potm:name“ = img/potm/name.webp): |
 | `js/offline.js` | Offline bereit? (seit 2.41.0) – damit der Unterricht auch ohne Internet läuft: |
 | `js/probe.js` | Probelauf (seit 2.61.0): Adresse mit ?probe=1 (z. B. https://…/klassenkompass/?probe=1#/heute). Die App startet dann mit Beispieldaten in einem eigenen Speicher nur für diesen Tab (sessionStorage): ohne Konto, ohne App-S |

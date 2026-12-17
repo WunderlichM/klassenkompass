@@ -3801,3 +3801,21 @@ dialog.modal.wide.flip-dlg { width: min(1480px, calc(100vw - 40px)); }
 .td-list:not(.td-hero) .td-slot.past { padding-top: 7px; padding-bottom: 7px; }
 .td-slot.past .td-warn, .td-slot.past .td-svp, .td-slot.past .td-time span { display: none; }
 .td-slot.past .td-time b { font-size: 16px; } .td-slot.past .td-main h3 { font-size: 15px; }
+/* Mehr: alle Kacheln gleich hoch, Text höchstens zwei Zeilen (seit 2.84.0) */
+.mo-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); grid-auto-rows: 1fr; }
+.mo-tile { min-height: 86px; height: 100%; box-sizing: border-box; }
+.mo-tile small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* Arbeitsstand: Legende der Schritte (seit 2.84.0) */
+.work-legend { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-wrap: wrap; gap: 5px 7px; }
+.work-legend li { font-size: 12.5px; padding: 3px 9px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); color: var(--ink); }
+.work-legend b { color: var(--accent); margin-right: 2px; }
+/* Zahnrad-Menü: „Alles zurücksetzen“ abgesetzt (seit 2.84.0) */
+.menu-item.menu-reset { margin-top: 14px; position: relative; }
+.menu-item.menu-reset::before { content: ''; position: absolute; left: 0; right: 0; top: -9px; border-top: 1px dashed var(--line); }
+.notice.muted-notice { opacity: .8; font-size: 13px; }
+/* Präsentieren (seit 2.84.0): Stundenleiste bei Mausbewegung deutlich, Hinweise oben klein statt mitten über der Folie */
+body.presenting .ls-nav { transition: opacity .25s; }
+body.presenting.kk-moved .ls-nav { opacity: 1; }
+body.presenting .toast { top: calc(12px + env(safe-area-inset-top)); bottom: auto; transform: translate(-50%, -20px); font-size: 13px; padding: 8px 13px; opacity: 0; }
+body.presenting .toast.show { opacity: .92; transform: translate(-50%, 0); }
+.mo-grid > .mo-tile { margin: 0 !important; }

@@ -2,6 +2,16 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.84.0
+
+- **Mehr, Arbeitsstand, Quiz, Menü und Präsentieren übersichtlicher (Lehrkraft 17.12.2026, Paket C der Vorschläge „KlassenKompass übersichtlicher“):**
+  - **Mehr:** neu gruppiert nach Aufgaben – „Unterricht vorbereiten“ (Lerngruppen, Stoffverteilungsplan, Hilfehefte, Arbeitsstand), „Abfragen und Spiele“ (Quiz, Jeopardy), „Für den Bildschirm“ (Delay-Cam, Ruhe-Welt), Sport, Einstellungen. Alle Kacheln gleich hoch, Text höchstens zwei Zeilen.
+  - **Arbeitsstand:** über der Tabelle stehen die Schritte mit Nummer und vollem Namen (die gedrehten Spaltenköpfe sind oft abgeschnitten). Läuft gerade eine Stunde, deren Lerngruppe einen Arbeitsstand hat, ist diese Lerngruppe vorgewählt.
+  - **Quiz:** Nicht beendete Quiz anderer Geräte, die älter als 3 Stunden sind, stehen in einer gedämpften Zeile mit „Alle als beendet markieren“ statt je in einer eigenen Warnzeile.
+  - **Zahnrad-Menü:** Mit Konto sagt der Einleitungstext, dass die Daten abgeglichen werden (vorher „nur in diesem Browser“). „Alles zurücksetzen“ steht abgesetzt am Ende.
+  - **Präsentieren:** Die Stundenleiste unten rechts wird bei Mausbewegung 3 s lang deutlich sichtbar. Hinweise (z. B. „Rückgängig“) erscheinen beim Präsentieren klein oben statt mitten über der Folie.
+- Kein neuer Datenstand.
+
 ## Neu in 2.83.0
 
 - **Stunden übersichtlicher (Lehrkraft 17.12.2026, Paket B der Vorschläge „KlassenKompass übersichtlicher“):**

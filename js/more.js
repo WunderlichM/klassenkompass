@@ -1,3 +1,4 @@
+// Seit 2.84.0 gruppiert nach Aufgaben: Unterricht vorbereiten, Abfragen und Spiele, Für den Bildschirm, Sport, Einstellungen.
 // „Mehr“ (seit 2.46.0): alles, was man zum Vorbereiten braucht und nicht täglich im Unterricht –
 // Stunden (seit 2.48.0, seit 2.57.0 auch Lerngruppen), Quiz und Jeopardy, für Sport Turniere und Hallenpläne, dazu Stundenplan und Einstellungen.
 // Turniere und Hallenpläne stehen nur da, wenn eine Lerngruppe das Fach Sport hat (oder man sie hier einblendet).
@@ -29,16 +30,19 @@ function draw() {
   root.innerHTML = `<section class="page more-page">
     <div class="page-head"><div><p class="eyebrow">Vorbereiten und Einstellen</p><h1>Mehr<span class="dot">.</span></h1>
       <p class="sub">Was du nicht jeden Tag brauchst. Für den Unterricht reichen Stunden und Bildschirm.</p></div></div>
-    <h2 class="mo-h2">Klassen und Inhalte</h2>
+    <h2 class="mo-h2">Unterricht vorbereiten</h2>
     <div class="mo-grid">
       ${tile('#/', 'users', 'Lerngruppen', 'Sitzplan, Teams, fehlende Kinder, Räume')}
+      ${tile('#/stoffplan', 'layers', 'Stoffverteilungsplan', `${(s.stoff?.list || []).length ? (s.stoff.list.length === 1 ? '1 Plan · ' : s.stoff.list.length + ' Pläne · ') : ''}Themen je Fach und Klasse über das Schuljahr`)}
+      ${tile('#/hilfehefte', 'clipboard', 'Hilfehefte', `${(s.hefte?.list || []).length ? (s.hefte.list.length === 1 ? '1 Heft · ' : s.hefte.list.length + ' Hefte · ') : ''}Ein Schritt je Seite – anpassen, kopieren, drucken`)}
+      ${tile('#/arbeitsstand', 'check', 'Arbeitsstand', `${(s.work?.list || []).length ? (s.work.list.length === 1 ? '1 Werkstück · ' : s.work.list.length + ' Werkstücke · ') : ''}Wer ist bei welchem Arbeitsschritt?`)}
+    </div>
+    <h2 class="mo-h2">Abfragen und Spiele</h2>
+    <div class="mo-grid">
       ${tile('#/quiz', 'cards', 'Quiz', `${q ? q + (q === 1 ? ' Fragensatz · ' : ' Fragensätze · ') : ''}Kartenquiz mit Antwortkarten`)}
       ${tile('#/jeopardy', 'grid', 'Jeopardy', 'Spielbretter für Wiederholungsstunden')}
-      ${tile('#/arbeitsstand', 'check', 'Arbeitsstand', `${(s.work?.list || []).length ? (s.work.list.length === 1 ? '1 Werkstück · ' : s.work.list.length + ' Werkstücke · ') : ''}Wer ist bei welchem Arbeitsschritt?`)}
-      ${tile('#/hilfehefte', 'clipboard', 'Hilfehefte', `${(s.hefte?.list || []).length ? (s.hefte.list.length === 1 ? '1 Heft · ' : s.hefte.list.length + ' Hefte · ') : ''}Ein Schritt je Seite – anpassen, kopieren, drucken`)}
-      ${tile('#/stoffplan', 'layers', 'Stoffverteilungsplan', `${(s.stoff?.list || []).length ? (s.stoff.list.length === 1 ? '1 Plan · ' : s.stoff.list.length + ' Pläne · ') : ''}Themen je Fach und Klasse über das Schuljahr`)}
     </div>
-    <h2 class="mo-h2">Bereiche</h2>
+    <h2 class="mo-h2">Für den Bildschirm</h2>
     <div class="mo-grid">
       ${tile('#/delaycam', 'camera', 'Delay-Cam', 'Kamerabild mit Verzögerung, z. B. für Bewegungen im Sport')}
       ${tile('#/ruhewelt', 'moon', 'Ruhe-Welt', 'Je leiser die Klasse, desto lebendiger die Unterwasser- oder Weltraumwelt')}

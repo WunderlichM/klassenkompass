@@ -31,7 +31,7 @@ import { PROBE, exitUrl } from './probe.js';
 import { hooks } from './ui.js';
 import { MUSIC_MODES, musicMode, musicSupported, setMusicMode, testMusic } from './sound.js';
 
-export const VERSION = '2.83.0';
+export const VERSION = '2.84.0';
 // Bereiche (seit 2.0.0 nach Werkzeugen statt nach Fächern)
 // Seit 2.57.0 nur drei Punkte: Stunden (Heute · Woche · Liste), Bildschirm und Mehr – Lerngruppen, Quiz und Sport liegen unter „Mehr“
 const ROUTES = { '': { mod: gruppen, title: 'Lerngruppen', theme: '#c4501e', cls: 't-technik', nav: 'mehr' },   // seit 2.57.0 unter „Mehr“
@@ -122,7 +122,7 @@ function setThemeColor() {
 function menuDialog() {
   const s = store.get(), size = new Blob([JSON.stringify(s)]).size;
   dialog({ title: 'Daten und Hilfe', submit: null, cancel: 'Schließen', body: `
-    <p class="muted">Alle Lerngruppen, Hallenpläne, Quizfragen und der Bildschirm sind nur in diesem Browser auf diesem Gerät gespeichert (${(size / 1024).toFixed(0)} KB${lock.enabled() ? ', verschlüsselt' : ''}). ${account.enabled ? 'Mit einem Konto werden sie zusätzlich verschlüsselt auf dem Server abgelegt.' : 'Es gibt keinen Server und keine Anmeldung.'}</p>
+    <p class="muted">${account.enabled && account.status().state !== 'off' ? `Deine Daten (${(size / 1024).toFixed(0)} KB) liegen auf diesem Gerät${lock.enabled() ? ' verschlüsselt' : ''} und werden mit deinem Konto verschlüsselt auf allen angemeldeten Geräten abgeglichen.` : `Alle Lerngruppen, Hallenpläne, Quizfragen und der Bildschirm sind nur in diesem Browser auf diesem Gerät gespeichert (${(size / 1024).toFixed(0)} KB${lock.enabled() ? ', verschlüsselt' : ''}). ${account.enabled ? 'Mit einem Konto werden sie zusätzlich verschlüsselt auf dem Server abgelegt.' : 'Es gibt keinen Server und keine Anmeldung.'}`}</p>
     <div class="menu-grid">
       ${account.enabled ? `<button type="button" class="menu-item" data-m="account">${icon('user')}<span><b>${account.status().state === 'off' ? 'Konto &amp; Synchronisierung' : 'Konto · ' + esc(account.status().email)}</b><small>${account.status().state === 'off' ? 'Anmelden, um deine Daten verschlüsselt auf allen Geräten gleich zu halten – auch Handy und Tablet.' : 'Angemeldet – Daten werden verschlüsselt abgeglichen. Abmelden, Passwort ändern, Konto löschen.'}</small></span></button>` : ''}
       <button type="button" class="menu-item${lock.enabled() ? '' : ' recommend'}" data-m="lock">${icon('lock')}<span><b>${lock.enabled() ? 'App-Sperre · an' : 'App-Sperre einrichten (empfohlen)'}</b><small>${lock.enabled() ? esc(lock.describe()) : 'Daten auf diesem Gerät mit einem Passwort verschlüsseln. Nach einer Zeit ohne Bedienung sperrt sich die App.'}</small></span></button>
@@ -134,7 +134,7 @@ function menuDialog() {
       <button type="button" class="menu-item" data-m="export">${icon('download')}<span><b>Daten exportieren</b><small>Mit Passwort verschlüsselte Sicherungsdatei herunterladen – für ein anderes Gerät oder als Backup.</small></span></button>
       <button type="button" class="menu-item" data-m="import">${icon('upload')}<span><b>Importieren</b><small>Fragensätze, Hallenpläne, Lerngruppen oder eine Sicherung – Datei, eingefügter Text oder Zwischenablage.</small></span></button>
       <button type="button" class="menu-item" data-m="help">${icon('help')}<span><b>Hilfe &amp; Datenschutz</b><small>Kurzanleitung und Hinweise zur Datenspeicherung.</small></span></button>
-      <button type="button" class="menu-item danger" data-m="reset">${icon('trash')}<span><b>Alles zurücksetzen</b><small>Alle Daten auf diesem Gerät löschen und mit der Demo neu beginnen.</small></span></button>
+      <button type="button" class="menu-item danger menu-reset" data-m="reset">${icon('trash')}<span><b>Alles zurücksetzen</b><small>Alle Daten auf diesem Gerät löschen und mit der Demo neu beginnen.</small></span></button>
     </div>`,
     onOpen: (el, close) => {
       el.querySelector('[data-m=export]').onclick = () => { close(); exportDialog(); };
@@ -439,6 +439,8 @@ function tour({ force = false } = {}) {
 shell();
 theme.init(() => { if (document.querySelector('meta[name=theme-color]')) setThemeColor(); });
 addEventListener('hashchange', navigate);
+// Präsentieren (seit 2.84.0): bei Mausbewegung die Stundenleiste 3 s deutlich zeigen
+let moveT = 0; document.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || !document.body.classList.contains('presenting')) return; document.body.classList.add('kk-moved'); clearTimeout(moveT); moveT = setTimeout(() => document.body.classList.remove('kk-moved'), 3000); }, { passive: true });
 // „⋯“-Menüs (seit 2.82.0, details.kk-more): Klick daneben, auf einen Eintrag oder Esc schließt sie
 document.addEventListener('click', e => document.querySelectorAll('details.kk-more[open]').forEach(d => { if (!d.contains(e.target) || e.target.closest('.kk-menu button')) d.open = false; }));
 document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('details.kk-more[open]').forEach(d => { d.open = false; }); });

@@ -7,6 +7,7 @@
 // (seit 2.77.1, erzeugt mit tools/stunden-link.py) öffnet den Import mit Vorschau.
 import * as store from './store.js';
 import * as groups from './groups.js';
+import * as timetable from './timetable.js';
 import { uid } from './engine.js';
 import { esc, icon, todayISO, dialog, confirmDialog, toast } from './ui.js';
 import { mergeSteps, stepsFromText, stepNr, STEP_MAX } from './workformat.js';
@@ -38,6 +39,8 @@ export function mount(el) {
   root = el;
   try { sel = { ...sel, ...JSON.parse(localStorage.getItem(SEL_KEY) || '{}') }; } catch {}
   const q = new URLSearchParams(location.hash.split('?')[1] || '');
+  // seit 2.84.0: läuft gerade eine Stunde, deren Lerngruppe einen Arbeitsstand hat, diese vorwählen
+  if (!q.get('gruppe')) { const now = Date.now(), r = timetable.lessonsOn(now).find(x => x.gid && now >= x.start - 10 * 60000 && now < x.end && boardsOf(x.gid).length); if (r && r.gid !== sel.gid) sel = { ...sel, gid: r.gid, id: '' }; }
   if (q.get('gruppe')) { const n = q.get('gruppe').toLowerCase(), g = groups.list().find(x => x.name.toLowerCase() === n); if (g) sel = { ...sel, gid: g.id, id: '' }; }
   el.onclick = onClick;
   const off = store.subscribe(() => { const d = document.querySelector('dialog[open]'); if (d) d.addEventListener('close', () => setTimeout(draw), { once: true }); else draw(); });
@@ -106,7 +109,9 @@ function boardHtml(g, b) {
     }).join('')}<td class="work-sum"><span class="work-bar"><i style="width:${n ? Math.round(c / n * 100) : 0}%"></i></span><small>${c}/${n}</small></td></tr>`;
   }).join('');
   const foot = `<tr><th scope="row" class="muted small-text">fertig</th>${per.map(c => `<td class="work-foot ${c === kids.length && c ? 'all' : ''}">${c}</td>`).join('')}<td></td></tr>`;
-  return `${tools}<div class="card work-wrap"><table class="work-table"><thead><tr><th class="work-corner">${esc(b.title)}</th>${th}<th class="work-sum-h">Stand</th></tr></thead><tbody>${rows}</tbody><tfoot>${foot}</tfoot></table></div>
+  // seit 2.84.0: Schritte als Legende mit vollem Namen (die gedrehten Spaltenköpfe sind oft abgeschnitten)
+  const legend = `<ol class="work-legend">${b.steps.map((s, i) => `<li><b>${esc(stepNr(s, i))}</b> ${esc(s.t)}</li>`).join('')}</ol>`;
+  return `${tools}${legend}<div class="card work-wrap"><table class="work-table"><thead><tr><th class="work-corner">${esc(b.title)}</th>${th}<th class="work-sum-h">Stand</th></tr></thead><tbody>${rows}</tbody><tfoot>${foot}</tfoot></table></div>
     <p class="muted small-text work-hint">Orange umrandet: der nächste offene Schritt des Kindes. Ein Tipp auf einen Haken nimmt ihn wieder weg.</p>`;
 }
 

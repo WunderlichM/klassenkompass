@@ -345,7 +345,9 @@ function drawHome() {
         <div class="card">
           <h3>${icon('chart', 16)} Ergebnisse</h3>
           ${held.map(x => `<p class="notice">${icon('pause', 15)} Pausiert: ${esc(x.title)} nach Abschnitt ${x.part} · ${esc(x.className)}${x.date !== todayISO() ? ` · ${esc(displayDate(x.date))}` : ''} ${nextPart(x) && x.date === todayISO() ? `<button class="link" data-act="part-resume" data-id="${esc(x.id)}">Abschnitt ${nextPart(x)} starten</button> · ` : ''}<button class="link" data-act="part-finish" data-id="${esc(x.id)}">jetzt auswerten</button></p>`).join('')}
-          ${other.length ? other.map(x => `<p class="notice">Auf einem anderen Gerät läuft noch: ${esc(x.title)} · ${esc(x.className)} <button class="link" data-act="end-other" data-id="${esc(x.id)}">als beendet markieren</button></p>`).join('') : ''}
+          ${(() => { const old = other.filter(x => Date.now() - (x.at || 0) > 3 * 3600e3), fresh = other.filter(x => !old.includes(x));   // seit 2.84.0: ältere als 3 Std. in einer Zeile
+            return fresh.map(x => `<p class="notice">Auf einem anderen Gerät läuft noch: ${esc(x.title)} · ${esc(x.className)} <button class="link" data-act="end-other" data-id="${esc(x.id)}">als beendet markieren</button></p>`).join('')
+              + (old.length ? `<p class="notice muted-notice">${old.length === 1 ? `Ein älteres Quiz (${esc(old[0].title)})` : `${old.length} ältere Quiz`} auf einem anderen Gerät nicht beendet. <button class="link" data-act="end-others" data-ids="${esc(old.map(x => x.id).join(' '))}">${old.length === 1 ? 'Als beendet markieren' : 'Alle als beendet markieren'}</button></p>` : ''); })()}
           ${done.length ? `<ul class="result-list">${done.map(x => { const st = stats(x); return `<li><button class="result-row" data-act="result" data-id="${esc(x.id)}"><span class="r-date">${esc(displayDate(x.date))}</span><span class="r-title"><b>${esc(x.title)}</b><small>${esc(x.className)} · ${x.questions.length} Frage(n) · ${st.answered} Antworten</small></span><span class="r-score">${st.pct === null ? '–' : st.pct + ' %'}</span></button></li>`; }).join('')}</ul>` : `<p class="muted small-text">Noch keine Ergebnisse${c ? ' für diese Klasse' : ''}. Nach jedem Quiz erscheinen sie hier.</p>`}
         </div>
         ${c ? rankCard(c) : ''}
@@ -606,6 +608,7 @@ function onClick(e) {
     case 'start-quick': return start(true);
     case 'result': return resultDialog(b.dataset.id);
     case 'end-other': return store.update(s => finishIn(s, b.dataset.id));
+    case 'end-others': return store.update(s => b.dataset.ids.split(' ').forEach(id => finishIn(s, id)));
     case 'scan-remote': return scanRemote();
     // laufendes Quiz
     case 'prev': return go(-1);
