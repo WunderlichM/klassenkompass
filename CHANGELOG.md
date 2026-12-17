@@ -2,6 +2,10 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.81.2
+
+- **„Alle Hilfehefte“ als großer Knopf (Lehrkraft 17.12.2026: „mache den Button ‚Alle Hilfehefte‘ größer und besser sichtbar“):** Im geöffneten Heft steht oben ein deutlicher Knopf in der Bereichsfarbe mit Pfeil statt des kleinen Links (Hell und Dunkel). Kein neuer Datenstand.
+
 ## Neu in 2.81.1
 
 - **Hilfeheft-Kacheln einheitlich groß (Lehrkraft 17.12.2026: „mache die Hilfeheft-Kacheln einheitlich groß“):** Alle Kacheln der Übersicht haben dieselbe Höhe – Titelbild immer im selben Format, Name und Angaben in einer Zeile (zu lange enden mit „…“, der volle Name steht im Hinweis beim Darüberfahren), darunter genau zwei Zeilen Schritte. Kein neuer Datenstand.

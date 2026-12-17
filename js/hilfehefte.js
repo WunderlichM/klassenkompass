@@ -213,7 +213,7 @@ function heftHtml(b) {
       <button type="button" class="btn ghost sm" data-a="add" data-i="${i - 1}">${icon('plus', 14)} Schritt danach</button>
       <button type="button" class="btn primary sm" data-a="edit" data-i="${i - 1}">${icon('edit', 14)} Bearbeiten</button></div>`;
   return `<section class="page hh-page">
-    <div class="page-head"><div><p class="eyebrow"><button type="button" class="link" data-a="back">${icon('back', 13)} Alle Hilfehefte</button></p><h1>${esc(b.title)}<span class="dot">.</span></h1>
+    <div class="page-head"><div><button type="button" class="btn ghost hh-back" data-a="back">${icon('back', 18)} Alle Hilfehefte</button><h1>${esc(b.title)}<span class="dot">.</span></h1>
       <p class="sub hh-hsub">${metaChips(b)}<span>${b.pages.length} Schritte · ${b.pages.length + 1} Seiten. Seite antippen zum Bearbeiten.</span></p></div>
       <div class="head-btns">
         <button type="button" class="btn ghost" data-a="print" data-f="a4">${icon('print', 16)} Drucken A4</button>
