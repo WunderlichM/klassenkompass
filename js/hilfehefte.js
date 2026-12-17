@@ -217,7 +217,7 @@ function heftHtml(b) {
       <p class="sub hh-hsub">${metaChips(b)}<span>${b.pages.length} Schritte · ${b.pages.length + 1} Seiten. Seite antippen zum Bearbeiten.</span></p></div>
       <div class="head-btns">
         <button type="button" class="btn ghost" data-a="print" data-f="a4">${icon('print', 16)} Drucken A4</button>
-        <button type="button" class="btn ghost" data-a="print" data-f="a5">${icon('print', 16)} Drucken A5</button>
+        <button type="button" class="btn ghost" data-a="print" data-f="a5" title="Zwei Seiten je A4-Blatt, beidseitig: drucken, in der Mitte schneiden, Stapel aufeinanderlegen">${icon('print', 16)} Drucken A5</button>
         <button type="button" class="btn ghost" data-a="more">${icon('sliders', 16)} Mehr</button></div></div>
     <div class="hh-pages">${pages.map((h, i) => `<div class="hh-wrap">${bar(i)}${h}</div>`).join('')}</div>
   </section>`;
@@ -357,12 +357,22 @@ async function print(b, f) {
   const pgs = [...src.querySelectorAll('.hh-pg')].map(x => x.cloneNode(true));
   document.querySelector('.hh-print')?.remove();
   const host = document.createElement('div'); host.className = `hh-print ${f}`;
-  if (f === 'a5') for (let i = 0; i < pgs.length; i += 2) { const sh = document.createElement('div'); sh.className = 'hh-sheet'; sh.append(...pgs.slice(i, i + 2)); host.append(sh); }
+  // A5 wie a5_druck.py (Hilfeheft-Baukasten, seit 2.81.4): „Schneiden und Stapeln“ – S = ⌈N/4⌉ Blätter, Blatt b vorn oben 2b−1,
+  // unten 2S+2b−1, hinten oben 2b, unten 2S+2b. Beidseitig drucken (lange Kante), in der Mitte schneiden, oberen Stapel auf
+  // den unteren legen → Seiten 1 … N der Reihe nach. Schnittmarke am Rand der Vorderseiten.
+  if (f === 'a5') {
+    const S = Math.ceil(pgs.length / 4), at = n => pgs[n - 1] || Object.assign(document.createElement('div'), { className: 'hh-pg hh-blank' });
+    for (let b = 1; b <= S; b++) for (const [front, top, bottom] of [[true, 2 * b - 1, 2 * S + 2 * b - 1], [false, 2 * b, 2 * S + 2 * b]]) {
+      const sh = document.createElement('div'); sh.className = 'hh-sheet' + (front ? ' hh-front' : '');
+      sh.append(at(top), at(bottom)); host.append(sh);
+    }
+  }
   else host.append(...pgs);
   document.body.append(host);
   drive.hydrate(host);
   await Promise.all([...host.querySelectorAll('img')].map(i => i.complete && i.src ? 0 : new Promise(r => { i.onload = i.onerror = r; setTimeout(r, 4000); })));
   if (bad) toast(`${bad} Bild${bad === 1 ? '' : 'er'} nicht erreichbar – der Druck zeigt dort einen Hinweis.`, { kind: 'warn' });
+  else if (f === 'a5') toast('A5: beidseitig drucken (an der langen Kante spiegeln), Stapel in der Mitte schneiden, obere Hälften auf die unteren legen – fertig ist das Heft in der richtigen Reihenfolge.');
   document.body.classList.add('hh-printing');
   const done = () => { document.body.classList.remove('hh-printing'); host.remove(); removeEventListener('afterprint', done); };
   addEventListener('afterprint', done);

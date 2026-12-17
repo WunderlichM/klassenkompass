@@ -3719,7 +3719,10 @@ body.presenting .probe-badge { bottom: 4px; opacity: .55; }
   .hh-print.a4 .hh-pg { page: hhq; width: 297mm; height: 210mm; aspect-ratio: auto; break-after: page; }
   .hh-print.a5 .hh-sheet { page: hha5; width: 210mm; height: 297mm; break-after: page; display: flex; flex-direction: column; }
   .hh-print.a5 .hh-pg { width: 210mm; height: 148.5mm; aspect-ratio: auto; }
-  .hh-print.a5 .hh-pg + .hh-pg { border-top: .2mm dashed #bbb; }
+  .hh-print.a5 .hh-sheet { position: relative; }
+  .hh-print.a5 .hh-front::before, .hh-print.a5 .hh-front::after { content: ''; position: absolute; top: 148.5mm; width: 4mm; border-top: .15mm solid #666; z-index: 2; }
+  .hh-print.a5 .hh-front::before { left: 0; } .hh-print.a5 .hh-front::after { right: 0; }
+  .hh-print .hh-blank { background: #fff; box-shadow: none; }
   .hh-print .hh-pg:last-child, .hh-print .hh-sheet:last-child { break-after: auto; }
 }
 /* Hilfeheft-Seite als Folie (seit 2.80.0): die Seite so groß wie möglich, Seitenverhältnis A4 quer */
