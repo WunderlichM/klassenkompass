@@ -2,6 +2,10 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.81.5
+
+- **Stunden: Knopf „Unterlagen“ wie die anderen (Lehrkraft 17.12.2026: „der Ordner zu Drive ist ohne Schrift und kleiner, schaue, dass es einheitlich ist“):** Unter „Heute“ und in der Liste ist der Drive-Ordner jetzt ein beschrifteter Knopf „Unterlagen“ in derselben Größe wie „Starten“, „Ablauf“ und „Bearbeiten“; in der Liste ist auch „Ablauf“ beschriftet. Nur Herunterladen, Kopieren und Löschen bleiben kleine Symbole. Kein neuer Datenstand.
+
 ## Neu in 2.81.4
 
 - **Drucken A5 wie früher zum beidseitigen Drucken und Zusammenlegen (Lehrkraft 17.12.2026: „so kann ich die Hilfehefte nicht beidseitig drucken und zusammenfügen – schaue dir an, wie es davor gemacht wurde“):** Die Seiten werden jetzt wie mit `a5_druck.py` aus dem Hilfeheft-Baukasten angeordnet („Schneiden und Stapeln“): bei N Seiten ⌈N/4⌉ Blätter, Blatt b vorn oben Seite 2b−1 und unten 2S+2b−1, hinten oben 2b und unten 2S+2b (leere Felder am Ende bleiben weiß). Beidseitig drucken (lange Kante), den Stapel waagerecht in der Mitte schneiden, die oberen Hälften auf die unteren legen – dann liegen die Seiten 1 bis N der Reihe nach. Schnittmarken am Rand der Vorderseiten statt der gestrichelten Linie. Kein neuer Datenstand.
