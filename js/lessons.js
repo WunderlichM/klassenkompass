@@ -355,13 +355,18 @@ function teamsText(l) {
 export function flip(l) {
   if (!l) return;
   const s0 = hm(l.start);
-  dialog({ title: `Ablauf: ${l.title || 'Stunde'}`, wide: true, submit: null, cancel: 'Schließen', body: '<ol class="fl-list"></ol>',
-    onOpen: el => {
-      const list = el.querySelector('.fl-list'), w = Math.max(260, Math.min(900, (list.clientWidth || innerWidth - 72) - 4));
+  // seit 2.83.0 (Paket B): breiter Dialog mit Folien im Raster (2–4 je Zeile), Klick auf eine Folie startet dort
+  dialog({ title: `Ablauf: ${l.title || 'Stunde'}`, wide: true, submit: null, cancel: 'Schließen', body: '<p class="muted small-text fl-hint">Folie antippen = Stunde ab dieser Phase starten.</p><ol class="fl-list fl-grid"></ol>',
+    onOpen: (el, close) => {
+      el.classList.add('flip-dlg');
+      const list = el.querySelector('.fl-list'), full = Math.max(260, (list.clientWidth || innerWidth - 72) - 4), gap = 16;
+      const cols = Math.max(1, Math.min(4, Math.floor((full + gap) / (340 + gap)))), w = Math.floor((full - gap * (cols - 1)) / cols);
+      list.style.setProperty('--fl-cols', cols);
       let t = 0;
       list.innerHTML = l.phases.map((p, i) => { const at = s0 !== null ? fmtHM(s0 + t) : ''; t += p.min || 0;
         let pv = ''; try { pv = p.kind === 'gruppen' && teamsText(l) || previewHtml(buildPhase(l, i), { width: w }); } catch { pv = ''; }
-        return `<li class="fl-item"><p class="fl-head"><b>${at ? esc(at) + ' · ' : ''}${esc(titleOf(p))}</b><span class="muted">${p.min || 0} Min.</span></p>${pv}</li>`; }).join('');
+        return `<li class="fl-item"><p class="fl-head"><b><span class="fl-no">${i + 1}</span>${at ? esc(at) + ' · ' : ''}${esc(titleOf(p))}</b><span class="muted">${p.min || 0} Min.</span></p><button type="button" class="fl-go" data-i="${i}" title="Stunde ab hier starten">${pv}</button></li>`; }).join('');
+      list.onclick = e => { const b = e.target.closest('.fl-go'); if (!b) return; close(); present(l, Number(b.dataset.i)); };
       images.hydrate(el); el.querySelectorAll('.hall-mini').forEach(hall.hydrateSvg);
     } });
 }
@@ -451,7 +456,7 @@ export function navClick(b) {
 export function clockTick() {}   // seit 2.46.2 kein automatisches Weiterblättern mehr – weiter nur per Klick, Taste oder Leiste
 
 // ---------- Bereich ----------
-let root = null, editing = null, offStore = null, tab = null, week = 0, pending = null;
+let root = null, editing = null, offStore = null, tab = null, week = 0, pending = null, listGid = null;   // listGid: Filter der Liste (seit 2.83.0, null = alle)
 const VIEW_KEY = 'klassenkompass.lessonsView';
 // Von außen (Startseite Heute): neue Stunde planen bzw. eine Stunde bearbeiten
 export function plan(o = {}) { pending = { plan: o }; if (root) consume(); else location.hash = '#/stunden'; }
@@ -481,7 +486,7 @@ function sortKey(l) { return (l.date || '9999') + ' ' + (l.start || ''); }
 function lessonRow(l) {
   const g = groupName(l), sum = l.phases.reduce((a, p) => a + (p.min || 0), 0);
   return `<li class="ls-row" data-id="${esc(l.id)}"><div class="ls-meta"><b>${esc(dateLabel(l.date))}${l.start ? ' · ' + esc(l.start) : ''}</b><span>${esc(g || 'ohne Lerngruppe')}</span></div>
-    <div class="ls-main"><b>${esc(l.title || 'Stunde')}</b><span class="muted">${l.phases.length} Phasen · ${sum} Min. · ${esc(l.phases.map(titleOf).slice(0, 6).join(' · '))}${l.phases.length > 6 ? ' …' : ''}</span></div>
+    <div class="ls-main"><b>${esc(l.title || 'Stunde')}</b><span class="muted">${l.phases.length} Phasen · ${sum} Min.</span></div>
     <div class="ls-act"><button type="button" class="btn ${l.date === todayISO() ? 'primary' : 'ghost'} sm" data-a="present" title="Wie in PowerPoint: Klick, Leertaste oder → weiter, ← zurück">${icon('play', 14)} Starten</button><button type="button" class="btn ghost sm" data-a="flip" title="Ablauf: alle Folien untereinander ansehen">${icon('list', 14)} Ablauf</button><button type="button" class="btn ghost sm" data-a="folder" title="${l.folder ? 'Ordner mit den Unterlagen öffnen (Google Drive)' : 'Unterlagen in Google Drive suchen (Ordner mit dem Datum)'}">${icon('folder', 14)} Unterlagen</button><button type="button" class="btn ghost sm" data-a="edit">${icon('edit', 14)} Bearbeiten</button>${moreMenu('<button type="button" data-a="dl">' + icon('download', 15) + ' Folien herunterladen</button><button type="button" data-a="copy">' + icon('layers', 15) + ' Kopieren</button><button type="button" class="danger-text" data-a="del">' + icon('trash', 15) + ' Löschen</button>')}</div></li>`;
 }
 // Unterlagen der Stunde (seit 2.50.0): gespeicherter Link zum Ordner, sonst die Suche in Google Drive nach dem Datum
@@ -538,14 +543,24 @@ function draw() {
   const today = todayISO(), all = [...data().list].sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
   const sec = (t, list, open = true) => list.length ? `<details class="ls-sec" ${open ? 'open' : ''}><summary>${t} <span class="badge">${list.length}</span></summary><ul class="ls-list">${list.map(lessonRow).join('')}</ul></details>` : '';
     const open = todayView.openCount();
-    const tabs = `<div class="seg ls-tabs" role="tablist">${[['heute', 'Heute', 'play'], ['week', 'Woche', 'clock'], ['list', 'Liste', 'list']].map(([k, t, ic]) => `<button type="button" role="tab" class="${tab === k ? 'on' : ''}" aria-selected="${tab === k}" data-a="tab" data-tab="${k}">${icon(ic, 15)} ${t}${k === 'week' && open ? ` <span class="badge warn" title="Noch nicht geplant (bis Freitag)">${open}</span>` : ''}</button>`).join('')}</div>`;
-  const next = all.filter(l => l.date >= today), none = all.filter(l => !l.date), past = all.filter(l => l.date && l.date < today).reverse();
+    const tabs = `<div class="seg ls-tabs" role="tablist">${[['heute', 'Heute', 'play'], ['week', 'Woche', 'calendar'], ['list', 'Liste', 'list']].map(([k, t, ic]) => `<button type="button" role="tab" class="${tab === k ? 'on' : ''}" aria-selected="${tab === k}" data-a="tab" data-tab="${k}">${icon(ic, 15)} ${t}${k === 'week' && open ? ` <span class="badge warn" title="Noch nicht geplant (bis Freitag)">${open}</span>` : ''}</button>`).join('')}</div>`;
+  const next0 = all.filter(l => l.date >= today), none0 = all.filter(l => !l.date), past = all.filter(l => l.date && l.date < today).reverse();
+  // seit 2.83.0 (Paket B): Liste nach Lerngruppe filtern und nach Kalenderwochen gliedern
+  const gKey = l => l.gid || '', gl = [...new Map([...next0, ...none0].map(l => [gKey(l), groupName(l) || 'ohne Lerngruppe'])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'de'));
+  if (listGid !== null && !gl.some(([k]) => k === listGid)) listGid = null;
+  const flt = l => listGid === null || gKey(l) === listGid, next = next0.filter(flt), none = none0.filter(flt);
+  const filt = gl.length > 1 ? `<div class="sv-chips ls-filter" role="group" aria-label="Lerngruppe"><button type="button" class="chip ${listGid === null ? 'on' : ''}" data-a="lgf" data-gid="*">Alle <small>${next0.length + none0.length}</small></button>${gl.map(([k, n]) => `<button type="button" class="chip ${listGid === k ? 'on' : ''}" data-a="lgf" data-gid="${esc(k)}">${esc(n)} <small>${[...next0, ...none0].filter(l => gKey(l) === k).length}</small></button>`).join('')}</div>` : '';
+  const kwOf = iso => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7)); const j = new Date(d.getFullYear(), 0, 4); return 1 + Math.round(((d - j) / 864e5 - 3 + ((j.getDay() + 6) % 7)) / 7); };
+  const monOf = iso => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; };
+  const byWeek = list => { const m = new Map(); list.forEach(l => { const k = isoOf(monOf(l.date)); if (!m.has(k)) m.set(k, []); m.get(k).push(l); }); return [...m].map(([mo, ls]) => { const fr = new Date(mo + 'T12:00:00'); fr.setDate(fr.getDate() + 4);
+    return `<h3 class="ls-grp ls-kw">KW ${kwOf(mo)} <small class="muted">${esc(dateLabel(mo))} – ${esc(dateLabel(isoOf(fr)))}${mo === isoOf(monOf(today)) ? ' · diese Woche' : ''}</small></h3><ul class="ls-list">${ls.map(lessonRow).join('')}</ul>`; }).join(''); };
+  const secW = (t, list) => list.length ? `<details class="ls-sec" open><summary>${t} <span class="badge">${list.length}</span></summary>${byWeek(list)}</details>` : '';
   root.innerHTML = `<section class="page lessons-page">
     <div class="page-head"><div><p class="eyebrow">${esc(new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }))}</p><h1>Stunden<span class="dot">.</span></h1>
       <p class="sub">${esc(todayView.sub()) || 'Planen, starten, bearbeiten.'}</p></div>
       <div class="head-btns"><button type="button" class="btn ghost" data-a="tt" title="Stundenplan eintragen oder ändern" aria-label="Stundenplan">${icon('clock', 16)}<span class="ls-btxt"> Stundenplan</span></button><button type="button" class="btn ghost" data-a="blocks" title="Texte für Ankommen, Aufräumen, Dienste …" aria-label="Bausteine">${icon('list', 16)}<span class="ls-btxt"> Bausteine</span></button><button type="button" class="btn ghost" data-a="import" title="Stunden importieren" aria-label="Importieren">${icon('upload', 16)}<span class="ls-btxt"> Importieren</span></button><button type="button" class="btn primary" data-a="new">${icon('plus', 16)} Neue Stunde</button></div></div>
     ${tabs}
-    ${tab === 'heute' ? todayView.body() : tab === 'week' ? weekHtml(all) : all.length ? sec('Geplant · ab heute', next) + sec('Ohne Datum', none) + archiveHtml(past)
+    ${tab === 'heute' ? todayView.body() : tab === 'week' ? weekHtml(all) : all.length ? filt + (next.length || none.length ? secW('Geplant · ab heute', next) + sec('Ohne Datum', none) : '<p class="muted">Keine geplante Stunde für diese Lerngruppe.</p>') + archiveHtml(past)
       : `<div class="card ls-empty"><p><b>Noch keine Stunde.</b> „Neue Stunde“ legt eine Stunde mit dem üblichen Ablauf an (Ankommen, Heute im Angebot, Check-in, Vor der praktischen Arbeit, Arbeitsphase, Aufräumen + Dienste, Abschluss) – Phasen lassen sich ändern, verschieben, löschen und ergänzen.</p><p class="muted small-text">Steht eine Stunde für heute im Stundenplan, öffnet die Leiste „Jetzt“ sie direkt.</p></div>`}
   </section>`;
 }
@@ -572,10 +587,11 @@ function weekHtml(all) {
       // seit 2.78.0: nach Beginn „Gehalten?“ bzw. „✓ gehalten“ (Stoffverteilungsplan, stoffplan.heldClick)
       const hs = r.gid && Date.now() >= r.start ? stoff.heldState(r.gid, iso) : null;
       const held = hs ? `<button type="button" class="link small-text wk-held ${hs.held ? 'on' : ''}" data-a="${hs.held ? 'unheld' : 'held'}" data-gid="${esc(r.gid)}" data-date="${iso}" title="${hs.held ? 'Im Stoffverteilungsplan als gehalten eingetragen – antippen nimmt es zurück' : 'Im Stoffverteilungsplan als gehalten eintragen'}">${icon('check', 12)} ${hs.held ? 'gehalten' : 'gehalten?'}</button>` : '';
-      return `<div class="wk-slot ${l ? 'planned' : 'open'}" ${l ? `data-id="${esc(l.id)}"` : ''}>
+      const missedSlot = !l && iso < today;
+      return `<div class="wk-slot ${l ? 'planned' : missedSlot ? 'missed' : 'open'}" ${l ? `data-id="${esc(l.id)}"` : ''}>
         <span class="wk-time">${r.a}.${r.b > r.a ? '–' + r.b + '.' : ''} · ${hmOf(r.start)}</span><b class="wk-what">${esc(timetable.labelOf(r))}</b>
         ${l ? `<button type="button" class="wk-les" data-a="edit" title="Bearbeiten">${esc(l.title || 'Stunde')}<small>${l.phases.length} Phasen · ${sum(l)} Min.</small></button><span class="wk-btns"><button type="button" class="icon-btn xs" data-a="folder" title="Unterlagen in Google Drive">${icon('folder', 13)}</button><button type="button" class="icon-btn xs" data-a="present" title="Stunde starten">${icon('play', 13)}</button></span>`
-          : `${svp ? `<small class="wk-svp" title="Laut Stoffverteilungsplan">${esc(svp)}</small>` : ''}<button type="button" class="link wk-plan" data-a="plan" data-date="${iso}" data-gid="${esc(r.gid || '')}" data-subject="${esc(r.subject || '')}" data-start="${hmOf(r.start)}" data-title="${esc(svp.startsWith('Entfällt') ? '' : svp)}">${icon('plus', 13)} planen</button>`}${held}
+          : `${svp ? `<small class="wk-svp" title="Laut Stoffverteilungsplan">${esc(svp)}</small>` : ''}${missedSlot ? '<small class="wk-missed">nicht geplant</small>' : ''}<button type="button" class="link wk-plan${missedSlot ? ' muted' : ''}" data-a="plan" data-date="${iso}" data-gid="${esc(r.gid || '')}" data-subject="${esc(r.subject || '')}" data-start="${hmOf(r.start)}" data-title="${esc(svp.startsWith('Entfällt') ? '' : svp)}">${icon('plus', 13)} planen</button>`}${held}
       </div>`;
     }).join('');
     const extra = all.filter(x => x.date === iso && !used.has(x.id)).map(l => `<div class="wk-slot planned" data-id="${esc(l.id)}"><span class="wk-time">${l.start ? esc(l.start) : 'ohne Zeit'}</span><b class="wk-what">${esc(groupName(l) || 'ohne Lerngruppe')}</b><button type="button" class="wk-les" data-a="edit">${esc(l.title || 'Stunde')}<small>${l.phases.length} Phasen · ${sum(l)} Min.</small></button><span class="wk-btns"><button type="button" class="icon-btn xs" data-a="folder" title="Unterlagen in Google Drive">${icon('folder', 13)}</button><button type="button" class="icon-btn xs" data-a="present" title="Stunde starten">${icon('play', 13)}</button></span></div>`).join('');
@@ -615,6 +631,8 @@ function phasePreview(l, i, width = 336) {
   try { return previewHtml(buildPhase(l, i), { width }); } catch { return ''; }
 }
 let pvT = 0;
+// Editor übersichtlicher (seit 2.82.1… 2.83.0): eingeklappte Phasen und geöffnete Link-Felder (nur für diese Sitzung, nicht gespeichert)
+const folded = new Set(), linkOpen = new Set();
 function refreshPreview(i) {
   clearTimeout(pvT);
   pvT = setTimeout(() => { const el = root?.querySelector(`.ph-card[data-i="${i}"] .ph-pv`); if (el && editing) { el.innerHTML = phasePreview(editing, i); images.hydrate(el); } }, 200);
@@ -627,6 +645,12 @@ function longLines(p) {
   const long = fields.flatMap(k => textLines(p[k] || '')).filter(t => !/^(→|->)/.test(t) && words(t) > (/\?$/.test(t) ? WORDS_MAX + 2 : WORDS_MAX));
   return long.length ? `<p class="ph-long small-text">${icon('help', 13)} ${long.length === 1 ? 'Eine Zeile hat' : `${long.length} Zeilen haben`} mehr als ${WORDS_MAX} Wörter – als Stichpunkt kürzen: „${esc(long[0].slice(0, 60))}${long[0].length > 60 ? '…' : ''}“</p>` : '';
 }
+// zur Phase scrollen, unter der festen Leiste (Kopfzeile + Editorleiste)
+function jumpTo(i) {
+  const el = root?.querySelector(`#ph-${i}`), bar = root?.querySelector('.ls-edbar'); if (!el) return;
+  const top = el.getBoundingClientRect().top + scrollY - (bar ? bar.getBoundingClientRect().bottom - Math.max(0, bar.getBoundingClientRect().top) + (parseFloat(getComputedStyle(bar).top) || 0) : 0) - 10;
+  scrollTo({ top, behavior: 'smooth' });
+}
 function drawEditor() {
   const l = editing, list = groups.list(), sum = l.phases.reduce((a, p) => a + (p.min || 0), 0);
   const slot = l.date && l.gid ? timetable.lessonsOn(new Date(l.date + 'T12:00:00').getTime()).find(r => r.gid === l.gid) : null;
@@ -635,9 +659,10 @@ function drawEditor() {
   const phaseCard = (p, i) => {
     const K = KINDS[p.kind], f = Object.entries(K.fields);
     const ph = k => (K.block && k === 'must' ? block(K.block) : p.kind === 'aufraeumen' && k === 'extra' ? block('dienste') : '');
-    return `<li class="ph-card fam-${K.fam}" data-i="${i}">
+    const fold = folded.has(p.id);
+    return `<li class="ph-card fam-${K.fam}${fold ? ' folded' : ''}" data-i="${i}" id="ph-${i}">
       <button type="button" class="ph-pv" data-p="show" title="So sieht die Folie aus – antippen zum Zeigen">${phasePreview(l, i)}</button>
-      <div class="ph-head"><span class="ph-no">${i + 1}</span>
+      <div class="ph-head"><button type="button" class="icon-btn xs ph-fold" data-p="fold" aria-expanded="${!fold}" title="${fold ? 'Aufklappen' : 'Zuklappen'}">${icon(fold ? 'down' : 'up', 14)}</button><span class="ph-no">${i + 1}</span>
         <select class="select sm" data-f="kind">${ADD_ORDER.map(k => [k, KINDS[k]]).map(([k, v]) => `<option value="${k}" ${k === p.kind ? 'selected' : ''}>${v.label}</option>`).join('')}</select>
         <input class="input sm" data-f="title" maxlength="60" value="${esc(p.title)}" placeholder="${esc(K.label)}">
         <label class="ph-min"><input class="input sm" type="number" min="0" max="240" data-f="min" value="${p.min}"> Min.</label>
@@ -654,7 +679,8 @@ function drawEditor() {
       ${p.kind === 'heft' ? (b => `<label class="field ph-inline">Hilfeheft<select class="select sm" data-f="set"><option value="">– passend zum Titel der Stunde${b && !p.set ? ` (${esc(b.title)})` : ''} –</option>${hefte.heftTitles().map(t => `<option ${t === p.set ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label><p class="muted small-text">${b ? `Zeigt ${hefte.pagesOf(b, p.must).map(k => k ? 'Schritt ' + k : 'Titelseite').join(', ')} aus „${esc(b.title)}“ als Folie – „Weiter“ blättert Seite für Seite, danach kommt die nächste Phase.` : 'Noch kein passendes Hilfeheft – unter Mehr → Hilfehefte anlegen oder importieren.'}</p>`)(hefte.heftFor(p.set, p.title, l.title)) : ''}
       ${p.kind === 'spiel' ? `<label class="field ph-inline">Hallenplan<select class="select sm" data-f="hall"><option value="">– ohne Hallenplan –</option>${hall.planList().map(x => `<option value="${esc(x.id)}" ${x.id === p.hall ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select></label>` : ''}
       ${p.kind === 'gruppen' ? `<label class="field ph-inline">Ansicht<select class="select sm" data-f="view"><option value="plan" ${p.view === 'plan' ? 'selected' : ''}>Fester Sitzplan im Raum</option><option value="tische" ${!p.view || p.view === 'tische' ? 'selected' : ''}>Gruppentische (gemischt)</option><option value="teams" ${p.view === 'teams' ? 'selected' : ''}>Teams (z. B. vor Jeopardy)</option></select></label><p class="muted small-text">Zeigt die Lerngruppe der Stunde. Namen antippen = fehlt heute; Tische und Teams passen sich an.</p>` : ''}
-      ${KINDS[p.kind]?.slide ? `<label class="field ph-inline">Link <small class="muted">(Video in Google Drive oder YouTube läuft direkt auf der Folie, sonst Knopf „Öffnen“)</small><input class="input sm" type="url" data-f="url" value="${esc(p.url || '')}" placeholder="https://drive.google.com/file/d/…"></label>` : ''}
+      ${KINDS[p.kind]?.slide && !p.url && !linkOpen.has(p.id) ? `<button type="button" class="link small-text ph-addlink" data-p="link">${icon('plus', 13)} Video oder Link</button>` : ''}
+      ${KINDS[p.kind]?.slide && (p.url || linkOpen.has(p.id)) ? `<label class="field ph-inline">Link <small class="muted">(Video in Google Drive oder YouTube läuft direkt auf der Folie, sonst Knopf „Öffnen“)</small><input class="input sm" type="url" data-f="url" value="${esc(p.url || '')}" placeholder="https://drive.google.com/file/d/…"></label>` : ''}
       ${p.kind === 'text' ? `<label class="check"><input type="checkbox" data-f="build" ${p.cur >= 0 ? 'checked' : ''}> Bilder Stück für Stück einblenden (stiller Impuls)</label>` : ''}${p.kind === 'bild' ? `<label class="check"><input type="checkbox" data-f="grid" ${p.grid ? 'checked' : ''}> Kariert wie ein Tafelbild</label> <label class="check"><input type="checkbox" data-f="build" ${p.cur >= 0 ? 'checked' : ''}> Stück für Stück einblenden (stiller Impuls)</label><small class="muted">Bilder als Ebenen gleicher Größe (transparente PNG): jeder Klick legt das nächste darüber, danach erscheint der Text.</small>` : ''}
       ${longLines(p)}
       ${p.kind === 'checkin' ? '<p class="muted small-text">Ohne Text zieht das Objekt beim Zeigen einen Check-in mit Bild (Stimmungsbild und Frage im Wechsel). Auf dem Bildschirm wechselt „Zufall“ ihn; am Zahnrad wählst du nach Kategorie.</p>' : ''}
@@ -664,7 +690,9 @@ function drawEditor() {
   const sets = [...(store.get().quiz.sets || []).map(t => t.title), ...(store.get().quiz.boards || []).map(b => b.title)];
   root.innerHTML = `<section class="page lessons-page ls-edit">
     <div class="page-head"><div><p class="eyebrow">Stunden · ${data().list.some(x => x.id === l.id) ? 'bearbeiten' : 'neu'}</p><h1>${esc(l.title || 'Neue Stunde')}<span class="dot">.</span></h1></div>
-      <div class="head-btns"><button type="button" class="btn ghost" data-a="cancel">Abbrechen</button><button type="button" class="btn ghost" data-a="ed-dl" title="Folien herunterladen (PDF oder JPG)">${icon('download', 16)} Folien</button><button type="button" class="btn ghost" data-a="save-show">${icon('play', 16)} Speichern und zeigen</button><button type="button" class="btn primary" data-a="save">${icon('check', 16)} Speichern</button></div></div>
+</div>
+    <div class="ls-edbar"><div class="ls-edrow"><span class="ls-edsum ${avail !== null && sum > avail ? 'warn' : ''}">${l.phases.length} Phasen · ${sum} Min.${avail !== null ? ` von ${avail}` : ''}${end ? ` · Ende ${end}` : ''}</span><span class="head-btns"><button type="button" class="btn ghost" data-a="cancel">Abbrechen</button><button type="button" class="btn ghost" data-a="ed-dl" title="Folien herunterladen (PDF oder JPG)">${icon('download', 16)} Folien</button><button type="button" class="btn ghost" data-a="save-show">${icon('play', 16)} Speichern und zeigen</button><button type="button" class="btn primary" data-a="save">${icon('check', 16)} Speichern</button></span></div>
+      ${l.phases.length ? `<div class="ph-jumps" role="navigation" aria-label="Zu Phase springen">${l.phases.map((p, i) => `<button type="button" class="ph-jump fam-${KINDS[p.kind].fam}${folded.has(p.id) ? ' folded' : ''}" data-jump="${i}" title="Zu Phase ${i + 1} springen">${i + 1} ${esc((p.title || KINDS[p.kind].label).slice(0, 22))} <small>${p.min}'</small></button>`).join('')}<button type="button" class="link small-text ph-foldall" data-a="fold-all">${l.phases.every(p => folded.has(p.id)) ? 'Alle aufklappen' : 'Alle zuklappen'}</button></div>` : ''}</div>
     <div class="card ls-form">
       <div class="ls-grid">
         <label class="field">Datum<input class="input" type="date" data-l="date" value="${esc(l.date)}"></label>
@@ -683,6 +711,7 @@ function drawEditor() {
     <datalist id="ls-sets">${sets.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
   </section>`;
   images.hydrate(root);
+  const tb = document.querySelector('.topbar'); root.style.setProperty('--ed-top', (tb && getComputedStyle(tb).position === 'sticky' ? tb.offsetHeight : 0) + 'px');
 }
 function onInput(e) {
   if (!editing && e.target.dataset?.a === 'archq') return filterArchive(e.target.value);
@@ -721,6 +750,10 @@ async function onClick(e) {
     if (b.dataset.p === 'up' && i > 0) { [ps[i - 1], ps[i]] = [ps[i], ps[i - 1]]; return drawEditor(); }
     if (b.dataset.p === 'down' && i < ps.length - 1) { [ps[i + 1], ps[i]] = [ps[i], ps[i + 1]]; return drawEditor(); }
     if (b.dataset.p === 'del') { ps.splice(i, 1); return drawEditor(); }
+    if (b.dataset.p === 'fold') { const id = ps[i].id; folded.has(id) ? folded.delete(id) : folded.add(id); return drawEditor(); }
+    if (b.dataset.p === 'link') { linkOpen.add(ps[i].id); drawEditor(); root.querySelector(`#ph-${i} [data-f=url]`)?.focus(); return; }
+    if (b.dataset.jump) { const j = Number(b.dataset.jump); if (folded.delete(ps[j].id)) drawEditor(); jumpTo(j); return; }
+    if (b.dataset.a === 'fold-all') { const all = ps.every(p => folded.has(p.id)); ps.forEach(p => all ? folded.delete(p.id) : folded.add(p.id)); return drawEditor(); }
     if (b.dataset.p === 'save-muster') return saveMusterDialog(ps[i]);
     if (b.dataset.p === 'img-del') { ps[i].imgs[Number(b.dataset.k)] = ''; return drawEditor(); }
     if (b.dataset.p === 'img') {
@@ -750,6 +783,7 @@ async function onClick(e) {
   const row = b.closest('[data-id]'), l = row ? byId(row.dataset.id) : null;
   switch (b.dataset.a) {
     case 'new': editing = blank(); return drawEditor();
+    case 'lgf': listGid = b.dataset.gid === '*' ? null : b.dataset.gid; return draw();
     case 'tab': tab = b.dataset.tab; try { localStorage.setItem(VIEW_KEY, tab); } catch {} history.replaceState(null, '', tab === 'heute' ? '#/heute' : '#/stunden'); return draw();
     case 'to-week': tab = 'week'; week = 0; try { localStorage.setItem(VIEW_KEY, tab); } catch {} history.replaceState(null, '', '#/stunden'); draw(); return scrollTo(0, 0);   // seit 2.74.0 von „Heute“ aus
     case 'wk': week = b.dataset.d === '0' ? 0 : week + Number(b.dataset.d); return draw();

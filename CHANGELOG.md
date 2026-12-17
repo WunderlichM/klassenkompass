@@ -2,6 +2,16 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.83.0
+
+- **Stunden übersichtlicher (Lehrkraft 17.12.2026, Paket B der Vorschläge „KlassenKompass übersichtlicher“):**
+  - **Stunde bearbeiten:** Oben steht eine feste Leiste, die beim Scrollen bleibt – Phasen, Minuten, Ende, „Abbrechen“, „Folien“, „Speichern und zeigen“, „Speichern“ – und darunter je Phase eine Sprungmarke (Nummer, Name, Minuten). Jede Phase lässt sich mit dem Pfeil links zuklappen (nur die Kopfzeile bleibt), „Alle zuklappen“ klappt alle auf einmal. Das Feld „Link (Video …)“ erscheint erst über „+ Video oder Link“ oder wenn schon ein Link eingetragen ist.
+  - **Ablauf:** breiter Dialog mit den Folien im Raster (2–4 je Zeile, je nach Bildschirm) statt einer schmalen Spalte; eine Folie antippen startet die Stunde ab dieser Phase.
+  - **Liste:** gegliedert nach Kalenderwochen („KW 51 · diese Woche“), oben ein Filter nach Lerngruppe (bei mehr als einer), ohne die lange Phasenkette.
+  - **Woche:** eigenes Kalendersymbol (vorher dieselbe Uhr wie „Stundenplan“), Schrift eine Stufe größer; vergangene Stunden ohne Planung stehen grau als „nicht geplant“ statt orange „planen“.
+  - **Heute:** vorbei gegangene Stunden sind kompakt (ohne Hinweise), „Stunde starten“ ist dort nicht mehr gefüllt.
+- Kein neuer Datenstand.
+
 ## Neu in 2.82.0
 
 - **Knöpfe, Umschalter und Begriffe einheitlich (Lehrkraft 17.12.2026: „überlege dir, wie man es noch weiter verbessern und übersichtlicher gestalten kann“, Paket A):** Alle Umschalter mit wenigen festen Möglichkeiten sehen jetzt gleich aus – Heute/Woche/Liste, Sitzordnung/Teams, Kartenquiz/Jeopardy, Klasse in den Hilfeheften, Fach im Stoffverteilungsplan, Einzeln/Bis hier im Arbeitsstand, Turniere: graue Leiste, die gewählte Möglichkeit gefüllt in der Bereichsfarbe, überall gleich hoch (Hell und Dunkel). Lerngruppen und Pläne stehen als Chips in derselben Höhe.

@@ -3764,3 +3764,40 @@ body.presenting .probe-badge { bottom: 4px; opacity: .55; }
 .kk-menu > button:hover { background: var(--soft); }
 .kk-menu > button.danger-text { color: var(--danger); }
 [data-theme="dark"] .kk-menu { box-shadow: 0 16px 34px -14px rgba(0,0,0,.7); }
+/* Stunden-Editor übersichtlicher (seit 2.83.0, Paket B): feste Leiste mit Speichern und Sprungmarken, Phasen einklappbar */
+.ls-edbar { position: sticky; top: var(--ed-top, 0px); z-index: 15; margin: -6px 0 14px; padding: 10px 12px; background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 24px -20px rgba(0,0,0,.5); display: grid; gap: 8px; }
+.ls-edrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ls-edrow .head-btns { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.ls-edsum { font-weight: 700; font-size: 14px; } .ls-edsum.warn { color: var(--danger); }
+.ph-jumps { display: flex; gap: 5px; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; align-items: center; }
+.ph-jump { --fam: #557a3e; flex: none; display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line); border-left: 4px solid var(--fam); background: var(--surface); color: var(--ink); border-radius: 8px; padding: 4px 9px; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.ph-jump small { color: var(--muted); font-weight: 500; } .ph-jump:hover { background: var(--soft); }
+.ph-jump.folded { opacity: .7; }
+.ph-foldall { flex: none; margin-left: 6px; }
+.ph-card { scroll-margin-top: calc(var(--ed-top, 0px) + 120px); }
+.ph-fold { margin-right: -2px; }
+.ph-card.folded { padding-bottom: 8px; }
+.ph-card.folded > :not(.ph-head):not(.ph-pv) { display: none; }
+.ph-card.folded > .ph-pv { display: none; }
+.ph-addlink { display: inline-flex; align-items: center; gap: 4px; justify-self: start; }
+@media (max-width: 700px) { .ls-edrow .head-btns { margin-left: 0; } }
+/* Ablauf-Dialog als Raster (seit 2.83.0) */
+dialog.modal.wide.flip-dlg { width: min(1480px, calc(100vw - 40px)); }
+.fl-grid { display: grid; grid-template-columns: repeat(var(--fl-cols, 2), minmax(0, 1fr)); gap: 18px 16px; }
+.fl-grid .fl-item { min-width: 0; }
+.fl-head .fl-no { display: inline-grid; place-items: center; min-width: 22px; height: 22px; margin-right: 7px; padding: 0 5px; border-radius: 99px; background: var(--accent); color: #fff; font-size: 12px; }
+.fl-go { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 10px; overflow: hidden; transition: transform .12s, box-shadow .15s; text-align: left; color: inherit; }
+.fl-go:hover { transform: translateY(-2px); box-shadow: 0 10px 22px -12px rgba(0,0,0,.45); }
+.fl-hint { margin: -4px 0 12px; }
+/* Liste nach Kalenderwochen mit Filter (seit 2.83.0) */
+.ls-filter { margin: 4px 0 6px; } .ls-filter .chip small { color: inherit; opacity: .7; font-weight: 500; }
+.ls-kw { margin: 14px 2px 6px; font-size: 14px; display: flex; gap: 8px; align-items: baseline; } .ls-kw small { font-weight: 500; }
+.ls-sec > .ls-kw:first-of-type { margin-top: 6px; }
+/* Woche: vergangene Stunde ohne Planung grau, Schrift eine Stufe größer */
+.wk-slot.missed { border-left-color: var(--line); background: transparent; } .wk-missed { color: var(--muted); font-size: 12.5px; }
+.wk-plan.muted { color: var(--muted); font-weight: 500; font-size: 12.5px; }
+.wk-slot { font-size: 14px; } .wk-time { font-size: 12.5px; } .wk-what { font-size: 14.5px; } .wk-les small { font-size: 12.5px; } .wk-day h3 { font-size: 15px; }
+/* Heute: vorbei = kompakt und gedämpft */
+.td-list:not(.td-hero) .td-slot.past { padding-top: 7px; padding-bottom: 7px; }
+.td-slot.past .td-warn, .td-slot.past .td-svp, .td-slot.past .td-time span { display: none; }
+.td-slot.past .td-time b { font-size: 16px; } .td-slot.past .td-main h3 { font-size: 15px; }

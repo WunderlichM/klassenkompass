@@ -34,7 +34,7 @@ function slotHtml(r, iso, now, big, hero = false) {
   if (l) {
     info = `<p class="td-les"><b>${esc(l.title || 'Stunde')}</b><span class="muted">${l.phases.length} Phasen · ${sum(l)} Min.</span></p>
       ${svpHtml}${warnHtml(l, Math.round((r.end - r.start) / 60000))}`;
-    act = `<button type="button" class="btn ${big && !(state === 'past' && hs && !hs.held) ? 'primary' : 'ghost'} sm" data-a="start" data-id="${esc(l.id)}">${icon('play', 14)} Stunde starten</button><button type="button" class="btn ghost sm" data-a="flip" data-id="${esc(l.id)}">${icon('list', 14)} Ablauf</button><button type="button" class="btn ghost sm" data-a="folder" data-id="${esc(l.id)}" title="${l.folder ? 'Ordner mit den Unterlagen öffnen (Google Drive)' : 'Unterlagen in Google Drive suchen'}">${icon('folder', 14)} Unterlagen</button><button type="button" class="btn ghost sm" data-a="edit" data-id="${esc(l.id)}">${icon('edit', 14)} Bearbeiten</button>`;
+    act = `<button type="button" class="btn ${big && state !== 'past' ? 'primary' : 'ghost'} sm" data-a="start" data-id="${esc(l.id)}">${icon('play', 14)} Stunde starten</button><button type="button" class="btn ghost sm" data-a="flip" data-id="${esc(l.id)}">${icon('list', 14)} Ablauf</button><button type="button" class="btn ghost sm" data-a="folder" data-id="${esc(l.id)}" title="${l.folder ? 'Ordner mit den Unterlagen öffnen (Google Drive)' : 'Unterlagen in Google Drive suchen'}">${icon('folder', 14)} Unterlagen</button><button type="button" class="btn ghost sm" data-a="edit" data-id="${esc(l.id)}">${icon('edit', 14)} Bearbeiten</button>`;
   } else {
     info = `<p class="td-les muted">${sport ? 'Sport – Gruppen, Teams und Hallenpläne' : tpls.length ? `${tpls.length} Bildschirm-Vorlage${tpls.length === 1 ? '' : 'n'} für heute` : 'Noch nicht geplant'}</p>${svpHtml}`;
     act = `${big && (sport || tpls.length) ? `<button type="button" class="btn primary sm" data-a="go" data-rid="${esc(r.id)}">${icon('play', 14)} ${sport ? 'Gruppen öffnen' : 'Vorlage öffnen'}</button>` : ''}${r.gid || !sport ? `<button type="button" class="btn ${sport || tpls.length ? 'ghost' : 'primary'} sm" data-a="plan" data-subject="${esc(r.subject || '')}" data-gid="${esc(r.gid || '')}" data-date="${iso}" data-title="${esc(svp.startsWith('Entfällt') ? '' : svp)}" data-start="${hmOf(r.start).padStart(5, '0')}">${icon('plus', 14)} Stunde planen</button>` : ''}`;
@@ -130,7 +130,7 @@ function nextDayHtml(today, now) {
     if (!slots.length && !extra.length) continue;
     const open = slots.filter(r => r.gid && !lessonOf(r, di)).length;
     return `<section class="td-next"><div class="td-weekhead"><h2 class="td-h2">${i === 1 ? 'Morgen' : 'Nächster Unterricht'} <small class="muted">${esc(dayLabel(d))}${open ? ` · <span class="td-open">${open} noch nicht geplant</span>` : ''}</small></h2>
-      <button type="button" class="btn ghost sm" data-a="to-week">${icon('clock', 14)} Ganze Woche ${icon('forward', 14)}</button></div>
+      <button type="button" class="btn ghost sm" data-a="to-week">${icon('calendar', 14)} Ganze Woche ${icon('forward', 14)}</button></div>
       <ol class="td-list small">${slots.map(r => slotHtml(r, di, now, false)).join('')}${extra.map(l => extraHtml(l)).join('')}</ol></section>`;
   }
   return '';
