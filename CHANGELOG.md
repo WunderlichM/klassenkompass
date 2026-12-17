@@ -2,6 +2,12 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.80.1
+
+- **Folien als PDF/JPG sehen aus wie beim Präsentieren (Lehrkraft 17.12.2026: „beim Exportieren sind die Präsentationen nicht identisch in den PDFs“):** Die Seiten entstehen jetzt mit denselben Regeln wie die große Ansicht (1280 × 720) statt wie die kleine Vorschau im Editor. Behoben: fehlende Farben im PDF (Farbbänder, Nummernkreise, Karten – der Druckdialog ließ Hintergründe weg), leere Timer (jetzt mit voller Zeit), zu kleine Schrift auf Auftragskarten und bei Diensten, Timer oben rechts im Maßstab der Folie, Hallenpläne und Bilder aus Drive gefüllt.
+- **Hilfeheft-Seite:** ergibt je Heftseite eine eigene PDF-Seite (wie „Weiter“ blättert), mit eingepasster Schrift. Ein stiller Impuls erscheint vollständig aufgedeckt.
+- Kein neuer Datenstand.
+
 ## Neu in 2.80.0
 
 - **Neuer Bereich Hilfehefte (Mehr → Hilfehefte, Lehrkraft 16.12.2026: „erstelle sie in der App wie die Präsentationen – Vorlagen, die man übertragen lassen, aber auch anpassen lassen kann“):** Je Werkstück ein Heft im bekannten Aufbau – Titelseite mit „So benutzt du das Heft“ und Inhalt, dann je Arbeitsschritt eine Seite A4 quer: Nummer oben links, links große Bilder (optional mit Hinweis), rechts Teiletabelle, Achtung, Problemkarten und „Weiter → nächster Schritt · Seite“. Die Schrift rechts wird wie im Baukasten bei viel Text kleiner (30 bis 15 pt).

@@ -358,6 +358,55 @@ function fitSlide(sl, vw, vh) {
   }
 }
 
+// Große Ansicht auf einer Fläche vw × vh (seit 2.80.1 eigene Funktionen, damit der PDF-/JPG-Export die Folien genauso setzt):
+// layoutSolo – ein Objekt füllt alles (Folie über fitSlide, Timer & Co. mit w.ov oben rechts im selben Maßstab), gibt den Maßstab zurück
+function layoutSolo(stage, ws, vw0, vh0) {
+  stage.style.width = vw0 + 'px'; stage.style.height = vh0 + 'px';
+  const sl = stage.querySelector('.widget.slide-w .sl');
+  if (sl) {
+    fitSlide(sl, vw0, vh0);
+    // Timer über der Folie (seit 2.55.1): im selben Maßstab wie die Folie, oben rechts
+    const k = parseFloat((sl.style.transform.match(/scale\(([\d.]+)\)/) || [])[1]) || 1;
+    for (const w of ws.filter(w => w.ov)) {
+      const el = stage.querySelector(`.widget[data-wid="${CSS.escape(w.id)}"]`); if (!el) continue;
+      Object.assign(el.style, { left: (vw0 - (1280 - w.x) * k) + 'px', top: (w.y * k) + 'px', width: w.width + 'px', height: w.height + 'px', transform: `scale(${k})`, transformOrigin: '0 0' });
+    }
+    return 1;
+  }
+  // Auftragskarte, Check-in usw. (seit 2.55.0): genauso groß wie eine Folie – gleiche Schrift, gleiches Farbband
+  const k = Math.min(vw0 / 1280, vh0 / 640), Wl = vw0 / k, Hl = vh0 / k;
+  Object.assign(stage.style, { width: Wl + 'px', height: Hl + 'px', transform: `scale(${k})` });
+  for (const w of ws.filter(w => w.ov)) {
+    const el = stage.querySelector(`.widget[data-wid="${CSS.escape(w.id)}"]`); if (!el) continue;
+    // am rechten Rand verankert; eine Karte, die bis unten reicht, wächst mit der Höhe des Bildschirms
+    const h = w.y + w.height >= 680 ? Hl - 20 - w.y : w.height;
+    Object.assign(el.style, { left: (w.x + Wl - 1280) + 'px', top: w.y + 'px', width: w.width + 'px', height: h + 'px' });
+  }
+  return k;
+}
+// layoutBox – mehrere Objekte: der Bereich mit den Objekten füllt die Fläche (seit 2.18.0), gibt den Maßstab zurück
+function layoutBox(stage, ws, availW, availH, emptyW = SCREEN_W) {
+  const pad = 16;
+  const b = ws.length ? ws.reduce((a, w) => [Math.min(a[0], w.x), Math.min(a[1], w.y), Math.max(a[2], w.x + w.width), Math.max(a[3], w.y + w.height)], [Infinity, Infinity, -Infinity, -Infinity]) : [0, 0, emptyW, SCREEN_H];
+  const bx = Math.max(0, b[0] - pad), by = Math.max(0, b[1] - pad), bw = Math.max(1, b[2] + pad - bx), bh = Math.max(1, b[3] + pad - by);
+  const k = Math.min(availW / bw, availH / bh, 4);
+  const tx = (availW - bw * k) / 2 - bx * k, ty = (availH - bh * k) / 2 - by * k;
+  stage.style.transform = `translate(${tx}px, ${ty}px) scale(${k})`;
+  return k;
+}
+// Für den Export (js/export.js): Objekte einer Phase wie in der großen Ansicht. stageHtml liefert die Objekte mit Startwerten
+// (Timer zeigt die volle Zeit), presentLayout setzt sie auf vw × vh – dieselben Regeln wie fit() beim Präsentieren.
+export const isSolo = ws => ws.filter(w => !w.ov).length === 1;
+export function stageHtml(ws) { return ws.map(widgetHtml).join(''); }
+export function stageLive(host, ws) { updateLive(clockNow(), false, host, ws); }
+export function presentLayout(wrap, stage, ws, vw, vh) {
+  const solo = isSolo(ws);
+  wrap.classList.toggle('solo', solo);
+  if (solo) return layoutSolo(stage, ws, vw, vh);
+  stage.style.width = Math.min(SCREEN_W_WIDE, Math.max(SCREEN_W, ...ws.map(w => w.x + w.width))) + 'px'; stage.style.height = SCREEN_H + 'px';
+  return layoutBox(stage, ws, vw, vh);
+}
+
 function fit() {
   const wrap = root?.querySelector('#stage-wrap'), stage = root?.querySelector('#stage'); if (!wrap || !stage) return;
   const z = zoom, availW = wrap.clientWidth;
@@ -372,27 +421,8 @@ function fit() {
     root.querySelector('.screen')?.classList.remove('stacked');
     // die Bühne liegt fest über dem ganzen Fenster (CSS .stage-wrap.solo)
     const vw0 = window.visualViewport?.width || innerWidth;
-    stage.style.width = vw0 + 'px'; stage.style.height = vh0 + 'px'; wrap.style.height = '';
-    const sl = stage.querySelector('.widget.slide-w .sl');
-    if (sl) {
-      fitSlide(sl, vw0, vh0);
-      // Timer über der Folie (seit 2.55.1): im selben Maßstab wie die Folie, oben rechts
-      const k = parseFloat((sl.style.transform.match(/scale\(([\d.]+)\)/) || [])[1]) || 1;
-      for (const w of scr().widgets.filter(w => w.ov)) {
-        const el = stage.querySelector(`.widget[data-wid="${CSS.escape(w.id)}"]`); if (!el) continue;
-        Object.assign(el.style, { left: (vw0 - (1280 - w.x) * k) + 'px', top: (w.y * k) + 'px', width: w.width + 'px', height: w.height + 'px', transform: `scale(${k})`, transformOrigin: '0 0' });
-      }
-      return;
-    }
-    // Auftragskarte, Check-in usw. (seit 2.55.0): genauso groß wie eine Folie – gleiche Schrift, gleiches Farbband
-    const k = Math.min(vw0 / 1280, vh0 / 640), Wl = vw0 / k, Hl = vh0 / k;
-    scale = k; Object.assign(stage.style, { width: Wl + 'px', height: Hl + 'px', transform: `scale(${k})` });
-    for (const w of scr().widgets.filter(w => w.ov)) {
-      const el = stage.querySelector(`.widget[data-wid="${CSS.escape(w.id)}"]`); if (!el) continue;
-      // am rechten Rand verankert; eine Karte, die bis unten reicht, wächst mit der Höhe des Bildschirms
-      const h = w.y + w.height >= 680 ? Hl - 20 - w.y : w.height;
-      Object.assign(el.style, { left: (w.x + Wl - 1280) + 'px', top: w.y + 'px', width: w.width + 'px', height: h + 'px' });
-    }
+    wrap.style.height = '';
+    scale = layoutSolo(stage, scr().widgets, vw0, vh0);
     return;
   }
   stage.querySelectorAll('.sl[style]').forEach(el => el.removeAttribute('style'));
@@ -412,12 +442,7 @@ function fit() {
   if (presenting) {
     // Große Ansicht (seit 2.18.0): Nicht die ganze 16:9-Bühne, sondern der Bereich mit den Objekten füllt den
     // Bildschirm – bei jedem Seitenverhältnis (4:3-Beamer, Tablet, Handy quer) ohne breite leere Ränder.
-    const ws = scr().widgets, pad = 16;
-    const b = ws.length ? ws.reduce((a, w) => [Math.min(a[0], w.x), Math.min(a[1], w.y), Math.max(a[2], w.x + w.width), Math.max(a[3], w.y + w.height)], [Infinity, Infinity, -Infinity, -Infinity]) : [0, 0, W(), SCREEN_H];
-    const bx = Math.max(0, b[0] - pad), by = Math.max(0, b[1] - pad), bw = Math.max(1, b[2] + pad - bx), bh = Math.max(1, b[3] + pad - by);
-    scale = Math.min(availW / bw, availH / bh, 4);
-    const tx = (availW - bw * scale) / 2 - bx * scale, ty = (availH - bh * scale) / 2 - by * scale;
-    stage.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
+    scale = layoutBox(stage, scr().widgets, availW, availH, W());
     stage.style.marginLeft = '0'; wrap.style.height = availH + 'px'; wrap.classList.remove('scroll-x');
     return;
   }
@@ -738,10 +763,11 @@ function keepAwake(want) {
   } else if (!want && held) { wakeLock.release().catch(() => {}); wakeLock = null; }
 }
 
-function updateLive(now, withSound) {
-  if (!root) return;
-  for (const w of scr().widgets) {
-    const el = root.querySelector(`[data-wid="${CSS.escape(w.id)}"]`); if (!el) continue;
+// host/ws seit 2.80.1: der Export (js/export.js) füllt so seine Seiten (Timer-Zeit, Schriftgröße der Auftragskarten usw.)
+function updateLive(now, withSound, host = root, ws = scr().widgets) {
+  if (!host) return;
+  for (const w of ws) {
+    const el = host.querySelector(`[data-wid="${CSS.escape(w.id)}"]`); if (!el) continue;
     const q = k => el.querySelector(`[data-live="${k}"]`);
     if (w.type === 'score') {
       if (!w.timed) continue;
