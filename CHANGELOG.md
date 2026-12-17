@@ -2,6 +2,10 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.80.2
+
+- **Hilfehefte schöner und übersichtlicher (Lehrkraft 17.12.2026: „mache sie schöner und übersichtlicher“):** „Weiter“ steht jetzt auf jeder Seite an derselben Stelle unten rechts – „Weiter mit“, darunter groß der nächste Schritt, die Seitenzahl als eigene Marke; auf der letzten Seite grün mit Haken („Zum Schluss“). Nummerierte Karten („1 Raspeln“, „2 Feilen“ …) zeigen die Nummer als runde Marke, so ist die Reihenfolge sofort sichtbar. Das Inhaltsverzeichnis der Titelseite ist größer, mit Nummernmarken, Seitenzahl rechtsbündig und Trennlinien (bis 12 Schritte in drei Spalten). Zweistellige Schrittnummern (10, 11 …) sitzen wieder mittig im Kasten. Gilt auch für Druck und die Folie „Hilfeheft-Seite“. Kein neuer Datenstand.
+
 ## Neu in 2.80.1
 
 - **Folien als PDF/JPG sehen aus wie beim Präsentieren (Lehrkraft 17.12.2026: „beim Exportieren sind die Präsentationen nicht identisch in den PDFs“):** Die Seiten entstehen jetzt mit denselben Regeln wie die große Ansicht (1280 × 720) statt wie die kleine Vorschau im Editor. Behoben: fehlende Farben im PDF (Farbbänder, Nummernkreise, Karten – der Druckdialog ließ Hintergründe weg), leere Timer (jetzt mit voller Zeit), zu kleine Schrift auf Auftragskarten und bei Diensten, Timer oben rechts im Maßstab der Folie, Hallenpläne und Bilder aus Drive gefüllt.

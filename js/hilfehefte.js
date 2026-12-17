@@ -55,7 +55,7 @@ const img = ref => /^potm:/.test(ref) ? `<img src="./img/potm/${esc(ref.slice(5)
 const foot = (left, n, N) => `<div class="hh-foot"><span>${esc(left)}</span><span>Seite ${n} von ${N}</span></div>`;
 function titleHtml(b) {
   const N = b.pages.length + 1, size = Math.min(110, Math.floor(8600000 / 12700 / (0.6 * Math.max(1, b.title.length))));
-  const cols = b.pages.length > 9 ? 4 : 3, per = Math.max(1, Math.ceil(b.pages.length / cols));
+  const cols = b.pages.length > 12 ? 4 : 3, per = Math.max(1, Math.ceil(b.pages.length / cols));
   return `<div class="hh-pg hh-title-pg" data-pg="0"><div class="hh-in">
     ${b.logo ? `<div class="hh-logo">${img(b.logo)}</div>` : ''}
     <div class="hh-chip">HILFEHEFT</div>
@@ -63,21 +63,31 @@ function titleHtml(b) {
     <div class="hh-sub" style="--ws:${size}">Hilfe während der Arbeit</div>
     <div class="hh-guide"><b>SO BENUTZT DU DAS HEFT</b>${b.guide.map((g, i) => `<p><i>${i + 1}</i><span>${esc(g)}</span></p>`).join('')}</div>
     ${b.cover ? `<div class="hh-cover">${img(b.cover)}</div>` : ''}
-    <div class="hh-toc"><b>INHALT</b><ol class="c${cols}" style="--rows:${per}">${b.pages.map((p, i) => `<li><b>${i + 1}</b> ${esc(shortOf(p))}<small> · S. ${pageNo(i)}</small></li>`).join('')}</ol></div>
+    <div class="hh-toc"><b>INHALT</b><ol class="c${cols}" style="--rows:${per}">${b.pages.map((p, i) => `<li><b>${i + 1}</b><span>${esc(shortOf(p))}</span><small>S. ${pageNo(i)}</small></li>`).join('')}</ol></div>
     ${foot('', 1, N)}</div></div>`;
+}
+// Überschrift einer Karte: führende Nummer („1 Raspeln“) als runde Marke, damit die Reihenfolge sofort sichtbar ist (2.80.1)
+function cardHead(h) {
+  const m = String(h).match(/^\s*(\d{1,2})[.)]?\s+(\S[\s\S]*)$/);
+  return m ? `<p class="hh-ch hh-chn"><i>${m[1]}</i><span>${esc(m[2])}</span></p>` : `<p class="hh-ch">${esc(h)}</p>`;
+}
+// „Weiter“-Feld: unten in der Spalte, Ziel groß, Seitenzahl als eigene Marke (2.80.1)
+function nextHtml(b, i) {
+  const t = nextText(b, i), last = !b.pages[i].next && i + 1 >= b.pages.length, m = String(t).match(/^(.*?)\s*·\s*(S\.\s*\d+)\s*$/);
+  return `<div class="hh-next${last ? ' hh-end' : ''}"><i aria-hidden="true">${last ? '✓' : '→'}</i><span><small>${last ? 'Zum Schluss' : 'Weiter mit'}</small><b>${esc(m ? m[1] : t)}</b></span>${m ? `<em>${esc(m[2])}</em>` : ''}</div>`;
 }
 function stepHtml(b, i) {
   const p = b.pages[i], N = b.pages.length + 1, warn = p.warn || [], pos = warn.length ? Math.min(p.warnAt ?? 0, p.cards.length) : -1;
   const achtung = `<div class="hh-card hh-warn"><div class="hh-wh"><i aria-hidden="true">!</i>Achtung</div>${warn.map(t => `<p>${esc(t)}</p>`).join('')}</div>`;
-  const cards = p.cards.map((c, k) => (k === pos ? achtung : '') + `<div class="hh-card">${c.h ? `<p class="hh-ch">${esc(c.h)}</p>` : ''}${c.l.map(t => `<p>${esc(t)}</p>`).join('')}</div>`).join('') + (pos >= p.cards.length ? achtung : '');
+  const cards = p.cards.map((c, k) => (k === pos ? achtung : '') + `<div class="hh-card">${c.h ? cardHead(c.h) : ''}${c.l.map(t => `<p>${esc(t)}</p>`).join('')}</div>`).join('') + (pos >= p.cards.length ? achtung : '');
   const table = p.table ? `<table class="hh-tab"><thead><tr>${p.table[0].map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${p.table.slice(1).map(r => `<tr>${r.map((c, j) => `<td${j === 0 && TEILFARBEN[c] ? ` style="background:${TEILFARBEN[c]}"` : ''}>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '';
   return `<div class="hh-pg" data-pg="${i + 1}" data-pid="${esc(p.id)}"><div class="hh-in">
-    <div class="hh-num${i + 1 > 9 ? ' two' : ''}">${i + 1}</div>
+    <div class="hh-num${i + 1 > 9 ? ' hh-n2' : ''}">${i + 1}</div>
     <div class="hh-eye">HILFEHEFT · ${esc(b.title.toUpperCase())}</div>
     <div class="hh-t">${esc(p.t)}</div><div class="hh-rule"></div>
     <div class="hh-left"><div class="hh-imgs">${p.imgs.map(x => `<div class="hh-ib" style="left:${x.x * 100}%;top:${x.y * 100}%;width:${x.w * 100}%;height:${x.h * 100}%">${img(x.src)}</div>`).join('')}</div>
       ${p.hint?.length ? `<div class="hh-hint">${p.hint.map(t => `<p>${esc(t)}</p>`).join('')}</div>` : ''}</div>
-    <div class="hh-col">${table}${cards}<div class="hh-next"><span>Weiter&nbsp;&nbsp;→&nbsp;&nbsp;</span><b>${esc(nextText(b, i))}</b></div></div>
+    <div class="hh-col">${table}${cards}${nextHtml(b, i)}</div>
     ${foot('Hilfeheft ' + b.title, pageNo(i), N)}</div></div>`;
 }
 // Schrift der rechten Spalte wie im Baukasten: 30 pt, bei Bedarf bis 15 pt kleiner (in 0,5-pt-Schritten, binär gesucht)
