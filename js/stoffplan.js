@@ -157,7 +157,7 @@ function sectionsOf(days) {
 }
 function planHtml(p, today) {
   const g = groups.list();
-  const pick = `<label class="field sv-group">Lerngruppe <small class="muted">– für „Stunde öffnen/planen“ und „Heute“</small><select class="select" data-f="gid"><option value="">– keine –</option>${g.map(x => `<option value="${esc(x.id)}" ${x.id === p.gid ? 'selected' : ''}>${esc(x.name)}${x.subject ? ' · ' + esc(x.subject) : ''}</option>`).join('')}</select></label>`;
+  const pick = `<label class="field sv-group">Lerngruppe <small class="muted">– für „Stunde öffnen/planen“ und „Heute“</small><select class="select" data-f="gid"><option value="">– keine –</option>${g.map(x => `<option value="${esc(x.id)}" ${x.id === p.gid ? 'selected' : ''}>${esc(x.name)}${x.subject && !x.name.includes(x.subject) ? ' · ' + esc(x.subject) : ''}</option>`).join('')}</select></label>`;
   const q = search.trim().toLowerCase();
   const hit = r => !q || [r.topicNow, r.theme, r.notes, r.media, r.off, r.grp, r.w].some(v => v && v.toLowerCase().includes(q));
   const thisMon = mondayOf(today);

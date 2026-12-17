@@ -86,7 +86,7 @@ function draw() {
     <div class="page-head">
       <div>
         <p class="eyebrow">Gruppen${g ? ' · ' + esc(g.subject) : ''}</p>
-        <h1>Gruppen<span class="dot">.</span></h1>
+        <h1>Lerngruppen<span class="dot">.</span></h1>
         <p class="sub">${v === 'teams' ? 'Teams mischen – gerecht und schnell.' : 'Ein neuer Platz. Eine neue Perspektive.'}</p>
       </div>
       <div class="pickers">${g && v === 'sitz' ? roomPickerHtml(g) : ''}${groups.pickerHtml(g)}</div>

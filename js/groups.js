@@ -183,7 +183,7 @@ export function importGroups(incoming, { quiz = false } = {}) {
 
 // ---------- Oberfläche ----------
 // Auswahl der Lerngruppe im Kopf der Bereiche Gruppen und Turniere, nach Fach gegliedert
-export function pickerHtml(g, label = 'Deine Lerngruppe') {
+export function pickerHtml(g, label = 'Lerngruppe') {
   const all = list(), subjects = [...new Set([...SUBJECTS, ...all.map(x => x.subject)])].filter(su => all.some(x => x.subject === su));
   const opt = x => `<option value="${esc(x.id)}" ${x.id === g?.id ? 'selected' : ''}>${esc(x.name)}</option>`;
   return `<div class="picker">

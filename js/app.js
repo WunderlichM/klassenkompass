@@ -31,7 +31,7 @@ import { PROBE, exitUrl } from './probe.js';
 import { hooks } from './ui.js';
 import { MUSIC_MODES, musicMode, musicSupported, setMusicMode, testMusic } from './sound.js';
 
-export const VERSION = '2.81.5';
+export const VERSION = '2.82.0';
 // Bereiche (seit 2.0.0 nach Werkzeugen statt nach Fächern)
 // Seit 2.57.0 nur drei Punkte: Stunden (Heute · Woche · Liste), Bildschirm und Mehr – Lerngruppen, Quiz und Sport liegen unter „Mehr“
 const ROUTES = { '': { mod: gruppen, title: 'Lerngruppen', theme: '#c4501e', cls: 't-technik', nav: 'mehr' },   // seit 2.57.0 unter „Mehr“
@@ -439,6 +439,9 @@ function tour({ force = false } = {}) {
 shell();
 theme.init(() => { if (document.querySelector('meta[name=theme-color]')) setThemeColor(); });
 addEventListener('hashchange', navigate);
+// „⋯“-Menüs (seit 2.82.0, details.kk-more): Klick daneben, auf einen Eintrag oder Esc schließt sie
+document.addEventListener('click', e => document.querySelectorAll('details.kk-more[open]').forEach(d => { if (!d.contains(e.target) || e.target.closest('.kk-menu button')) d.open = false; }));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('details.kk-more[open]').forEach(d => { d.open = false; }); });
 links.listenLaunches();
 const startedWithLink = location.hash.includes('?');   // Direktlink (z. B. aus PowerPoint): nicht wegspringen
 // Startseite (seit 2.44.0, seit 2.46.0 immer): ohne Adresse „Heute“

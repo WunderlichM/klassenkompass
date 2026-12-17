@@ -2,6 +2,15 @@
 
 Neueste Fassung oben. Kurzüberblick und Bedienung: [README.md](README.md).
 
+## Neu in 2.82.0
+
+- **Knöpfe, Umschalter und Begriffe einheitlich (Lehrkraft 17.12.2026: „überlege dir, wie man es noch weiter verbessern und übersichtlicher gestalten kann“, Paket A):** Alle Umschalter mit wenigen festen Möglichkeiten sehen jetzt gleich aus – Heute/Woche/Liste, Sitzordnung/Teams, Kartenquiz/Jeopardy, Klasse in den Hilfeheften, Fach im Stoffverteilungsplan, Einzeln/Bis hier im Arbeitsstand, Turniere: graue Leiste, die gewählte Möglichkeit gefüllt in der Bereichsfarbe, überall gleich hoch (Hell und Dunkel). Lerngruppen und Pläne stehen als Chips in derselben Höhe.
+- **Stunden „Heute“:** Alle Knöpfe einer Zeile haben dieselbe Größe (auch in der Jetzt-Zeile), und je Zeile ist nur ein Knopf gefüllt – „Stunde starten“, nach einer Stunde, die noch nicht als gehalten eingetragen ist, „Gehalten“.
+- **Stunden „Liste“:** Herunterladen, Kopieren und Löschen liegen im Menü „⋯“ am Zeilenende statt als drei kleine Symbole neben den Knöpfen.
+- **Begriffe:** Seite und Auswahl heißen überall „Lerngruppe(n)“ (vorher „Gruppen“ bzw. „Deine Lerngruppe“). „Quiz-Klasse“ bleibt, weil Quiz-Klassen nur Kinderzahl und Tiere kennen. Im Stoffverteilungsplan steht das Fach nicht mehr doppelt („6ab · Technik · Technik“). Im Arbeitsstand sind Lerngruppen ohne Werkstück gestrichelt statt mit „·“.
+- **Stoffverteilungsplan:** „Zu heute“ und „+ Termin“ stehen auf Höhe von Lerngruppe und Suche.
+- Kein neuer Datenstand.
+
 ## Neu in 2.81.5
 
 - **Stunden: Knopf „Unterlagen“ wie die anderen (Lehrkraft 17.12.2026: „der Ordner zu Drive ist ohne Schrift und kleiner, schaue, dass es einheitlich ist“):** Unter „Heute“ und in der Liste ist der Drive-Ordner jetzt ein beschrifteter Knopf „Unterlagen“ in derselben Größe wie „Starten“, „Ablauf“ und „Bearbeiten“; in der Liste ist auch „Ablauf“ beschriftet. Nur Herunterladen, Kopieren und Löschen bleiben kleine Symbole. Kein neuer Datenstand.

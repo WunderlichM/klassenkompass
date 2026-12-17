@@ -3730,3 +3730,37 @@ body.presenting .probe-badge { bottom: 4px; opacity: .55; }
 .sl-heft { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; container-type: size; }
 .sl-heft .hh-pg { width: min(100cqw, calc(100cqh * 297 / 210)); height: auto; cursor: default; box-shadow: 0 1px 4px rgba(0,0,0,.18); border-radius: 4px; }
 .sl-hnav { position: absolute; right: 18px; bottom: 14px; display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,.85); border-radius: 999px; padding: 4px 8px; font-weight: 700; color: #1B365D; }
+
+/* ---------- Einheitliche Bausteine (seit 2.82.0, Lehrkraft 17.12.2026: „übersichtlicher gestalten“, Einheitlichkeit von Knöpfen und Größen) ----------
+   Umschalter für wenige feste Möglichkeiten (Heute/Woche/Liste, Sitzordnung/Teams, Kartenquiz/Jeopardy, Klasse in den Hilfeheften, Fach im
+   Stoffverteilungsplan …) sehen überall gleich aus: graue Leiste, gewählte Möglichkeit gefüllt in der Bereichsfarbe. Viele Möglichkeiten
+   (Lerngruppen, Pläne) stehen als Chip-Leiste daneben – gleiche Höhe, gleiche Füllung. Objekte auf dem Bildschirm (lgw-seg, dcw-seg) bleiben. */
+.seg:not(.lgw-seg):not(.dcw-seg), .tabs { display: inline-flex; flex-wrap: wrap; gap: 3px; padding: 3px; background: var(--soft); border: 1px solid var(--line); border-radius: 12px; overflow: visible; }
+.seg:not(.lgw-seg):not(.dcw-seg) > button, .seg:not(.lgw-seg):not(.dcw-seg) > a.btn-seg, .tabs > button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 6px 14px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 600; text-decoration: none; box-shadow: none; cursor: pointer; transition: background .15s, color .15s; }
+.seg:not(.lgw-seg):not(.dcw-seg) > a.btn-seg + a.btn-seg { border-left: 0; }
+.seg:not(.lgw-seg):not(.dcw-seg) > button:hover:not(.on), .seg:not(.lgw-seg):not(.dcw-seg) > a.btn-seg:hover:not(.on), .tabs > button:hover:not(.on) { color: var(--ink); background: color-mix(in srgb, var(--surface) 60%, transparent); }
+.seg:not(.lgw-seg):not(.dcw-seg) > button.on, .seg:not(.lgw-seg):not(.dcw-seg) > a.btn-seg.on, .tabs > button.on, [data-theme="dark"] .tabs > button.on { background: var(--accent); color: #fff; box-shadow: 0 6px 14px -10px var(--accent), inset 0 1px 0 rgba(255,255,255,.18); }
+.seg > button.on .badge, .tabs > button.on .badge { background: rgba(255,255,255,.22); border-color: transparent; color: #fff; }
+.wide-seg, .hall-mode, .gym-tpl .seg { display: flex !important; } .wide-seg > button, .hall-mode > button { flex: 1; }
+.gym-tpl .seg > button { flex-direction: column; }
+.theme-item .seg > button { min-height: 30px; padding: 5px 12px; font-size: 13px; }
+.seg.sm > button { min-height: 30px; padding: 5px 12px; font-size: 13px; }
+/* Chip-Leiste: Lerngruppen im Arbeitsstand, Pläne im Stoffverteilungsplan */
+.sv-chips .chip { min-height: 34px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; font-size: 14px; }
+.sv-chips .chip.empty:not(.on) { color: var(--muted); border-style: dashed; }
+/* Werkzeugzeile im Stoffverteilungsplan: Knöpfe auf Höhe der Eingabefelder */
+.sv-bar > .btn { align-self: flex-end; min-height: 38px; margin-bottom: 12px; }
+/* Stunden „Heute“: alle Knöpfe einer Zeile gleich groß, nur einer gefüllt (2.82.0) */
+.td-act { align-items: center; }
+.td-hero .td-act .btn.primary, .td-hero .td-act .btn.td-go { font-size: 13px; padding: 6px 11px; border-radius: 9px; }
+.td-act .btn.sm, .ls-act .btn.sm { min-height: 34px; }
+.ls-act .icon-btn.sm, .kk-more > summary.icon-btn.sm { width: 34px; height: 34px; }
+/* „⋯“-Menü für seltene Aktionen (Herunterladen, Kopieren, Löschen) */
+.kk-more { position: relative; display: inline-block; }
+.kk-more > summary { list-style: none; cursor: pointer; } .kk-more > summary::-webkit-details-marker { display: none; }
+.kk-more[open] > summary { background: var(--soft); color: var(--ink); }
+.kk-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 220px; display: grid; gap: 2px; padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 16px 34px -14px rgba(0,0,0,.35); }
+.kk-menu > button { display: flex; align-items: center; gap: 9px; width: 100%; text-align: left; padding: 9px 11px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font-size: 14px; cursor: pointer; }
+.kk-menu > button:hover { background: var(--soft); }
+.kk-menu > button.danger-text { color: var(--danger); }
+[data-theme="dark"] .kk-menu { box-shadow: 0 16px 34px -14px rgba(0,0,0,.7); }
